@@ -15,38 +15,38 @@ static class IntegrationEndpoints
     {
         // Historical Knife4j browser bundle and API diagnostics remain development tools,
         // never mounted on a public production deployment.
-        if(app.Environment.IsDevelopment() && app.Configuration.RequireValue<bool>("Docs:Enabled"))
+        if (app.Environment.IsDevelopment() && app.Configuration.RequireValue<bool>("Docs:Enabled"))
         {
             app.MapOpenApi("/openapi/{documentName}.json");
             app.UseSwaggerUI(options =>
             {
-                options.RoutePrefix="swagger";
-                options.SwaggerEndpoint("/openapi/v1.json","Console Kit API v1");
-                options.DocumentTitle="Console Kit Swagger";
+                options.RoutePrefix = "swagger";
+                options.SwaggerEndpoint("/openapi/v1.json", "Console Kit API v1");
+                options.DocumentTitle = "Console Kit Swagger";
             });
             app.UseKnife4UI(options =>
             {
-                options.RoutePrefix="knife4j";
-                options.SwaggerEndpoint("/openapi/v1.json","Console Kit API v1");
+                options.RoutePrefix = "knife4j";
+                options.SwaggerEndpoint("/openapi/v1.json", "Console Kit API v1");
             });
         }
         // GET /api/integrations/status：返回已配置集成的公开可用状态。
-        app.MapGet("/api/integrations/status", ()=>Results.Ok(new
+        app.MapGet("/api/integrations/status", () => Results.Ok(new
         {
-            mail=NotificationIntegrations.MailReady(app.Configuration),
-            sms=NotificationIntegrations.SmsReady(app.Configuration),
-            wechatMini=WeChatIdentity.Read(app.Configuration,"Mini") is not null,
-            wechatOAuth=WeChatIdentity.Read(app.Configuration,"OAuth") is not null,
-            wechatPay=WeChatPayAdapter.Configured(app.Configuration),
-            docs=app.Environment.IsDevelopment() && app.Configuration.RequireValue<bool>("Docs:Enabled")
+            mail = NotificationIntegrations.MailReady(app.Configuration),
+            sms = NotificationIntegrations.SmsReady(app.Configuration),
+            wechatMini = WeChatIdentity.Read(app.Configuration, "Mini") is not null,
+            wechatOAuth = WeChatIdentity.Read(app.Configuration, "OAuth") is not null,
+            wechatPay = WeChatPayAdapter.Configured(app.Configuration),
+            docs = app.Environment.IsDevelopment() && app.Configuration.RequireValue<bool>("Docs:Enabled")
         }))
-            .WithMetadata(IntegrationsSpecs.GetIntegrationFlags, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity","cookie","@account")).RequireAuthorization().WithSummary("Read enabled integration flags without disclosing configuration.");
-        NotificationIntegrations.Map(app,db);
-        WeChatIdentity.Map(app,db);
+            .WithMetadata(IntegrationsSpecs.GetIntegrationFlags, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireAuthorization().WithSummary("Read enabled integration flags without disclosing configuration.");
+        NotificationIntegrations.Map(app, db);
+        WeChatIdentity.Map(app, db);
         // POST /webhooks/wechat-pay：接收微信支付回调并核对支付身份。
         // 处理器输入：h — 承载本次请求、响应和已认证主体的 HTTP 上下文；adapter — 处理微信支付协议及验证的适配器。
-        app.MapPost("/webhooks/wechat-pay",async(HttpContext h,WeChatPayAdapter adapter)=>await adapter.ReceiveAsync(h))
-            .WithMetadata(IntegrationsSpecs.ReceiveWeChatPay, new ConsoleKit.Tenancy.PermissionResourceMetadata("wechat-pay","provider-signed","@provider-signature"))
+        app.MapPost("/webhooks/wechat-pay", async (HttpContext h, WeChatPayAdapter adapter) => await adapter.ReceiveAsync(h))
+            .WithMetadata(IntegrationsSpecs.ReceiveWeChatPay, new ConsoleKit.Tenancy.PermissionResourceMetadata("wechat-pay", "provider-signed", "@provider-signature"))
             .WithTags("Integrations").WithSummary("Receive a signed WeChat Pay payment notification.");
     }
 }

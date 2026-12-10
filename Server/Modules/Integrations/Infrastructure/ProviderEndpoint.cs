@@ -11,13 +11,13 @@ internal static class ProviderEndpoint
     /// <param name="requireRoot">为 true 时要求端点路径为根路径。</param>
     /// <returns>可用于供应商请求的 URI。</returns>
     /// <exception cref="InvalidOperationException">配置的端点未通过供应商 HTTPS 地址校验。</exception>
-    internal static Uri Https(string input,string provider,bool requireRoot)
+    internal static Uri Https(string input, string provider, bool requireRoot)
     {
-        if(!Uri.TryCreate(input,UriKind.Absolute,out var uri)||uri.Scheme!="https"||
-           !string.Equals(uri.IdnHost,provider,StringComparison.OrdinalIgnoreCase)||!uri.IsDefaultPort||
-           uri.UserInfo.Length!=0||uri.Query.Length!=0||uri.Fragment.Length!=0||
-           (requireRoot&&uri.AbsolutePath!="/"))
-            throw new InvalidOperationException("Provider endpoint must use the trusted HTTPS service: "+provider);
+        if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+           !string.Equals(uri.IdnHost, provider, StringComparison.OrdinalIgnoreCase) || !uri.IsDefaultPort ||
+           uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
+           (requireRoot && uri.AbsolutePath != "/"))
+            throw new InvalidOperationException("Provider endpoint must use the trusted HTTPS service: " + provider);
         return uri;
     }
 }

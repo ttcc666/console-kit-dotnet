@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { Identity } from '@/features/auth/api';
+import type { Identity } from '@/features/auth';
 import type { SignedInSession } from '@/features/auth/session';
 import type { ResponseMenuTreeAccessibleItemsItem, ResponseMenuTreeRoutesItem } from '@/generated/model';
 import { LiveState, useConsoleHub } from '@/features/realtime/connection';

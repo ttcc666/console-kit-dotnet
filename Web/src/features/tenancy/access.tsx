@@ -4,7 +4,7 @@ import { Pager, useTablePreferences, AdminDialog, Details, FetchState, RecordsTa
 import { asError } from '@/shared/api/client';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
-import { type SecurityStatus, verifySecurityCode } from '@/features/auth/api';
+import { type SecurityStatus, verifySecurityCode } from '@/features/auth';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {

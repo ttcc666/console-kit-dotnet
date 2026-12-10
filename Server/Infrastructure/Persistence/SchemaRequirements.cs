@@ -12,17 +12,17 @@ internal static class SchemaRequirements
     /// <param name="Target">当前操作所涉及的目标资源。</param>
     /// <param name="TargetColumns">外键引用的目标列。</param>
     /// <param name="Delete">外键的删除规则。</param>
-    internal sealed record ForeignKey(string Table,string Columns,string Target,string TargetColumns,string Delete);
+    internal sealed record ForeignKey(string Table, string Columns, string Target, string TargetColumns, string Delete);
     /// <summary>描述唯一键与排序约定。</summary>
     /// <param name="Table">数据表名称或已登记的表结构。</param>
     /// <param name="Columns">按声明顺序排列的列定义或列名。</param>
     /// <param name="SqliteCollation">SQLite 唯一键预期的排序规则。</param>
-    internal sealed record UniqueKey(string Table,string Columns,string? SqliteCollation=null);
+    internal sealed record UniqueKey(string Table, string Columns, string? SqliteCollation = null);
     /// <summary>描述列默认值。</summary>
     /// <param name="Table">数据表名称或已登记的表结构。</param>
     /// <param name="Column">目标数据表的列名。</param>
     /// <param name="Value">调用者提供、需要读取或校验的值。</param>
-    internal sealed record ColumnDefault(string Table,string Column,string Value);
+    internal sealed record ColumnDefault(string Table, string Column, string Value);
     /// <summary>描述必需索引的结构。</summary>
     /// <param name="Name">对外显示名称或本次定位的键名。</param>
     /// <param name="Table">数据表名称或已登记的表结构。</param>
@@ -30,7 +30,7 @@ internal static class SchemaRequirements
     /// <param name="Unique">是否要求唯一索引。</param>
     /// <param name="Predicate">部分索引的筛选谓词。</param>
     /// <param name="PgOnly">此索引是否仅在 PostgreSQL 中要求。</param>
-    internal sealed record RequiredIndex(string Name,string Table,string Columns,bool Unique=false,string? Predicate=null,bool PgOnly=false);
+    internal sealed record RequiredIndex(string Name, string Table, string Columns, bool Unique = false, string? Predicate = null, bool PgOnly = false);
 
     internal static readonly ForeignKey[] ForeignKeys = [
         new("platform_tenants","t","tenants","id","NO ACTION"),

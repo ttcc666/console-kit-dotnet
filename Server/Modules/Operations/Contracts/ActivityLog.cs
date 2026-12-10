@@ -8,16 +8,9 @@ internal interface IActivityLogService
     List<ActivityLog.AccessItem> AccessRows(DbConnection c, string? tenant, string[] events, PageQuery query);
 }
 
-// 按时间区间统计活动，并为平台或租户读取访问日志。
+// 定义活动日志传输模型。
 internal static class ActivityLog
 {
-    private static IActivityLogService? _service;
-    internal static void Register(IActivityLogService service) => _service = service;
-    private static IActivityLogService Current => _service ?? throw new InvalidOperationException("ActivityLog service has not been registered.");
-
-    internal static int Count(DbConnection c, string tenant, long from, long until) => Current.Count(c, tenant, from, until);
-    internal static List<AccessItem> AccessRows(DbConnection c, string? tenant, string[] events, PageQuery query) => Current.AccessRows(c, tenant, events, query);
-
     internal sealed class AccessItem
     {
         [System.Text.Json.Serialization.JsonIgnore] public long Sequence { get; set; }

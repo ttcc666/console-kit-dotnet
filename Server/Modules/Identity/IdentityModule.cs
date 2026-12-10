@@ -49,47 +49,50 @@ static class IdentityModule
         public void LogoutSession(HttpContext h, Store db) => SessionRegistry.Logout(h, db);
     }
 
-    internal static readonly ConsoleModuleDescriptor Descriptor=new(
+    internal static readonly ConsoleModuleDescriptor Descriptor = new(
         "Identity",
-        Configure:Configure,
-        Migrations:()=>[Migration()],
-        Map:Map);
+        Configure: Configure,
+        Migrations: () => [Migration()],
+        Map: Map);
 
     /// <summary>注册 Cookie 验证和可选的 OIDC 联合登录，并接入会话注册表。</summary>
     /// <param name="b">注册宿主服务并提供配置的应用构建器。</param>
     /// <param name="store">提供数据库连接和应用存储配置的服务。</param>
     /// <param name="oidc">外部身份提供方的配置或启用标志。</param>
-    public static void Configure(WebApplicationBuilder b,Store store,OidcOptions oidc)
+    public static void Configure(WebApplicationBuilder b, Store store, OidcOptions oidc)
     {
         var contractService = new IdentityContractService();
         IdentityContract.Register(contractService);
         b.Services.AddSingleton<IIdentityContract>(contractService);
-        var dev=b.Environment.IsDevelopment();
-        var auth=b.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o=>{
-            o.Cookie.Name=dev?"ConsoleKit": "__Host-ConsoleKit"; o.Cookie.HttpOnly=true;o.Cookie.Path="/";
-            o.Cookie.SameSite=SameSiteMode.Lax; o.Cookie.SecurePolicy=dev?CookieSecurePolicy.SameAsRequest:CookieSecurePolicy.Always;
-            o.SlidingExpiration=false; o.ExpireTimeSpan=TimeSpan.FromHours(Math.Clamp(b.Configuration.RequireValue<int>("Auth:SessionHours"),1,168));
-            o.Events.OnRedirectToLogin=ctx=>{ctx.Response.StatusCode=401;return Task.CompletedTask;};
-            o.Events.OnRedirectToAccessDenied=ctx=>{ctx.Response.StatusCode=403;return Task.CompletedTask;};
-            o.Events.OnSigningIn=ctx=>SessionRegistry.SignIn(ctx,store);
-            o.Events.OnValidatePrincipal=ctx=>SessionRegistry.Validate(ctx,store);
+        var dev = b.Environment.IsDevelopment();
+        var auth = b.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
+        {
+            o.Cookie.Name = dev ? "ConsoleKit" : "__Host-ConsoleKit"; o.Cookie.HttpOnly = true; o.Cookie.Path = "/";
+            o.Cookie.SameSite = SameSiteMode.Lax; o.Cookie.SecurePolicy = dev ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            o.SlidingExpiration = false; o.ExpireTimeSpan = TimeSpan.FromHours(Math.Clamp(b.Configuration.RequireValue<int>("Auth:SessionHours"), 1, 168));
+            o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+            o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+            o.Events.OnSigningIn = ctx => SessionRegistry.SignIn(ctx, store);
+            o.Events.OnValidatePrincipal = ctx => SessionRegistry.Validate(ctx, store);
         });
-        var issuer=oidc.Issuer;
-        var clientId=oidc.ClientId;
-        var clientSecret=oidc.ClientSecret;
-        if(oidc.Enabled) auth.AddOpenIdConnect("oidc",o=>{
-            o.Authority=issuer; o.ClientId=clientId; o.ClientSecret=clientSecret; o.ResponseType="code";o.UsePkce=true;
-            o.CallbackPath="/signin-oidc";o.SaveTokens=false;o.MapInboundClaims=false;o.GetClaimsFromUserInfoEndpoint=false;
-            o.Events.OnTokenValidated=ctx=>{
-                var sub=ctx.Principal?.FindFirstValue("sub");
-                if(string.IsNullOrEmpty(sub)){ctx.Fail("Missing subject");return Task.CompletedTask;}
-                using var c=store.Open();
-                var a=AccountRepository.ByIdentity(c,null,issuer!,sub);
-                if(a is null){ctx.Fail("Account not linked");return Task.CompletedTask;}
-                ctx.Principal=Principal(a);Audit(c,null,null,a.Id,"auth.oidc");
+        var issuer = oidc.Issuer;
+        var clientId = oidc.ClientId;
+        var clientSecret = oidc.ClientSecret;
+        if (oidc.Enabled) auth.AddOpenIdConnect("oidc", o =>
+        {
+            o.Authority = issuer; o.ClientId = clientId; o.ClientSecret = clientSecret; o.ResponseType = "code"; o.UsePkce = true;
+            o.CallbackPath = "/signin-oidc"; o.SaveTokens = false; o.MapInboundClaims = false; o.GetClaimsFromUserInfoEndpoint = false;
+            o.Events.OnTokenValidated = ctx =>
+            {
+                var sub = ctx.Principal?.FindFirstValue("sub");
+                if (string.IsNullOrEmpty(sub)) { ctx.Fail("Missing subject"); return Task.CompletedTask; }
+                using var c = store.Open();
+                var a = AccountRepository.ByIdentity(c, null, issuer!, sub);
+                if (a is null) { ctx.Fail("Account not linked"); return Task.CompletedTask; }
+                ctx.Principal = Principal(a); Audit(c, null, null, a.Id, "auth.oidc");
                 return Task.CompletedTask;
             };
-            o.Events.OnRemoteFailure=ctx=>{ctx.HandleResponse();ctx.Response.Redirect("/?authError=sso");return Task.CompletedTask;};
+            o.Events.OnRemoteFailure = ctx => { ctx.HandleResponse(); ctx.Response.Redirect("/?authError=sso"); return Task.CompletedTask; };
         });
     }
 
@@ -98,12 +101,12 @@ static class IdentityModule
     /// <param name="app">接收端点或中间件配置的应用实例。</param>
     /// <param name="store">提供数据库连接和应用存储配置的服务。</param>
     /// <param name="oidc">外部身份提供方的配置或启用标志。</param>
-    public static void Map(WebApplication app,Store store,OidcOptions oidc)
+    public static void Map(WebApplication app, Store store, OidcOptions oidc)
     {
-        IdentityEndpoints.Map(app,store,oidc);
-        PlatformSecurity.MapIdentity(app,store);
-        SessionRegistry.Map(app,store);
+        IdentityEndpoints.Map(app, store, oidc);
+        PlatformSecurity.MapIdentity(app, store);
+        SessionRegistry.Map(app, store);
     }
 
-    internal static MigrationSpec Migration()=>MigrationRegistry.NewTable<AccountProfileRow>(52,"account-profiles");
+    internal static MigrationSpec Migration() => MigrationRegistry.NewTable<AccountProfileRow>(52, "account-profiles");
 }

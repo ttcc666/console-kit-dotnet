@@ -44,20 +44,20 @@ static class TenancyModule
             => DataPermission.Resolve(c, tx, a, resource, write);
     }
 
-    private static readonly TenantRecordEndpoints.ListRecords List=(c,tx,a,kind,page,options)=>
-        MembershipRepository.List(c,tx,a.Tenant,kind,page,options,page.Q);
-    internal static readonly TenantRecordEndpoints.Collection[] Collections=[
+    private static readonly TenantRecordEndpoints.ListRecords List = (c, tx, a, kind, page, options) =>
+        MembershipRepository.List(c, tx, a.Tenant, kind, page, options, page.Q);
+    internal static readonly TenantRecordEndpoints.Collection[] Collections = [
         new("members",List,new(MembershipResources.Save,MembershipRepository.Snapshot,Create:false,RequireName:false)),
         new("roles",List,new(MembershipResources.Save,MembershipRepository.Snapshot)),
         new("departments",List,new(MembershipResources.Save,MembershipRepository.Snapshot))
     ];
 
-    internal static readonly ConsoleModuleDescriptor Descriptor=new(
+    internal static readonly ConsoleModuleDescriptor Descriptor = new(
         "Tenancy",
-        Configure:(b,_,_)=>Configure(b),
-        Migrations:Migrations,
-        Map:(app,s,_)=>Map(app,s),
-        Collections:Collections);
+        Configure: (b, _, _) => Configure(b),
+        Migrations: Migrations,
+        Map: (app, s, _) => Map(app, s),
+        Collections: Collections);
 
     internal static void Configure(WebApplicationBuilder builder)
     {
@@ -69,25 +69,25 @@ static class TenancyModule
     /// <summary>注册租户管理、成员权限、邀请和生命周期端点。</summary>
     /// <param name="app">接收端点或中间件配置的应用实例。</param>
     /// <param name="store">提供数据库连接和应用存储配置的服务。</param>
-    public static void Map(WebApplication app,Store store)
+    public static void Map(WebApplication app, Store store)
     {
-        TenantAdministration.Map(app,store);
-        InvitationAcceptanceEndpoints.Map(app,store);
-        InvitationManagement.Map(app,store);
-        PermissionInspector.Map(app,store);
-        OrganizationEndpoints.Map(app,store);
-        MemberOptionsEndpoints.Map(app,store);
-        TenantRecordEndpoints.MapContext(app,store);
-        foreach(var collection in Collections)TenantRecordEndpoints.MapCollection(app,store,"Tenancy",collection);
-        TenancyEnhancementEndpoints.Map(app,store);
-        TenantPackageEndpoints.Map(app,store);
-        PermissionCatalog.Map(app,store);
+        TenantAdministration.Map(app, store);
+        InvitationAcceptanceEndpoints.Map(app, store);
+        InvitationManagement.Map(app, store);
+        PermissionInspector.Map(app, store);
+        OrganizationEndpoints.Map(app, store);
+        MemberOptionsEndpoints.Map(app, store);
+        TenantRecordEndpoints.MapContext(app, store);
+        foreach (var collection in Collections) TenantRecordEndpoints.MapCollection(app, store, "Tenancy", collection);
+        TenancyEnhancementEndpoints.Map(app, store);
+        TenantPackageEndpoints.Map(app, store);
+        PermissionCatalog.Map(app, store);
     }
     /// <summary>提供租户模块生命周期表的迁移定义。</summary>
     /// <returns>租户生命周期表的迁移定义。</returns>
     internal static IReadOnlyList<MigrationSpec> Migrations()
     {
-        var schema=MigrationRegistry.NewTable<TenantLifecycleRecord>(3,"tenant-lifecycle");
+        var schema = MigrationRegistry.NewTable<TenantLifecycleRecord>(3, "tenant-lifecycle");
         return [
             schema with {Apply=s=>{schema.Apply(s);TenantLifecycle.CreateIndexes(s);}},
             TenantNodeGrants.Migration(),

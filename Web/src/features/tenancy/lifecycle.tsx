@@ -5,7 +5,7 @@ import { RowActions, Pager, Panel, RecordsTable, PageSearch, usePageSearch } fro
 import { asError } from '@/shared/api/client';
 import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
-import { verifySecurityCode, type SecurityStatus } from '@/features/auth/api';
+import { verifySecurityCode, type SecurityStatus } from '@/features/auth';
 import { ErrorAlert } from '@/components/console-fields';
 import { Button } from '@/components/ui/button';
 import {

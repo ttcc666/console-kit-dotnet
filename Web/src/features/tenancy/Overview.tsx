@@ -1,7 +1,7 @@
 // 汇总租户概览所需的工作区信息。
 import { Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { SecurityStatus } from '@/features/auth/api';
+import type { SecurityStatus } from '@/features/auth';
 
 /**
  * 展示当前租户概况与可见模块的快捷入口。

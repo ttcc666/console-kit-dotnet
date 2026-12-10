@@ -49,7 +49,13 @@ internal static class InboxRepository
             .Select(x => x.User).ToList().ToHashSet(StringComparer.Ordinal);
         var missing = users.Where(user => !existing.Contains(user)).Select(user => new OpsInboxRow
         {
-            Tenant = tenant, User = user, Id = id, Title = title, Body = body, At = created, Seen = 0
+            Tenant = tenant,
+            User = user,
+            Id = id,
+            Title = title,
+            Body = body,
+            At = created,
+            Seen = 0
         }).ToArray();
         return missing.Length == 0 ? 0 : db.Insertable(missing).ExecuteCommand();
     }

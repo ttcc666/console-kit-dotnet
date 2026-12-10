@@ -1,24 +1,15 @@
 using System.Data.Common;
 using System.Globalization;
-using System.IO.Compression;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Xml;
-using Magicodes.IE.IO;
-using Microsoft.VisualBasic.FileIO;
 using static ConsoleKit.Infrastructure.Persistence.Store;
 
 namespace ConsoleKit.Files;
 
 // 将上传内容预检为持久化批次，提交时重新核对数据是否已变化。
 static partial class TransferCenter {
-    /// <summary>保留上传文件的原始行号与各单元格，标记旧 CSV 单引号歧义。</summary>
-    /// <param name="Line">源表格的行号，用于向上传者定位错误。</param>
-    /// <param name="Cells">按列顺序读取的单元格文本。</param>
-    /// <param name="AmbiguousQuote">是否需要操作者确认旧格式前导单引号的含义；省略时为 false。</param>
-    sealed record SourceRow(int Line,string[] Cells,bool AmbiguousQuote=false);
     /// <summary>将预检错误关联到源文件中的具体行。</summary>
     /// <param name="Row">当前正在处理的持久化记录。</param>
     /// <param name="Error">返回给调用方的错误说明。</param>
@@ -64,7 +55,6 @@ static partial class TransferCenter {
     /// <param name="message">返回给调用方的错误说明。</param>
     /// <returns>携带业务原因的 HTTP 409。</returns>
     static IResult Conflict(string message)=>ApiContract.Error(409,message);
-    const string CsvHeaderPrefix="ConsoleKit CSV v2: ";
 
 
 
@@ -76,7 +66,7 @@ static partial class TransferCenter {
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
     /// <param name="ids">为新增记录分配全局业务标识的生成器。</param>
     /// <returns>新建或复用的预检批次，包含行数、错误数及可用于后续提交的批次标识。</returns>
-    static async Task<IResult> Preview(HttpContext h,string tenant,string provider,bool replace,Store store,SnowflakeId ids) {
+    internal static async Task<IResult> Preview(HttpContext h,string tenant,string provider,bool replace,Store store,SnowflakeId ids) {
         var p=Provider(provider);if(p is null)return Results.NotFound();
         using(var c=store.Open()) {
             var access=Gate(c,null,tenant,User(h),h);if(access is null)return Results.NotFound();
@@ -92,11 +82,11 @@ static partial class TransferCenter {
         string sourceHash;
         await using(var source=file.OpenReadStream())
             sourceHash=Convert.ToHexString(await SHA256.HashDataAsync(source,h.RequestAborted));
-        var rows=new List<SourceRow>();
+        var rows=new List<TransferSourceRow>();
         var errors=new List<RowError>();
         try{
             await using var stream=file.OpenReadStream();
-            rows=(ext==".csv"?ReadCsv(stream,p.Columns):ReadXlsx(stream,p,max)).Take(max+1).ToList();
+            rows=(ext==".csv"?TransferFileCodec.ReadCsv(stream,p.Columns):ReadXlsx(stream,p,max)).Take(max+1).ToList();
             // 旧 CSV 的前导单引号可能是原文，也可能来自公式转义；存在歧义时让操作者确认。
             if(form["literalQuotes"]!="on")
                 foreach(var row in rows.Where(row=>row.AmbiguousQuote))
@@ -182,114 +172,14 @@ static partial class TransferCenter {
     /// <param name="name">供存储或展示的名称。</param>
     /// <returns>带工作簿媒体类型和 .xlsx 下载文件名的附件响应。</returns>
     static IResult Spreadsheet(byte[] content,string name)=>Results.File(content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name+".xlsx");
-    /// <summary>判断单元格文本是否需要 CSV 公式转义。</summary>
-    /// <param name="value">尚未转义的原始单元格文本。</param>
-    /// <returns>去除前导空白后以公式前缀开头，或原文以制表、换行或回车开头时为 true。</returns>
-    static bool NeedsCsvProtection(string value)=>
-        value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@'||value.FirstOrDefault() is '\r' or '\n' or '\t';
-    /// <summary>生成可下载的 CSV，转义引号与公式前缀；传输格式包含可识别的版本表头。</summary>
-    /// <param name="headings">预期列标题及其排列顺序。</param>
-    /// <param name="rows">按调用顺序传入的数据行。</param>
-    /// <param name="transfer">为 true 时给首列表头加入传输格式标记；省略时为 true。</param>
-    /// <returns>带表头的 UTF-8 CSV 内容。</returns>
-    static byte[] Csv(string[] headings,IEnumerable<string[]> rows,bool transfer=true) {
-        // 将一个值写为带双引号的 CSV 字段，并保护原始单引号及可能的公式前缀。
-        // value：要校验或写入的字段值。
-        // 返回：可直接写入 CSV 的单元格字符串。
-        static string Quote(string value){
-            if(value.StartsWith('\'')||NeedsCsvProtection(value))value="'"+value;
-            return "\""+value.Replace("\"","\"\"")+"\"";
-        }
-        var data=new StringBuilder();
-        if(transfer)data.Append(CsvHeaderPrefix);
-        data.AppendJoin(',',headings).Append("\r\n");
-        foreach(var values in rows)data.AppendJoin(',',values.Select(Quote)).Append("\r\n");
-        return [..Encoding.UTF8.GetPreamble(),..Encoding.UTF8.GetBytes(data.ToString())];
-    }
-    /// <summary>按已知表头读取 CSV，识别传输版本、恢复转义并标记旧格式的歧义。</summary>
-    /// <param name="data">包含 CSV 文本的上传流。</param>
-    /// <param name="columns">预期列标题及其排列顺序。</param>
-    /// <returns>包含源行号、单元格文本和旧版转义歧义标记的数据行序列。</returns>
-    static IEnumerable<SourceRow> ReadCsv(Stream data,string[] columns) {
-        using var reader=new StreamReader(data,new UTF8Encoding(false,true),detectEncodingFromByteOrderMarks:false,4096,leaveOpen:true);
-        using var csv=new TextFieldParser(reader){TextFieldType=FieldType.Delimited,HasFieldsEnclosedInQuotes=true,TrimWhiteSpace=false};
-        csv.SetDelimiters(",");
-        var header=(csv.ReadFields()??[]).Select(x=>x.TrimStart('\uFEFF').Trim()).ToArray();
-        bool versioned=header.Length>0&&header[0].StartsWith(CsvHeaderPrefix,StringComparison.Ordinal);
-        if(versioned)header[0]=header[0][CsvHeaderPrefix.Length..];
-        if(!header.SequenceEqual(columns,StringComparer.OrdinalIgnoreCase))
-            throw new InvalidDataException("Header does not match provider.");
-        while(!csv.EndOfData){
-            var i=checked((int)csv.LineNumber);
-            if(csv.ReadFields() is not {} fields)continue;
-            bool ambiguous=false;
-            for(int j=0;j<fields.Length;j++){
-                string value=fields[j];
-                if(!value.StartsWith('\''))continue;
-                string original=value[1..];
-                if(versioned && (original.StartsWith('\'')||NeedsCsvProtection(original)))fields[j]=original;
-                else if(!versioned && NeedsCsvProtection(original))ambiguous=true;
-            }
-            yield return new(i,fields,ambiguous);
-        }
-    }
-    /// <summary>校验工作簿后按资源类型读取 XLSX 数据行。</summary>
+    /// <summary>先校验工作簿，再交由当前资源解析其列结构。</summary>
     /// <param name="stream">本次读取或传输使用的流。</param>
     /// <param name="p">描述本次导入导出资源、权限与表头的定义。</param>
     /// <param name="max">调用方允许的最大处理量。</param>
-    /// <returns>对应资源列顺序的数据行；首条数据位于工作表第 2 行。</returns>
-    static IEnumerable<SourceRow> ReadXlsx(Stream stream,Resource p,int max) {
-        ValidateWorkbook(stream,max);stream.Position=0;
+    /// <returns>对应资源列顺序的数据行。</returns>
+    static IEnumerable<TransferSourceRow> ReadXlsx(Stream stream,Resource p,int max) {
+        TransferFileCodec.ValidateWorkbook(stream,max);stream.Position=0;
         return p.ReadRows(stream);
-    }
-    /// <summary>核对 XLSX 表头与预期列，再按指定行模型读取数据。</summary>
-    /// <typeparam name="T">工作表每行对应的模型类型。</typeparam>
-    /// <param name="stream">本次读取或传输使用的流。</param>
-    /// <param name="columns">预期列标题及其排列顺序。</param>
-    /// <returns>按 columns 列表映射得到的 T 实例序列。</returns>
-    static IEnumerable<T> ReadSheet<T>(Stream stream,string[] columns) where T:class,new() {
-        string[] found;
-        using(var reader=new XlsxReader(stream,true))found=reader.ReadHeader();
-        if(!found.Select(x=>x.Trim()).SequenceEqual(columns,StringComparer.OrdinalIgnoreCase))
-            throw new InvalidDataException("Header does not match provider.");
-        stream.Position=0;
-        var mapped=new XlsxReadOptions<T>();
-        for(int i=0;i<columns.Length;i++)mapped.MapHeader(found[i],columns[i]);
-        return Xlsx.Read<T>(stream,mapped,_=>throw new InvalidDataException("Invalid sheet cell."),true);
-    }
-    /// <summary>检查工作簿的结构及规模，拒绝不支持的公式、宏和外部关系。</summary>
-    /// <param name="stream">本次读取或传输使用的流。</param>
-    /// <param name="maxRows">允许读取的最多数据行数。</param>
-    static void ValidateWorkbook(Stream stream,int maxRows) {
-        if(!stream.CanSeek)throw new InvalidDataException("A seekable workbook is required.");
-        using var zip=new ZipArchive(stream,ZipArchiveMode.Read,leaveOpen:true);
-        if(zip.Entries.Count is <1 or >100||zip.GetEntry("[Content_Types].xml") is null)throw new InvalidDataException("Invalid package.");
-        long budget=8L*1024*1024;var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);int sheets=0;
-        foreach(var entry in zip.Entries){
-            var name=entry.FullName;
-            if(!names.Add(name)||name.Split('/').Contains("..")||name.Contains('\\')||name.StartsWith('/')||name.Contains("vba",StringComparison.OrdinalIgnoreCase)||
-                name.Contains("externalLink",StringComparison.OrdinalIgnoreCase)||name.Contains("embeddings",StringComparison.OrdinalIgnoreCase)||
-                name.Contains("activeX",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Unsupported package entry.");
-            if(name.StartsWith("xl/worksheets/",StringComparison.OrdinalIgnoreCase)&&name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)&&++sheets>1)
-                throw new InvalidDataException("Use one worksheet.");
-            using var input=entry.Open();using var copy=new MemoryStream();
-            var xmlPart=name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)||name.EndsWith(".rels",StringComparison.OrdinalIgnoreCase);
-            byte[] buffer=new byte[32768];
-            for(int length;(length=input.Read(buffer))>0;){
-                budget-=length;if(budget<0)throw new InvalidDataException("Workbook content exceeds budget.");
-                if(xmlPart)copy.Write(buffer,0,length);
-            }
-            if(copy.Length==0)continue;
-            copy.Position=0;
-            using var xml=XmlReader.Create(copy,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=8*1024*1024});
-            while(xml.Read()){
-                if(xml.NodeType!=XmlNodeType.Element)continue;
-                if(xml.LocalName=="f"||string.Equals(xml.GetAttribute("TargetMode"),"External",StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Formulas and external relationships are blocked.");
-                if(xml.LocalName=="row"&&int.TryParse(xml.GetAttribute("r"),out var row)&&row>maxRows+1)
-                    throw new InvalidDataException("Worksheet row limit.");
-            }
-        }
     }
     /// <summary>按资源权限及操作者限定分页查询导入批次历史。</summary>
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
@@ -353,7 +243,7 @@ static partial class TransferCenter {
     {
             var row=TransferRepository.Find(c,tx,tenant,a.User,id);
             if(row is null||!a.Can(Provider(row.provider)!.Permission))return Results.NotFound();
-            return Results.File(Csv(["Row","Error"],Errors(row).Select(e=>new[]{e.Row.ToString(CultureInfo.InvariantCulture),e.Error}),transfer:false),"text/csv; charset=utf-8","transfer-errors.csv");
+            return Results.File(TransferFileCodec.Csv(["Row","Error"],Errors(row).Select(e=>new[]{e.Row.ToString(CultureInfo.InvariantCulture),e.Error}),transfer:false),"text/csv; charset=utf-8","transfer-errors.csv");
     }
     /// <summary>在事务中取消当前操作者可访问的待提交批次。</summary>
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>

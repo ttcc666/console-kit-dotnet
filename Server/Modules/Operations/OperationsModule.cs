@@ -8,19 +8,19 @@ namespace ConsoleKit.Operations;
 // 注册运营模块的监控、任务调度和 HTTP 入口。
 static class OperationsModule
 {
-    private static readonly TenantRecordEndpoints.ListRecords List=(c,tx,a,kind,page,options)=>
-        OperationsResources.List(c,tx,a,kind,page,options,null,null,page.From,page.To,page.Q);
-    internal static readonly TenantRecordEndpoints.Collection[] Collections=[
+    private static readonly TenantRecordEndpoints.ListRecords List = (c, tx, a, kind, page, options) =>
+        OperationsResources.List(c, tx, a, kind, page, options, null, null, page.From, page.To, page.Q);
+    internal static readonly TenantRecordEndpoints.Collection[] Collections = [
         new("jobs",List,new(OperationsResources.Save,AuditJobs.Snapshot)),
         new("inbox",List)
     ];
 
-    internal static readonly ConsoleModuleDescriptor Descriptor=new(
+    internal static readonly ConsoleModuleDescriptor Descriptor = new(
         "Operations",
-        Configure:(b,_,_)=>Configure(b),
-        Migrations:Migrations,
-        Map:(app,s,_)=>Map(app,s),
-        Collections:Collections);
+        Configure: (b, _, _) => Configure(b),
+        Migrations: Migrations,
+        Map: (app, s, _) => Map(app, s),
+        Collections: Collections);
 
     /// <summary>注册监控采样与任务调度服务。</summary>
     /// <param name="builder">用于登记依赖和服务配置的宿主构建器。</param>
@@ -63,31 +63,30 @@ static class OperationsModule
         var inbox = new InboxService();
         Inbox.Register(inbox);
         builder.Services.AddSingleton<IInboxService>(inbox);
-        var activity = new ActivityLogService();
-        ActivityLog.Register(activity);
-        builder.Services.AddSingleton<IActivityLogService>(activity);
+        builder.Services.AddSingleton<IActivityLogService, ActivityLogService>();
         builder.Services.AddSingleton<MonitorSampler>();
-        builder.Services.AddHostedService(sp=>sp.GetRequiredService<MonitorSampler>());
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<MonitorSampler>());
         builder.Services.AddSingleton<SchedulerTelemetry>();
-        if(builder.Configuration.RequireValue<bool>("Console:JobsEnabled")){
-            var seconds=Math.Clamp(builder.Configuration.RequireValue<int>("Console:JobPollSeconds"),1,300);
-            builder.Services.AddSchedule(options=>options.AddJob<JobWorker>("consolekit-persisted-jobs",false,Triggers.PeriodSeconds(seconds)));
+        if (builder.Configuration.RequireValue<bool>("Console:JobsEnabled"))
+        {
+            var seconds = Math.Clamp(builder.Configuration.RequireValue<int>("Console:JobPollSeconds"), 1, 300);
+            builder.Services.AddSchedule(options => options.AddJob<JobWorker>("consolekit-persisted-jobs", false, Triggers.PeriodSeconds(seconds)));
         }
     }
     /// <summary>注册任务与收件箱资源，并挂载健康、监控和运行审计端点。</summary>
     /// <param name="app">承载服务及 HTTP 路由注册的应用实例。</param>
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
-    public static void Map(WebApplication app,Store store)
+    public static void Map(WebApplication app, Store store)
     {
-        foreach(var collection in Collections)TenantRecordEndpoints.MapCollection(app,store,"Operations",collection);
-        OperationEndpoints.Map(app,store);
-        CacheEndpoints.Map(app,store);
-        MonitorEndpoints.Map(app,store);
-        HealthEndpoints.Map(app,store);
+        foreach (var collection in Collections) TenantRecordEndpoints.MapCollection(app, store, "Operations", collection);
+        OperationEndpoints.Map(app, store);
+        CacheEndpoints.Map(app, store);
+        MonitorEndpoints.Map(app, store);
+        HealthEndpoints.Map(app, store);
     }
     /// <summary>注册运营模块持久化结构的版本化迁移。</summary>
     /// <returns>供迁移注册表使用的结构定义及版本信息。</returns>
-    internal static IReadOnlyList<MigrationSpec> Migrations()=>[
+    internal static IReadOnlyList<MigrationSpec> Migrations() => [
         MigrationRegistry.NewTable<JobScheduleSpec>(4,"job-schedule-specs"),
         MigrationRegistry.NewTable<OpsInboxReadReceiptRow>(50,"inbox-read-receipts"),
         MigrationRegistry.NewTable<OpsJobAlertConfigRow>(51,"job-alert-configs"),

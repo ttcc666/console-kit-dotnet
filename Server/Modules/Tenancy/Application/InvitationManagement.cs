@@ -25,20 +25,20 @@ static partial class InvitationManagement
     /// <param name="email">账号或邀请目标的邮箱。</param>
     /// <param name="expiryHours">从当前时间起计算邀请有效期的小时数。</param>
     /// <returns>供接收者消费的一次性明文邀请令牌。</returns>
-    public static string Issue(DbConnection c,DbTransaction tx,string tenant,string actor,string email,int expiryHours)
+    public static string Issue(DbConnection c, DbTransaction tx, string tenant, string actor, string email, int expiryHours)
     {
-        var now=Now();
-        var db=Orm(c,tx);
-        var revoked=db.Queryable<TnInvitation>().Where(i=>i.Tenant==tenant&&i.Email==email&&i.Status=="pending"&&i.Expires>now)
-            .Select(i=>i.Id).ToList();
-        foreach(var replaced in revoked)Audit(c,tx,tenant,actor,"invite.supersede",replaced);
-        db.Updateable<TnInvitation>().SetColumns(i=>new TnInvitation{Status="revoked",Closed=now})
-            .Where(i=>i.Tenant==tenant&&i.Email==email&&i.Status=="pending"&&i.Expires>now).ExecuteCommand();
-        RemoveInviteTokens(c,tx,tenant,email);
-        var token=Token(); var id=Key(); var digest=Digest(token); var expiry=now+3600L*expiryHours;
-        IssueInviteToken(c,tx,tenant,email,digest,expiry);
-        db.Insertable(new TnInvitation{Id=id,Tenant=tenant,Email=email,Digest=digest,Created=now,Expires=expiry}).ExecuteCommand();
-        Audit(c,tx,tenant,actor,"invite.create",id);
+        var now = Now();
+        var db = Orm(c, tx);
+        var revoked = db.Queryable<TnInvitation>().Where(i => i.Tenant == tenant && i.Email == email && i.Status == "pending" && i.Expires > now)
+            .Select(i => i.Id).ToList();
+        foreach (var replaced in revoked) Audit(c, tx, tenant, actor, "invite.supersede", replaced);
+        db.Updateable<TnInvitation>().SetColumns(i => new TnInvitation { Status = "revoked", Closed = now })
+            .Where(i => i.Tenant == tenant && i.Email == email && i.Status == "pending" && i.Expires > now).ExecuteCommand();
+        RemoveInviteTokens(c, tx, tenant, email);
+        var token = Token(); var id = Key(); var digest = Digest(token); var expiry = now + 3600L * expiryHours;
+        IssueInviteToken(c, tx, tenant, email, digest, expiry);
+        db.Insertable(new TnInvitation { Id = id, Tenant = tenant, Email = email, Digest = digest, Created = now, Expires = expiry }).ExecuteCommand();
+        Audit(c, tx, tenant, actor, "invite.create", id);
         return token;
     }
 
@@ -50,16 +50,16 @@ static partial class InvitationManagement
     /// <param name="digest">一次性凭据的摘要，以持久化摘要匹配原始令牌。</param>
     /// <param name="actor">执行本次变更的账号标识，供审计关联。</param>
     /// <exception cref="System.InvalidOperationException">当前租户中缺少与已消费凭据对应的待接受邀请。</exception>
-    public static void Accepted(DbConnection c,DbTransaction tx,string tenant,string digest,string actor)
+    public static void Accepted(DbConnection c, DbTransaction tx, string tenant, string digest, string actor)
     {
-        var db=Orm(c,tx);
-        var found=db.Queryable<TnInvitation>().Where(i=>i.Tenant==tenant&&i.Digest==digest&&i.Status=="pending").First();
-        if(found is null)throw new InvalidOperationException("Active invitation row is missing.");
-        var id=found.Id;
-        var now=Now();
-        db.Updateable<TnInvitation>().SetColumns(i=>new TnInvitation{Status="accepted",Closed=now})
-            .Where(i=>i.Tenant==tenant&&i.Id==id&&i.Status=="pending").ExecuteCommand();
-        Audit(c,tx,tenant,actor,"invite.accept",id);
+        var db = Orm(c, tx);
+        var found = db.Queryable<TnInvitation>().Where(i => i.Tenant == tenant && i.Digest == digest && i.Status == "pending").First();
+        if (found is null) throw new InvalidOperationException("Active invitation row is missing.");
+        var id = found.Id;
+        var now = Now();
+        db.Updateable<TnInvitation>().SetColumns(i => new TnInvitation { Status = "accepted", Closed = now })
+            .Where(i => i.Tenant == tenant && i.Id == id && i.Status == "pending").ExecuteCommand();
+        Audit(c, tx, tenant, actor, "invite.accept", id);
     }
 
 
@@ -67,8 +67,8 @@ static partial class InvitationManagement
     /// <summary>从请求主体读取当前操作者标识，缺失时返回空串。</summary>
     /// <param name="h">当前 HTTP 请求的身份、请求数据和响应上下文。</param>
     /// <returns>当前账号标识；缺少声明时使用空串。</returns>
-    static string Actor(HttpContext h)=>h.User.FindFirstValue(ClaimTypes.NameIdentifier)??"";
+    static string Actor(HttpContext h) => h.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     /// <summary>对已失效或已经消费的邀请撤销操作返回 409。</summary>
     /// <returns>与业务状态对应的错误响应。</returns>
-    static IResult Conflict()=>ApiContract.Error(409,"该邀请已过期或已被使用，无法撤销。");
+    static IResult Conflict() => ApiContract.Error(409, "该邀请已过期或已被使用，无法撤销。");
 }

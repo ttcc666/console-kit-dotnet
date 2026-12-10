@@ -14,7 +14,7 @@ static partial class PermissionCatalog
     /// <param name="Module">权限或操作所属的模块键。</param>
     /// <param name="Action">审计动作或权限操作名称。</param>
     /// <param name="Kind">资源、记录或迁移对象的类别。</param>
-    internal sealed record Resource(string Key,string Label,string Module,string Action,string Kind);
+    internal sealed record Resource(string Key, string Label, string Module, string Action, string Kind);
     /// <summary>描述端点授权分类结果。</summary>
     /// <param name="Method">HTTP 请求方法。</param>
     /// <param name="Route">客户端可访问的路由模板。</param>
@@ -23,15 +23,15 @@ static partial class PermissionCatalog
     /// <param name="Security">路由声明的安全要求。</param>
     /// <param name="Classification">端点在权限目录中的分类结果。</param>
     /// <param name="FrameworkAuth">端点上由框架声明的认证要求。</param>
-    internal sealed record EndpointItem(string Method,string Route,string Resource,string[] Permissions,string Security,string Classification,string FrameworkAuth);
-    const string Prefix="/api/t/{tenant}";
+    internal sealed record EndpointItem(string Method, string Route, string Resource, string[] Permissions, string Security, string Classification, string FrameworkAuth);
+    const string Prefix = "/api/t/{tenant}";
 
 
 
     /// <summary>列出可展示的权限资源及其模块与操作分类。</summary>
     /// <returns>可供管理界面展示的资源权限条目。</returns>
     static Resource[] Permissions()
-        =>[..ConsoleResourceCatalog.Grantable.Distinct(StringComparer.Ordinal).OrderBy(p=>p,StringComparer.Ordinal).Select(p=>{
+        => [..ConsoleResourceCatalog.Grantable.Distinct(StringComparer.Ordinal).OrderBy(p=>p,StringComparer.Ordinal).Select(p=>{
             var parts=p.Split(':',2);
             string module=parts[0],action=parts.Length==2?parts[1]:"";
             string label=ConsoleResourceCatalog.Labels.GetValueOrDefault(module,module)+" · "+(action=="read"?"读取":action=="write"?"变更":action);
@@ -49,28 +49,28 @@ static partial class PermissionCatalog
     /// <returns>对实际请求方法和路由分类后的端点集合。</returns>
     static EndpointItem[] Catalog(IEnumerable<EndpointDataSource> sources)
     {
-        List<EndpointItem> entries=[];
-        foreach(var endpoint in sources.SelectMany(x=>x.Endpoints).OfType<RouteEndpoint>())
+        List<EndpointItem> entries = [];
+        foreach (var endpoint in sources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>())
         {
-            var raw=endpoint.RoutePattern.RawText;
-            if(string.IsNullOrWhiteSpace(raw))continue;
-            string path="/"+raw.Trim('/');
-            if(!(path.StartsWith("/api/",StringComparison.OrdinalIgnoreCase)
-                 || path.StartsWith("/webhooks/",StringComparison.OrdinalIgnoreCase)
-                 || path.StartsWith("/hubs/",StringComparison.OrdinalIgnoreCase)
-                 || path=="/healthz" || path=="/auth/wechat/callback") || path.Contains("{**unknown",StringComparison.OrdinalIgnoreCase))
+            var raw = endpoint.RoutePattern.RawText;
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string path = "/" + raw.Trim('/');
+            if (!(path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+                 || path.StartsWith("/webhooks/", StringComparison.OrdinalIgnoreCase)
+                 || path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase)
+                 || path == "/healthz" || path == "/auth/wechat/callback") || path.Contains("{**unknown", StringComparison.OrdinalIgnoreCase))
                 continue; // MVC fallback/static files are not authorization resources.
-            var metadata=endpoint.Metadata.GetMetadata<PermissionResourceMetadata>();
-            bool allowAnonymous=endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
-            string authorization=allowAnonymous?"allow-anonymous":endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count>0?"authorization-required":"none-declared";
-            IReadOnlyList<string> verbs=endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods??["ANY"];
-            foreach(string method in verbs.DefaultIfEmpty("ANY"))
+            var metadata = endpoint.Metadata.GetMetadata<PermissionResourceMetadata>();
+            bool allowAnonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+            string authorization = allowAnonymous ? "allow-anonymous" : endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0 ? "authorization-required" : "none-declared";
+            IReadOnlyList<string> verbs = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["ANY"];
+            foreach (string method in verbs.DefaultIfEmpty("ANY"))
             {
-                entries.Add(new(method,path,metadata?.Resource??"",
-                    metadata?.Permissions??[],metadata?.Security??"unclassified",
-                    metadata is not null?"explicit":"unclassified",authorization));
+                entries.Add(new(method, path, metadata?.Resource ?? "",
+                    metadata?.Permissions ?? [], metadata?.Security ?? "unclassified",
+                    metadata is not null ? "explicit" : "unclassified", authorization));
             }
         }
-        return entries.DistinctBy(x=>(x.Method,x.Route)).OrderBy(x=>x.Route,StringComparer.Ordinal).ThenBy(x=>x.Method,StringComparer.Ordinal).ToArray();
+        return entries.DistinctBy(x => (x.Method, x.Route)).OrderBy(x => x.Route, StringComparer.Ordinal).ThenBy(x => x.Method, StringComparer.Ordinal).ToArray();
     }
 }

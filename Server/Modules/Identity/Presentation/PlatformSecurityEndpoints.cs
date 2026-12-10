@@ -15,36 +15,45 @@ using static ConsoleKit.Infrastructure.Persistence.Store;
 namespace ConsoleKit.Identity;
 
 // 将平台 MFA 操作映射到身份安全服务。
-static partial class PlatformSecurity {
+static partial class PlatformSecurity
+{
     /// <summary>注册平台安全状态、MFA 绑定、验证及恢复码轮换端点。</summary>
     /// <param name="app">接收端点或中间件配置的应用实例。</param>
     /// <param name="db">提供数据库连接和应用存储配置的服务。</param>
-    public static void MapIdentity(WebApplication app, Store db) {
-        var security=app.MapGroup("/api/security").RequireAuthorization();
+    public static void MapIdentity(WebApplication app, Store db)
+    {
+        var security = app.MapGroup("/api/security").RequireAuthorization();
         // 返回当前账号的 MFA 要求、绑定状态、验证时间状态及平台身份。
-        security.MapGet("/status",(HttpContext h)=>{
-            using var c=db.Open();
-            string uid=UserId(h);
-            bool enrolled=Enrolled(c,null,uid), platformAdmin=PlatformAdmin(c,null,uid);
-            return Results.Ok(new {required=enrolled||platformAdmin||RequiredOwner(c,null,uid),enrolled,
-                verified=enrolled&&Verified(h),recent=enrolled&&Fresh(h),platformAdmin});
+        security.MapGet("/status", (HttpContext h) =>
+        {
+            using var c = db.Open();
+            string uid = UserId(h);
+            bool enrolled = Enrolled(c, null, uid), platformAdmin = PlatformAdmin(c, null, uid);
+            return Results.Ok(new
+            {
+                required = enrolled || platformAdmin || RequiredOwner(c, null, uid),
+                enrolled,
+                verified = enrolled && Verified(h),
+                recent = enrolled && Fresh(h),
+                platformAdmin
+            });
         })
-            .WithMetadata(IdentitySpecs.GetMfaStatus, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity","cookie","@account"));
+            .WithMetadata(IdentitySpecs.GetMfaStatus, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account"));
         // 校验密码后开始绑定流程并返回待确认的因子。
-        security.MapPost("/enroll/start",(HttpContext h, SetupInput input, IDataProtectionProvider protector)=>
-            StartEnrollment(h,db,input,protector))
-            .WithMetadata(IdentitySpecs.StartMfaEnrollment, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity","cookie","@account")).RequireRateLimiting("credentials");
+        security.MapPost("/enroll/start", (HttpContext h, SetupInput input, IDataProtectionProvider protector) =>
+            StartEnrollment(h, db, input, protector))
+            .WithMetadata(IdentitySpecs.StartMfaEnrollment, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireRateLimiting("credentials");
         // 校验首次验证码后确认绑定并交付恢复码。
-        security.MapPost("/enroll/confirm",async(HttpContext h, MfaCodeInput input,IDataProtectionProvider protector)=>
-            await ConfirmEnrollment(h,db,input,protector))
-            .WithMetadata(IdentitySpecs.ConfirmMfaEnrollment, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity","cookie","@account")).RequireRateLimiting("credentials");
+        security.MapPost("/enroll/confirm", async (HttpContext h, MfaCodeInput input, IDataProtectionProvider protector) =>
+            await ConfirmEnrollment(h, db, input, protector))
+            .WithMetadata(IdentitySpecs.ConfirmMfaEnrollment, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireRateLimiting("credentials");
         // 使用提交的验证码完成本次会话 MFA 验证。
-        security.MapPost("/verify",async(HttpContext h, MfaCodeInput input,IDataProtectionProvider protector)=>
-            await Verify(h,db,input,protector,false))
-            .WithMetadata(IdentitySpecs.VerifyMfa, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity","cookie","@account")).RequireRateLimiting("credentials");
+        security.MapPost("/verify", async (HttpContext h, MfaCodeInput input, IDataProtectionProvider protector) =>
+            await Verify(h, db, input, protector, false))
+            .WithMetadata(IdentitySpecs.VerifyMfa, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireRateLimiting("credentials");
         // 验证身份后替换恢复码，之前的恢复码随之失效。
-        security.MapPost("/recovery/rotate",async(HttpContext h, MfaCodeInput input,IDataProtectionProvider protector)=>
-            await Verify(h,db,input,protector,true))
-            .WithMetadata(IdentitySpecs.RotateRecoveryCodes, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity","cookie","@account")).RequireRateLimiting("credentials");
+        security.MapPost("/recovery/rotate", async (HttpContext h, MfaCodeInput input, IDataProtectionProvider protector) =>
+            await Verify(h, db, input, protector, true))
+            .WithMetadata(IdentitySpecs.RotateRecoveryCodes, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireRateLimiting("credentials");
     }
 }

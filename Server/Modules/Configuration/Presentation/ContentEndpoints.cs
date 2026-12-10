@@ -17,15 +17,6 @@ static partial class ContentStudio {
         // 处理器输入：locale — 语言代码，例如 zh-CN 或 en-US。
         app.MapGet("/api/localization",(string? locale)=>ContentStudio.PublicLocale(locale))
             .WithMetadata(ConfigurationSpecs.GetLocalization);
-        var preferences=app.MapGroup("/api/profile").RequireAuthorization();
-        // GET /locale：读取当前账号保存的界面语言偏好。
-        // 处理器输入：h — 承载本次请求、响应和已认证主体的 HTTP 上下文。
-        preferences.MapGet("/locale",(HttpContext h)=>ContentStudio.GetLocale(store,h))
-            .WithMetadata(ConfigurationSpecs.GetProfileLocale);
-        // PUT /locale：验证提交的语言代码并保存当前账号的界面语言偏好。
-        // 处理器输入：h — 承载本次请求、响应和已认证主体的 HTTP 上下文；body — 待提交或展示的正文。
-        preferences.MapPut("/locale",(HttpContext h,LocaleInput body)=>ContentStudio.SetLocale(store,h,body))
-            .WithMetadata(ConfigurationSpecs.SetProfileLocale);
         var group=app.MapGroup("/api/t/{tenant}").RequireAuthorization();
         // GET /localization：读取叠加了当前租户覆盖项的译文。
         // 处理器输入：h — 承载本次请求、响应和已认证主体的 HTTP 上下文；tenant — 操作所属租户的标识，也是读取和写入时的数据隔离键；locale — 语言代码，例如 zh-CN 或 en-US。

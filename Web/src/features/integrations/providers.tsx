@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { FetchState, Panel } from '@/shared/admin';
 import { ApiError, asError } from '@/shared/api/client';
 import type { Resource } from '@/shared/api/query';
-import { verifySecurityCode, type SecurityStatus } from '@/features/auth/api';
+import { verifySecurityCode, type SecurityStatus } from '@/features/auth';
 import {
   type Delivery,
   fetchExternalNotificationStatus,

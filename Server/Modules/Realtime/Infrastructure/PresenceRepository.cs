@@ -12,6 +12,6 @@ internal static class PresenceRepository
     /// <param name="row">当前正在处理的持久化记录。</param>
     /// <param name="now">执行判断时的 Unix 时间戳，单位秒。</param>
     /// <returns>成员资格有效、会话未撤销或过期且账号版本与会话一致时为 true。</returns>
-    internal static bool IsActive(DbConnection c,PresenceConnection row,long now)
-        =>IsActiveMember(c,row.Tenant,row.User)&&IsActiveSession(c,row.Session,row.User,now);
+    internal static bool IsActive(DbConnection c, PresenceConnection row, long now)
+        => IsActiveMember(c, row.Tenant, row.User) && IsActiveSession(c, row.Session, row.User, now);
 }

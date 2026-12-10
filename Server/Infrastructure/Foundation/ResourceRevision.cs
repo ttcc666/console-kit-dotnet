@@ -7,14 +7,14 @@ namespace ConsoleKit.Infrastructure.Foundation;
 [SugarTable("resource_revisions")]
 internal sealed class ResourceRevision
 {
-    [SugarColumn(ColumnName="tenant",Length=64,IsPrimaryKey=true)]public string Tenant{get;set;}="";
-    [SugarColumn(ColumnName="kind",Length=40,IsPrimaryKey=true)]public string Kind{get;set;}="";
-    [SugarColumn(ColumnName="resource_id",Length=80,IsPrimaryKey=true)]public string ResourceId{get;set;}="";
-    [SugarColumn(ColumnName="version")]public long Version{get;set;}
-    [SugarColumn(ColumnName="created_at")]public long CreatedAt{get;set;}
-    [SugarColumn(ColumnName="created_by",Length=80)]public string CreatedBy{get;set;}="";
-    [SugarColumn(ColumnName="updated_at")]public long UpdatedAt{get;set;}
-    [SugarColumn(ColumnName="updated_by",Length=80)]public string UpdatedBy{get;set;}="";
+    [SugarColumn(ColumnName = "tenant", Length = 64, IsPrimaryKey = true)] public string Tenant { get; set; } = "";
+    [SugarColumn(ColumnName = "kind", Length = 40, IsPrimaryKey = true)] public string Kind { get; set; } = "";
+    [SugarColumn(ColumnName = "resource_id", Length = 80, IsPrimaryKey = true)] public string ResourceId { get; set; } = "";
+    [SugarColumn(ColumnName = "version")] public long Version { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public long CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "created_by", Length = 80)] public string CreatedBy { get; set; } = "";
+    [SugarColumn(ColumnName = "updated_at")] public long UpdatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_by", Length = 80)] public string UpdatedBy { get; set; } = "";
 
     /// <summary>按租户、资源种类和业务标识读取当前编辑版本，无版本记录时为零。</summary>
     /// <param name="c">调用方已打开的数据库连接。</param>
@@ -23,9 +23,9 @@ internal sealed class ResourceRevision
     /// <param name="kind">资源、记录或迁移对象的类别。</param>
     /// <param name="id">本次操作定位的业务标识。</param>
     /// <returns>当前编辑版本，未登记时为 0。</returns>
-    public static long VersionOf(DbConnection c,DbTransaction? tx,string t,string kind,string id)
-        => Orm(c,tx).Queryable<ResourceRevision>().Where(x=>x.Tenant==t&&x.Kind==kind&&x.ResourceId==id)
-            .Select(x=>x.Version).First();
+    public static long VersionOf(DbConnection c, DbTransaction? tx, string t, string kind, string id)
+        => Orm(c, tx).Queryable<ResourceRevision>().Where(x => x.Tenant == t && x.Kind == kind && x.ResourceId == id)
+            .Select(x => x.Version).First();
 
     /// <summary>用一次查询读取当前页的资源版本，空 ID 集合直接返回空映射。</summary>
     /// <param name="c">调用方已打开的数据库连接。</param>
@@ -34,15 +34,15 @@ internal sealed class ResourceRevision
     /// <param name="kind">资源、记录或迁移对象的类别。</param>
     /// <param name="ids">当前页中需要读取编辑版本的资源标识。</param>
     /// <returns>以本页的资源 ID 为键的版本映射。</returns>
-    internal static IReadOnlyDictionary<string,long> VersionsForPage(DbConnection c,DbTransaction? tx,string tenant,string kind,string[] ids)
+    internal static IReadOnlyDictionary<string, long> VersionsForPage(DbConnection c, DbTransaction? tx, string tenant, string kind, string[] ids)
     {
-        if(ids.Length==0)return new Dictionary<string,long>(StringComparer.Ordinal);
-        using var operation=FoundationModule.Activity.StartActivity("resource_revision.page");
-        operation?.SetTag("page.rows",ids.Length);
-        return Orm(c,tx).Queryable<ResourceRevision>()
-            .Where(x=>x.Tenant==tenant&&x.Kind==kind&&ids.Contains(x.ResourceId))
-            .Select(x=>new{x.ResourceId,x.Version}).ToList()
-            .ToDictionary(x=>x.ResourceId,x=>x.Version,StringComparer.Ordinal);
+        if (ids.Length == 0) return new Dictionary<string, long>(StringComparer.Ordinal);
+        using var operation = FoundationModule.Activity.StartActivity("resource_revision.page");
+        operation?.SetTag("page.rows", ids.Length);
+        return Orm(c, tx).Queryable<ResourceRevision>()
+            .Where(x => x.Tenant == tenant && x.Kind == kind && ids.Contains(x.ResourceId))
+            .Select(x => new { x.ResourceId, x.Version }).ToList()
+            .ToDictionary(x => x.ResourceId, x => x.Version, StringComparer.Ordinal);
     }
 
     /// <summary>推进已有资源版本，首次修改时创建版本记录并记下操作者。</summary>
@@ -52,15 +52,28 @@ internal sealed class ResourceRevision
     /// <param name="kind">资源、记录或迁移对象的类别。</param>
     /// <param name="id">本次操作定位的业务标识。</param>
     /// <param name="actor">执行本次变更的账号标识，供审计关联。</param>
-    public static void Advance(DbConnection c,DbTransaction tx,string t,string kind,string id,string actor)
+    public static void Advance(DbConnection c, DbTransaction tx, string t, string kind, string id, string actor)
     {
-        var now=Now();
-        var unit=Orm(c,tx);
-        var changed=unit.Updateable<ResourceRevision>().SetColumns(x=>new ResourceRevision{
-                Version=x.Version+1,UpdatedAt=now,UpdatedBy=actor})
-            .Where(x=>x.Tenant==t&&x.Kind==kind&&x.ResourceId==id).ExecuteCommand();
-        if(changed==0)unit.Insertable(new ResourceRevision{Tenant=t,Kind=kind,ResourceId=id,Version=1,
-            CreatedAt=now,CreatedBy=actor,UpdatedAt=now,UpdatedBy=actor}).ExecuteCommand();
+        var now = Now();
+        var unit = Orm(c, tx);
+        var changed = unit.Updateable<ResourceRevision>().SetColumns(x => new ResourceRevision
+        {
+            Version = x.Version + 1,
+            UpdatedAt = now,
+            UpdatedBy = actor
+        })
+            .Where(x => x.Tenant == t && x.Kind == kind && x.ResourceId == id).ExecuteCommand();
+        if (changed == 0) unit.Insertable(new ResourceRevision
+        {
+            Tenant = t,
+            Kind = kind,
+            ResourceId = id,
+            Version = 1,
+            CreatedAt = now,
+            CreatedBy = actor,
+            UpdatedAt = now,
+            UpdatedBy = actor
+        }).ExecuteCommand();
 
     }
 }

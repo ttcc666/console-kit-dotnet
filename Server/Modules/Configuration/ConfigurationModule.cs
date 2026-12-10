@@ -70,6 +70,8 @@ static class ConfigurationModule
 
     internal static void Configure(WebApplicationBuilder builder)
     {
+        builder.Services.AddSingleton<IProfileLocaleRepository, ProfileLocaleRepository>();
+        builder.Services.AddSingleton<ProfileLocaleService>();
         var service = new MenuContractService();
         MenuContract.Register(service);
         builder.Services.AddSingleton<IMenuContract>(service);
@@ -83,6 +85,7 @@ static class ConfigurationModule
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
     public static void Map(WebApplication app,Store store)
     {
+        ProfileLocaleEndpoints.Map(app);
         foreach(var collection in Collections)TenantRecordEndpoints.MapCollection(app,store,"Configuration",collection);
         ConfigHistory.Map(app,store);
         DictionaryEndpoints.Map(app,store);

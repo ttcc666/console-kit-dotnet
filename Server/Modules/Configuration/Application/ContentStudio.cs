@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Globalization;
-using System.Security.Claims;
 using System.Text.RegularExpressions;
 using SqlSugar;
 using static ConsoleKit.Infrastructure.Persistence.Store;
@@ -9,9 +8,6 @@ namespace ConsoleKit.Configuration;
 
 // 处理租户语言覆盖、内容模板和历史版本，预览与保存共用模板规则。
 static partial class ContentStudio {
-    /// <summary>指定账号要保存的语言偏好。</summary>
-    /// <param name="Locale">语言代码，例如 zh-CN 或 en-US。</param>
-    record LocaleInput(string? Locale);
     /// <summary>携带单个租户语言覆盖项的语言、消息键和替换文本。</summary>
     /// <param name="Locale">语言代码，例如 zh-CN 或 en-US。</param>
     /// <param name="Key">当前资源的业务键，按该键精确匹配。</param>
@@ -40,97 +36,6 @@ static partial class ContentStudio {
     /// <param name="Subject">邮件或模板的主题。</param>
     /// <param name="Body">待提交或展示的正文。</param>
     record TextContent(string Channel,string Subject,string Body);
-    const string DefaultLocale="zh-CN";
-    sealed record LanguagePack(string Label,Dictionary<string,string> Messages);
-    static readonly Dictionary<string,LanguagePack> Languages=new(StringComparer.Ordinal){
-        ["zh-CN"]=new("简体中文",new(StringComparer.Ordinal){
-            ["app.title"]="管理控制台",
-            ["nav.dashboard"]="工作台",
-            ["nav.members"]="用户管理",
-            ["nav.roles"]="角色与权限",
-            ["nav.departments"]="组织架构",
-            ["nav.menus"]="菜单配置",
-            ["nav.dictionary"]="数据字典",
-            ["nav.config"]="系统配置",
-            ["nav.files"]="文件管理",
-            ["nav.audit"]="审计日志",
-            ["nav.announcements"]="公告管理",
-            ["nav.online"]="在线用户",
-            ["nav.access-logs"]="访问日志",
-            ["nav.failures"]="异常日志",
-            ["nav.positions"]="职位管理",
-            ["nav.directory"]="成员目录",
-            ["nav.inbox"]="我的通知",
-            ["nav.notify"]="发送通知",
-            ["nav.jobs"]="定时任务",
-            ["nav.transfers"]="导入导出",
-            ["nav.templates"]="内容模板",
-            ["nav.localization"]="多语言",
-            ["nav.workspace"]="工作区",
-            ["nav.platform"]="平台管理",
-            ["nav.integrations"]="第三方集成",
-            ["nav.maintenance"]="系统维护",
-            ["action.save"]="保存",
-            ["action.cancel"]="取消",
-            ["action.logout"]="退出登录",
-            ["action.refresh"]="刷新",
-            ["action.add"]="新增",
-            ["action.delete"]="删除",
-            ["action.edit"]="编辑",
-            ["action.search"]="搜索",
-            ["status.loading"]="加载中",
-            ["status.empty"]="暂无数据",
-            ["status.forbidden"]="没有操作权限",
-            ["label.locale"]="界面语言",
-            ["auth.login"]="登录",
-            ["auth.email"]="邮箱",
-            ["auth.password"]="密码",
-        }),
-        ["en-US"]=new("English",new(StringComparer.Ordinal){
-            ["app.title"]="Admin Console",
-            ["nav.dashboard"]="Dashboard",
-            ["nav.members"]="Users",
-            ["nav.roles"]="Roles and permissions",
-            ["nav.departments"]="Organization",
-            ["nav.menus"]="Menus",
-            ["nav.dictionary"]="Dictionary",
-            ["nav.config"]="Settings",
-            ["nav.files"]="Files",
-            ["nav.audit"]="Audit log",
-            ["nav.announcements"]="Announcements",
-            ["nav.online"]="Online users",
-            ["nav.access-logs"]="Access log",
-            ["nav.failures"]="Error log",
-            ["nav.positions"]="Positions",
-            ["nav.directory"]="Directory",
-            ["nav.inbox"]="Inbox",
-            ["nav.notify"]="Send notification",
-            ["nav.jobs"]="Scheduled jobs",
-            ["nav.transfers"]="Import and export",
-            ["nav.templates"]="Templates",
-            ["nav.localization"]="Localization",
-            ["nav.workspace"]="Workspace",
-            ["nav.platform"]="Platform",
-            ["nav.integrations"]="Integrations",
-            ["nav.maintenance"]="Maintenance",
-            ["action.save"]="Save",
-            ["action.cancel"]="Cancel",
-            ["action.logout"]="Sign out",
-            ["action.refresh"]="Refresh",
-            ["action.add"]="Add",
-            ["action.delete"]="Delete",
-            ["action.edit"]="Edit",
-            ["action.search"]="Search",
-            ["status.loading"]="Loading",
-            ["status.empty"]="No data",
-            ["status.forbidden"]="Permission denied",
-            ["label.locale"]="Language",
-            ["auth.login"]="Sign in",
-            ["auth.email"]="Email",
-            ["auth.password"]="Password",
-        }),
-    };
-    static readonly object[] Locales=Languages.Select(x=>new{key=x.Key,label=x.Value.Label}).ToArray();
     /// <summary>提供校验本地化消息键的源生成正则表达式。</summary>
     /// <returns>校验本地化消息键的共享正则。</returns>
     [GeneratedRegex(@"\A[a-zA-Z][a-zA-Z0-9_.-]{0,99}\z",RegexOptions.CultureInvariant)] private static partial Regex MessageKey();
@@ -143,11 +48,6 @@ static partial class ContentStudio {
     /// <summary>判断语言标识是否被内置资源支持。</summary>
     /// <param name="locale">语言代码，例如 zh-CN 或 en-US。</param>
     /// <returns>已注册的语言返回 true。</returns>
-    static bool KnownLocale(string? locale)=>locale is not null&&Languages.ContainsKey(locale);
-    /// <summary>从已认证请求提取账号标识。</summary>
-    /// <param name="h">承载本次请求、响应和已认证主体的 HTTP 上下文。</param>
-    /// <returns>NameIdentifier 声明值；缺失时为空字符串。</returns>
-    static string UserId(HttpContext h)=>h.User.FindFirstValue(ClaimTypes.NameIdentifier)??"";
     /// <summary>用固定区域性将数值 ID 转为接口传输文本。</summary>
     /// <param name="id">要操作的记录在当前资源范围内的标识。</param>
     /// <returns>十进制 ID 字符串。</returns>
@@ -166,24 +66,13 @@ static partial class ContentStudio {
     /// <param name="value">要校验或写入的字段值。</param>
     /// <returns>全部字符可接受时为 true。</returns>
     static bool SafeText(string value)=>!value.Any(ch=>char.IsControl(ch)&&ch is not ('\n' or '\r' or '\t'));
-    /// <summary>按请求语言从内置目录构造独立的消息字典。</summary>
-    /// <param name="locale">语言代码，例如 zh-CN 或 en-US。</param>
-    /// <returns>以消息键索引的本地化字符串。</returns>
-    static Dictionary<string,string> Messages(string locale){
-        var messages=new Dictionary<string,string>(Languages[DefaultLocale].Messages,StringComparer.Ordinal);
-        foreach(var (key,value) in Languages[locale].Messages)messages[key]=value;
-        return messages;
-    }
-
-
-
     internal const int OverrideLimit=2500;
     /// <summary>检查覆盖项的语言、键格式和文本内容。</summary>
     /// <param name="locale">语言代码，例如 zh-CN 或 en-US。</param>
     /// <param name="key">当前资源的业务键，按该键精确匹配。</param>
     /// <param name="value">保存后替换内置消息的文本。</param>
     /// <returns>错误原因；合法时返回 null。</returns>
-    internal static string? ValidateOverride(string locale,string key,string value)=>!KnownLocale(locale)?"不支持此语言。":
+    internal static string? ValidateOverride(string locale,string key,string value)=>!LocaleCatalog.Contains(locale)?"不支持此语言。":
         !MessageKey().IsMatch(key)?"消息键必须以字母开头，只允许字母、数字、圆点、下划线和短横线，最多 100 字符。":
         string.IsNullOrWhiteSpace(value)||value.Length>200||!SafeText(value)?"翻译内容必须为 1–200 个有效字符。":null;
     /// <summary>在当前租户新增或更新语言覆盖；配额只限制新增键。</summary>
@@ -278,38 +167,8 @@ static partial class ContentStudio {
     /// <returns>支持的语言及其消息字典，或不支持语言的错误响应。</returns>
     static IResult PublicLocale(string? locale)
     {
-            var chosen=locale??DefaultLocale;
-            return KnownLocale(chosen)?Results.Ok(new{locale=chosen,locales=Locales,messages=Messages(chosen)}):Bad("不支持此语言。");
-    }
-    /// <summary>读取当前账号的语言设置。</summary>
-    /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
-    /// <param name="h">承载本次请求、响应和已认证主体的 HTTP 上下文。</param>
-    /// <returns>语言标识及候选列表；无偏好记录时使用 zh-CN。</returns>
-    static IResult GetLocale(Store store,HttpContext h)
-    {
-            using var c=store.Open();
-            var user=UserId(h);
-            var saved=Orm(c).Queryable<LocalePreference>().Where(x=>x.account==user).First();
-            return Results.Ok(new{locale=saved?.locale??DefaultLocale,locales=Locales});
-    }
-    /// <summary>校验后保存当前账号的语言偏好，首次设置时新增记录。</summary>
-    /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
-    /// <param name="h">承载本次请求、响应和已认证主体的 HTTP 上下文。</param>
-    /// <param name="body">待提交或展示的正文。</param>
-    /// <returns>含已保存 locale 的 HTTP 200 响应；语言无效时返回校验错误。</returns>
-    static IResult SetLocale(Store store,HttpContext h,LocaleInput body)
-    {
-            if(!KnownLocale(body.Locale))return Bad("不支持此语言。");
-            using var c=store.Open();
-            using var tx=c.BeginTransaction();
-            var user=UserId(h);
-            Lock(c,tx,"preferences:"+user);
-            var orm=Orm(c,tx);
-            var locale=body.Locale!;
-            if(orm.Updateable<LocalePreference>().SetColumns(x=>x.locale==locale).Where(x=>x.account==user).ExecuteCommand()==0)
-                orm.Insertable(new LocalePreference{account=user,locale=locale}).ExecuteCommand();
-            tx.Commit();
-            return Results.Ok(new{locale=body.Locale});
+            var chosen=locale??LocaleCatalog.DefaultLocale;
+            return LocaleCatalog.Contains(chosen)?Results.Ok(new{locale=chosen,locales=LocaleCatalog.Locales,messages=LocaleCatalog.Messages(chosen)}):Bad("不支持此语言。");
     }
     /// <summary>将租户覆盖项叠加到所选语言的内置消息上。</summary>
     /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
@@ -321,12 +180,12 @@ static partial class ContentStudio {
     /// <returns>供前端初始化翻译的完整消息集。</returns>
     static IResult TenantLocale(DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,string? locale)
     {
-            var chosen=locale??DefaultLocale;
-            if(!KnownLocale(chosen))return Bad("不支持此语言。");
-            var messages=Messages(chosen);
+            var chosen=locale??LocaleCatalog.DefaultLocale;
+            if(!LocaleCatalog.Contains(chosen))return Bad("不支持此语言。");
+            var messages=LocaleCatalog.Messages(chosen);
             foreach(var row in ConfigurationRepository.ForTenant(c,tx,tenant).Queryable<LocaleOverride>().Where(x=>x.locale==chosen).ToList())
                 messages[row.message_key]=row.message_value;
-            return Results.Ok(new{locale=chosen,locales=Locales,messages});
+            return Results.Ok(new{locale=chosen,locales=LocaleCatalog.Locales,messages});
     }
     /// <summary>检查配置读取权限后，按语言和分页条件读取覆盖项。</summary>
     /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
@@ -340,15 +199,15 @@ static partial class ContentStudio {
     static IResult ListOverrides(DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,string? locale,PageQuery query)
     {
             if(!a.Can("config"))return Forbidden();
-            var chosen=locale??DefaultLocale;
-            if(!KnownLocale(chosen))return Bad("不支持此语言。");
+            var chosen=locale??LocaleCatalog.DefaultLocale;
+            if(!LocaleCatalog.Contains(chosen))return Bad("不支持此语言。");
             if(ApiContract.ValidatePage(query) is { } invalid)return invalid;
             var term=query.Term;
             var rows=ConfigurationRepository.ForTenant(c,tx,tenant).Queryable<LocaleOverride>().Where(x=>x.locale==chosen)
                 .WhereIF(term.Length>0,x=>SqlFunc.CharIndexNew(x.message_key.ToLower(),term)>0||SqlFunc.CharIndexNew(x.message_value.ToLower(),term)>0)
                 .OrderBy(x=>x.message_key).OrderBy(x=>x.id).ReadPage(query);
             return ApiContract.Page(rows.Select(r=>new{id=Id(r.id),locale=chosen,key=r.message_key,value=r.message_value}),
-                query,new{locale=chosen,locales=Locales,messages=Messages(chosen),canWrite=a.ForOperation("saveLocaleOverride").Can("config",true)||a.ForOperation("deleteLocaleOverride").Can("config",true)});
+                query,new{locale=chosen,locales=LocaleCatalog.Locales,messages=LocaleCatalog.Messages(chosen),canWrite=a.ForOperation("saveLocaleOverride").Can("config",true)||a.ForOperation("deleteLocaleOverride").Can("config",true)});
     }
     /// <summary>校验配置写权限、文本和配额后保存租户覆盖项。</summary>
     /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
@@ -380,7 +239,7 @@ static partial class ContentStudio {
     static IResult DeleteOverride(DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,string locale,string key)
     {
             if(!a.Can("config",true))return Forbidden();
-            if(!KnownLocale(locale)||!MessageKey().IsMatch(key))return Bad("语言或消息键无效。");
+            if(!LocaleCatalog.Contains(locale)||!MessageKey().IsMatch(key))return Bad("语言或消息键无效。");
             if(Orm(c,tx).Deleteable<LocaleOverride>().Where(x=>x.tenant==tenant&&x.locale==locale&&x.message_key==key).ExecuteCommand()==0)return Results.NotFound();
             Audit(c,tx,tenant,a.User,"locale.override.delete",locale+"/"+key);return Results.NoContent();
     }

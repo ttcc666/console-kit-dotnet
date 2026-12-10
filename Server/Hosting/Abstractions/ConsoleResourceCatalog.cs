@@ -9,10 +9,23 @@ static class ConsoleResourceCatalog
 
     public static readonly Dictionary<string, string> Labels = new()
     {
-        ["members"] = "用户管理", ["roles"] = "角色与权限", ["departments"] = "组织架构", ["menus"] = "菜单配置",
-        ["dictionary"] = "数据字典", ["config"] = "系统配置", ["inbox"] = "我的通知", ["notify"] = "发送通知", ["jobs"] = "定时任务", ["audit"] = "审计日志",
-        ["positions"] = "职位管理", ["directory"] = "成员目录", ["files"] = "文件管理", ["announcements"] = "公告管理",
-        ["online"] = "在线用户", ["access-logs"] = "访问日志", ["failures"] = "异常日志"
+        ["members"] = "用户管理",
+        ["roles"] = "角色与权限",
+        ["departments"] = "组织架构",
+        ["menus"] = "菜单配置",
+        ["dictionary"] = "数据字典",
+        ["config"] = "系统配置",
+        ["inbox"] = "我的通知",
+        ["notify"] = "发送通知",
+        ["jobs"] = "定时任务",
+        ["audit"] = "审计日志",
+        ["positions"] = "职位管理",
+        ["directory"] = "成员目录",
+        ["files"] = "文件管理",
+        ["announcements"] = "公告管理",
+        ["online"] = "在线用户",
+        ["access-logs"] = "访问日志",
+        ["failures"] = "异常日志"
     };
 
     public static IEnumerable<string> AdditionalPages(Access access)

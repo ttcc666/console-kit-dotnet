@@ -20,6 +20,36 @@ for program in [server / "Program.cs", server / "Hosting" / "ModuleComposition.c
     assert not (http_registration.search(contents) or runtime_dml.search(contents) or ddl.search(contents)), program.name
     assert "NewTable<" not in contents, "Module-owned migrations must not be described in the host"
 
+# Keep the newly separated profile-locale use case independent from HTTP and persistence.
+profile_locale = modules / "Configuration" / "Application" / "ProfileLocaleService.cs"
+profile_locale_text = profile_locale.read_text(encoding="utf-8-sig")
+assert not re.search(r"\b(?:HttpContext|IResult|DbConnection|DbTransaction|SqlSugarClient|Store|ContentStudio)\b", profile_locale_text), \
+    "ProfileLocaleService must keep HTTP and persistence details outside the application boundary"
+locale_catalog = (modules / "Configuration" / "Application" / "LocaleCatalog.cs").read_text(encoding="utf-8-sig")
+assert not re.search(r"\b(?:HttpContext|IResult|DbConnection|DbTransaction|SqlSugarClient|Store)\b", locale_catalog), \
+    "LocaleCatalog must keep language rules independent from HTTP and persistence"
+profile_endpoints = (modules / "Configuration" / "Presentation" / "ProfileLocaleEndpoints.cs").read_text(encoding="utf-8-sig")
+assert "ProfileLocaleService" in profile_endpoints and "ConfigurationRepository" not in profile_endpoints
+profile_repository = (modules / "Configuration" / "Infrastructure" / "ProfileLocaleRepository.cs").read_text(encoding="utf-8-sig")
+assert "IProfileLocaleRepository" in profile_repository and "preferences:" in profile_repository
+
+# Cross-module activity-log access must use DI, with no static service locator left behind.
+activity_contract = (modules / "Operations" / "Contracts" / "ActivityLog.cs").read_text(encoding="utf-8-sig")
+activity_module = (modules / "Operations" / "OperationsModule.cs").read_text(encoding="utf-8-sig")
+realtime_endpoints = (modules / "Realtime" / "Presentation" / "RealtimeEndpoints.cs").read_text(encoding="utf-8-sig")
+assert "Register(" not in activity_contract and "Current" not in activity_contract
+assert "AddSingleton<IActivityLogService, ActivityLogService>()" in activity_module
+assert realtime_endpoints.count("IActivityLogService activityLog") == 3
+
+# File format parsing and encoding must stay separate from tenant batch orchestration.
+transfer_codec = (modules / "Files" / "Application" / "TransferFileCodec.cs").read_text(encoding="utf-8-sig")
+assert not re.search(r"\b(?:HttpContext|IResult|DbConnection|DbTransaction|Store|EndpointTransactions|TransferRepository)\b", transfer_codec), \
+    "TransferFileCodec must only own file-format conversion and validation"
+transfer_application = (modules / "Files" / "Application" / "TransferCenter.cs").read_text(encoding="utf-8-sig")
+transfer_endpoints = (modules / "Files" / "Presentation" / "TransferEndpoints.cs").read_text(encoding="utf-8-sig")
+assert not re.search(r"\.\s*Map(?:Get|Post|Put|Delete|Patch|Group)\s*\(", transfer_application)
+assert "MapGroup(\"/api/t/{tenant}/transfers\")" in transfer_endpoints
+
 tenancy_presentation = modules / "Tenancy" / "Presentation"
 for restricted in ["TenancyEnhancementEndpoints.cs", "TenantPackageEndpoints.cs"]:
     text = (tenancy_presentation / restricted).read_text(encoding="utf-8-sig")
