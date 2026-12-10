@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "src/app/**",
+      "src/features/**",
+      "src/shared/**",
+      "src/main.tsx",
+      "src/components/console-fields.tsx",
+      "tests/**"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "always" } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": { "noUndeclaredVariables": "error", "noUnreachable": "error" },
+      "suspicious": { "noDuplicateObjectKeys": "error", "noDuplicateParameters": "error" }
+    }
+  },
+  "assist": { "enabled": false }
+}

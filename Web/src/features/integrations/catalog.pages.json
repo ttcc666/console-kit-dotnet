@@ -1,0 +1,54 @@
+[
+  {
+    "key": "notify",
+    "readOperations": ["listDelivery", "getDelivery", "listDeliveryRecipients"],
+    "actions": [
+      { "key": "send", "label": "发送通知", "operationIds": ["queueDelivery", "getDeliveryOptions"] },
+      { "key": "retry", "label": "重试投递", "operationIds": ["retryDelivery"] }
+    ],
+    "label": "发送通知",
+    "icon": "Send",
+    "scope": "tenant",
+    "policy": "notify",
+    "feature": "delivery",
+    "module": "pages.tsx",
+    "export": "DeliveryPage"
+  },
+  {
+    "key": "message-categories",
+    "readOperations": ["listMessageCategories"],
+    "actions": [
+      {
+        "key": "write",
+        "label": "维护分类",
+        "operationIds": ["createMessageCategory", "updateMessageCategory", "deleteMessageCategory"]
+      }
+    ],
+    "label": "消息分类",
+    "icon": "FolderTree",
+    "scope": "tenant",
+    "policy": "notify",
+    "module": "message-categories.page.tsx",
+    "export": "default"
+  },
+  {
+    "key": "docs",
+    "readOperations": ["getIntegrationFlags"],
+    "label": "API文档",
+    "icon": "BookOpen",
+    "scope": "platform",
+    "policy": "@docs",
+    "module": "pages.tsx",
+    "export": "DocumentationPage"
+  },
+  {
+    "key": "integrations",
+    "readOperations": ["getIntegrationFlags"],
+    "label": "第三方集成",
+    "icon": "Settings",
+    "scope": "platform",
+    "policy": "@flags",
+    "module": "pages.tsx",
+    "export": "IntegrationsPage"
+  }
+]

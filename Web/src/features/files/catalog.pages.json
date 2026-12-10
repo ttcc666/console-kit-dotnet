@@ -1,0 +1,35 @@
+[
+  {
+    "key": "files",
+    "readOperations": ["listFiles"],
+    "actions": [
+      { "key": "upload", "label": "上传文件", "operationIds": ["uploadFile"] },
+      { "key": "download", "label": "下载文件", "operationIds": ["downloadFile"] },
+      { "key": "delete", "label": "删除文件", "operationIds": ["deleteFile"] }
+    ],
+    "label": "文件管理",
+    "icon": "HardDrive",
+    "scope": "tenant",
+    "policy": "files",
+    "module": "pages.tsx",
+    "export": "FilesPage"
+  },
+  {
+    "key": "transfers",
+    "legacyAdditional": true,
+    "readOperations": ["listTransfers", "getTransferBatch"],
+    "actions": [
+      { "key": "export", "label": "导出数据", "operationIds": ["exportTransfer"] },
+      { "key": "preview", "label": "预览导入", "operationIds": ["previewTransfer"] },
+      { "key": "commit", "label": "提交导入", "operationIds": ["commitTransfer"] },
+      { "key": "cancel", "label": "取消批次", "operationIds": ["cancelTransfer"] },
+      { "key": "errors", "label": "下载错误明细", "operationIds": ["downloadTransferErrors"] }
+    ],
+    "label": "导入导出",
+    "icon": "HardDrive",
+    "scope": "tenant",
+    "policy": "dictionary|config",
+    "module": "pages.tsx",
+    "export": "TransfersPage"
+  }
+]

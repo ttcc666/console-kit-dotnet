@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\..\Infrastructure\ConsoleKit.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ConsoleKit.Infrastructure.Foundation" />
+    <Using Include="ConsoleKit.Infrastructure.Persistence" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,72 @@
+/* 为原有业务页面补充布局和样式，使其与控制台主题协调。 */
+/* Compatibility layer for Console Kit's API-backed feature pages. Upstream
+   shadcn-admin theme tokens, Tailwind utilities and primitives are imported first. */
+.console-content {
+  min-height: 0;
+  line-height: 1.5;
+}
+
+.console-content .panel {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  margin-block-end: 1rem;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+.console-content .narrow { max-width: 34rem; }
+.console-content h1 { margin: .2em 0 .55em; font-size: clamp(1.6rem, 4vw, 2rem); line-height: 1.2; letter-spacing: -.025em; font-weight: 700; overflow-wrap: anywhere; }
+.console-content h2 { margin: .4em 0 .6em; font-size: 1.1rem; font-weight: 650; letter-spacing: -.012em; }
+.console-content h3 { margin: .5em 0; font-weight: 650; }
+.console-content p+p { margin-block-start: .5rem; }
+.console-content .eyebrow { color: var(--muted-foreground); font-size: .78rem; font-weight: 650; letter-spacing: .04em; }
+.console-content .muted { color: var(--muted-foreground); white-space: pre-wrap; }
+.console-content .badge { display: inline-block; margin-inline-start: .35rem; padding: .125rem .45rem; border-radius: 10rem; background: var(--secondary); color: var(--secondary-foreground); font-size: .75rem; vertical-align: middle; }
+
+.console-content [data-slot='label'] { display: block; margin: .55rem 0 .8rem; line-height: 1.4; }
+.console-content [data-slot='label'] :is([data-slot='input']:not([type=hidden]),[data-slot='select-trigger'],[data-slot='textarea']) { margin-block: .3rem .48rem; }
+.console-content fieldset { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .4rem .7rem; margin-block-end: .85rem; }
+.console-content .check { display: flex; align-items: start; gap: .5rem; font-weight: 500; }
+.console-content .check [data-slot='checkbox'] { margin-block-start: .13rem; }
+.console-content a:not([data-slot='button']) { text-decoration: underline; text-underline-offset: .2em; }
+
+.console-content .top, .console-content .heading, .console-content .entry, .console-content .pager {
+  display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap;
+}
+.console-content .top { margin-block-end: .85rem; }
+.console-content :is(.heading,.entry) { border-block-end: 1px solid var(--border); padding-block: .68rem; }
+.console-content .entry>div { flex: 1; min-width: min(100%, 12rem); overflow-wrap: anywhere; }
+.console-content .pager { margin-block-start: 1rem; }
+.console-content :is(.error,.note) {
+  display: block; padding: .65rem .8rem; border: 1px solid var(--border);
+  border-radius: var(--radius-md); margin-block-end: .75rem; overflow-wrap: anywhere;
+}
+.console-content .error { background: color-mix(in oklab, var(--background) 90%, var(--destructive)); border-color: color-mix(in oklab, var(--border) 60%, var(--destructive)); color: var(--destructive); }
+.console-content .note { background: var(--secondary); color: var(--secondary-foreground); }
+.console-content .tiles { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .8rem 1.2rem; }
+.console-content [data-slot='button'].tile { display: flex; height: auto; flex-direction: column; align-items: start; gap: .2rem; padding: .8rem 1rem; white-space: normal; text-align: start; min-width: min(100%, 11rem); max-width: 100%; }
+.console-content .tile span { display: block; color: var(--muted-foreground); font-size: .84rem; }
+.console-content .filter-grid,.console-content .diff { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 11rem),1fr)); gap: .75rem; align-items: end; margin: .6rem 0 1rem; }
+.console-content .filter-grid [data-slot='label'] { margin: 0; }
+.console-content .filter-grid [data-slot='button'] { margin-block-end: .48rem; }
+.console-content .diff { align-items: start; }
+.console-content .diff>div { background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-md); padding: .75rem; min-width: 0; }
+.console-content .diff pre,.console-content .secret { white-space: pre-wrap; overflow-wrap: anywhere; }
+.console-content .row,.console-content .actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.console-content td .actions { gap: .45rem; }
+.console-content .revision-panel { margin: .85rem 0; box-shadow: none; background: var(--muted); }
+.console-content .revision-panel h3 { margin-block-start: 0; }
+.console-content .menu-admin-page { display: flex; min-inline-size: 0; flex-direction: column; gap: 1.5rem; }
+.console-content .menu-admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding-block-end: 1rem; border-block-end: 1px solid var(--border); }
+.console-content .menu-admin-tabs { display: flex; flex-wrap: wrap; gap: .625rem; }
+.console-content .menu-admin-content [data-slot='card'] { margin-block-end: 0; }
+.console-content .menu-admin-content [data-slot='card-header'] { row-gap: .625rem; }
+.console-content .menu-admin-content [data-slot='card-title'] { font-size: 1.2rem; line-height: 1.4; }
+.console-content .menu-admin-content [data-slot='table-head'] { height: 3.25rem; padding-inline: 1rem; }
+.console-content .menu-admin-content [data-slot='table-cell'] { padding: .875rem 1rem; }
+.console-content .menu-admin-content .table-compact :is(td,th) { padding-block: .75rem; }
+.admin-dialog { max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+@media (min-width: 640px) { .admin-dialog { max-height: 88dvh; } }
+.table-compact :is(td,th) { padding-block: .3rem; height: auto; }

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\Infrastructure\ConsoleKit.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\Contracts\ConsoleKit.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Tenancy\Contracts\ConsoleKit.Modules.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Operations\Contracts\ConsoleKit.Modules.Operations.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(IntermediateOutputPath)console-pages.json" LogicalName="ConsoleKit.PublishedPages.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ConsoleKit.Infrastructure.Foundation" />
+    <Using Include="ConsoleKit.Infrastructure.Persistence" />
+    <Using Include="ConsoleKit.Hosting" />
+    <Using Include="ConsoleKit.Hosting.RequestJson" Static="true" />
+    <Using Include="ConsoleKit.Identity.IdentityContract" Static="true" />
+    <Using Include="ConsoleKit.Tenancy.TenantAccessContract" Static="true" />
+    <Using Include="ConsoleKit.Operations.AuditContract" Static="true" />
+  </ItemGroup>
+  <Target Name="GenerateConsolePages" BeforeTargets="PrepareResources">
+    <Exec Command="node &quot;$(MSBuildProjectDirectory)/../../../Web/page-catalog.mjs&quot; &quot;$(IntermediateOutputPath)console-pages.json&quot;" />
+  </Target>
+</Project>

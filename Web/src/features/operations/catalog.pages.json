@@ -1,0 +1,96 @@
+[
+  {
+    "key": "audit",
+    "readOperations": ["listAuditEvents"],
+    "actions": [{ "key": "export", "label": "导出审计日志", "operationIds": ["exportAudit"] }],
+    "label": "操作日志",
+    "icon": "History",
+    "scope": "tenant",
+    "policy": "audit",
+    "module": "pages.tsx",
+    "export": "AuditPage"
+  },
+  {
+    "key": "jobs",
+    "readOperations": ["listJobs"],
+    "actions": [
+      { "key": "create", "label": "新增任务", "operationIds": ["createJobs", "jobRecipients"] },
+      { "key": "edit", "label": "修改任务", "operationIds": ["updateJobs", "jobRecipients"] },
+      { "key": "run", "label": "执行任务", "operationIds": ["runJob"] },
+      { "key": "history", "label": "执行记录", "operationIds": ["listJobRuns"] },
+      { "key": "retry", "label": "重试任务", "operationIds": ["listJobRuns", "retryJob"] }
+    ],
+    "label": "定时任务",
+    "icon": "Clock",
+    "scope": "tenant",
+    "policy": "jobs",
+    "module": "pages.tsx",
+    "export": "JobsPage",
+    "ownHeading": true
+  },
+  {
+    "key": "inbox",
+    "readOperations": ["listInbox"],
+    "actions": [{ "key": "read", "label": "标为已读", "operationIds": ["markInboxRead"] }],
+    "label": "我的通知",
+    "icon": "Inbox",
+    "scope": "tenant",
+    "policy": "inbox",
+    "module": "pages.tsx",
+    "export": "InboxPage",
+    "ownHeading": true
+  },
+  {
+    "key": "access-logs",
+    "readOperations": ["listTenantAccessLog"],
+    "label": "访问日志",
+    "icon": "History",
+    "scope": "tenant",
+    "policy": "access-logs",
+    "module": "pages.tsx",
+    "export": "AccessPage"
+  },
+  {
+    "key": "failures",
+    "readOperations": ["listTenantFailures"],
+    "label": "故障日志",
+    "icon": "History",
+    "scope": "tenant",
+    "policy": "failures",
+    "module": "pages.tsx",
+    "export": "FailuresPage"
+  },
+  {
+    "key": "monitor",
+    "readOperations": ["getMonitor"],
+    "label": "服务监控",
+    "icon": "Activity",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "pages.tsx",
+    "export": "MonitorPage"
+  },
+  {
+    "key": "access",
+    "readOperations": ["listPlatformAccessLog"],
+    "label": "平台访问日志",
+    "icon": "History",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "pages.tsx",
+    "export": "PlatformAccessPage"
+  },
+  {
+    "key": "cache",
+    "readOperations": ["listCacheKeys"],
+    "actions": [
+      { "key": "clear", "label": "清除缓存", "operationIds": ["clearCacheKey", "clearCacheByPrefix"] }
+    ],
+    "label": "缓存管理",
+    "icon": "HardDrive",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "cache.page.tsx",
+    "export": "default"
+  }
+]

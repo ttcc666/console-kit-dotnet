@@ -1,0 +1,137 @@
+[
+  {
+    "key": "config-history",
+    "label": "配置历史",
+    "icon": "History",
+    "scope": "tenant",
+    "policy": "config",
+    "module": "config-history.page.tsx",
+    "export": "default",
+    "ownHeading": true,
+    "readOperations": ["listConfig", "listConfigHistory"]
+  },
+  {
+    "key": "menus",
+    "readOperations": ["getMenuTree"],
+    "actions": [
+      { "key": "save", "label": "保存节点", "operationIds": ["saveMenuNode"] },
+      { "key": "delete", "label": "删除节点", "operationIds": ["deleteMenuNode"] }
+    ],
+    "label": "菜单配置",
+    "icon": "Menu",
+    "scope": "tenant",
+    "policy": "menus",
+    "module": "pages.tsx",
+    "export": "MenusPage"
+  },
+  {
+    "key": "dictionary",
+    "readOperations": ["listDictionary"],
+    "actions": [
+      { "key": "create", "label": "新增条目", "operationIds": ["createDictionary"] },
+      { "key": "edit", "label": "修改条目", "operationIds": ["updateDictionary"] },
+      { "key": "export", "label": "下载字典报告", "operationIds": ["downloadDictionaryReport"] }
+    ],
+    "label": "数据字典",
+    "icon": "BookOpen",
+    "scope": "tenant",
+    "policy": "dictionary",
+    "module": "pages.tsx",
+    "export": "DictionaryPage",
+    "ownHeading": true
+  },
+  {
+    "key": "config",
+    "readOperations": ["listConfig"],
+    "actions": [
+      { "key": "create", "label": "新增配置", "operationIds": ["createConfig"] },
+      { "key": "edit", "label": "修改配置", "operationIds": ["updateConfig"] },
+      { "key": "history", "label": "查看版本", "operationIds": ["listConfigHistory"] },
+      { "key": "rollback", "label": "回滚配置", "operationIds": ["listConfigHistory", "rollbackConfig"] }
+    ],
+    "label": "系统配置",
+    "icon": "Settings",
+    "scope": "tenant",
+    "policy": "config",
+    "module": "pages.tsx",
+    "export": "ConfigPage",
+    "ownHeading": true
+  },
+  {
+    "key": "templates",
+    "legacyAdditional": true,
+    "readOperations": ["listTemplates", "getTemplate"],
+    "actions": [
+      { "key": "create", "label": "新增模板", "operationIds": ["createTemplate"] },
+      { "key": "edit", "label": "修改模板", "operationIds": ["updateTemplate"] },
+      { "key": "preview", "label": "预览", "operationIds": ["previewTemplate"] },
+      { "key": "history", "label": "查看版本", "operationIds": ["listTemplateVersions"] },
+      { "key": "rollback", "label": "回滚模板", "operationIds": ["listTemplateVersions", "rollbackTemplate"] }
+    ],
+    "label": "内容模板",
+    "icon": "FileText",
+    "scope": "tenant",
+    "policy": "config",
+    "module": "pages.tsx",
+    "export": "TemplatesPage"
+  },
+  {
+    "key": "localization",
+    "legacyAdditional": true,
+    "readOperations": ["listLocaleOverrides"],
+    "actions": [
+      { "key": "save", "label": "保存翻译", "operationIds": ["saveLocaleOverride"] },
+      { "key": "delete", "label": "删除翻译", "operationIds": ["deleteLocaleOverride"] }
+    ],
+    "label": "多语言",
+    "icon": "BookOpen",
+    "scope": "tenant",
+    "policy": "config",
+    "module": "pages.tsx",
+    "export": "LocalesPage"
+  },
+  {
+    "key": "platform-menus",
+    "readOperations": ["getPlatformMenuTree"],
+    "actions": [
+      { "key": "save", "label": "保存节点", "operationIds": ["savePlatformMenuNode"] },
+      { "key": "delete", "label": "删除节点", "operationIds": ["deletePlatformMenuNode"] }
+    ],
+    "label": "平台菜单管理",
+    "icon": "Menu",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "pages.tsx",
+    "export": "PlatformMenusPage"
+  },
+  {
+    "key": "regions",
+    "readOperations": ["listRegions"],
+    "actions": [
+      { "key": "write", "label": "编辑与同步地区", "operationIds": ["updateRegion", "syncRegions"] }
+    ],
+    "label": "地区管理",
+    "icon": "Globe",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "regions.page.tsx",
+    "export": "default"
+  },
+  {
+    "key": "api-endpoints",
+    "readOperations": ["listApiEndpoints"],
+    "actions": [
+      {
+        "key": "sync",
+        "label": "同步与配置接口",
+        "operationIds": ["syncApiEndpoints", "updateApiEndpointLogConfig"]
+      }
+    ],
+    "label": "接口管理",
+    "icon": "Network",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "api-endpoints.page.tsx",
+    "export": "default"
+  }
+]

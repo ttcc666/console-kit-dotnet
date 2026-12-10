@@ -1,0 +1,13 @@
+[
+  {
+    "key": "profile",
+    "readOperations": ["getMfaStatus", "getProfileLocale", "listSessions"],
+    "label": "个人资料与会话",
+    "icon": "Users",
+    "scope": "platform",
+    "policy": "@signed-in",
+    "module": "profile.tsx",
+    "export": "ProfilePage",
+    "ownHeading": true
+  }
+]

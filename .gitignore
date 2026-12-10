@@ -1,0 +1,32 @@
+# .NET build and test output
+bin/
+obj/
+TestResults/
+
+# Frontend dependencies, build output, and TypeScript build cache
+/Web/node_modules/
+/Server/wwwroot/
+*.tsbuildinfo
+
+# Python test and operations scripts
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local IDE state and working plans
+.vs/
+.openidea/
+*.csproj.user
+*.suo
+/plans/
+
+# Runtime data and local credentials
+*.sqlite3
+*.sqlite3-*
+.env
+keys/
+/Server/App_Data/
+
+# Machine-local appsettings may contain secrets.
+Server/appsettings.Local.json
+!Server/appsettings.Local.example.json

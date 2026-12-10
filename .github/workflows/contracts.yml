@@ -1,0 +1,36 @@
+# Windows 与 Linux 分别运行契约和数据库回归，覆盖不同平台上的安装与构建差异。
+name: API contract and tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows-sqlite:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/ConsoleKit.Tests --configuration Debug --filter 'Requires!=Docker'
+      - run: python -X utf8 tests/config_history.py
+      - run: python -X utf8 tests/recovery.py
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Web/package-lock.json
+      - run: npm ci
+        working-directory: Web
+      - run: npm run api:check && npm test && npm run build
+        working-directory: Web
+      - run: dotnet test tests/ConsoleKit.Tests --configuration Debug
+      - run: python tests/config_history.py && python tests/delivery_vnext.py
+      - run: python tests/recovery.py && python tests/content_transfer.py && python tests/operations_vnext.py
+      - run: python tests/fresh_install.py && python tests/openapi_contract.py && python tests/api_contract.py

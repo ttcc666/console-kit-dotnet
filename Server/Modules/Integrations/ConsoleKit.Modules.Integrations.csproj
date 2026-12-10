@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Contracts\**;tests\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
+    <PackageReference Include="IGeekFan.AspNetCore.Knife4jUI" Version="0.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="DotNetCore.CAP.PostgreSql" Version="10.0.2" />
+    <PackageReference Include="DotNetCore.CAP.RabbitMQ" Version="10.0.2" />
+    <PackageReference Include="Riok.Mapperly" Version="4.3.1" />
+    <ProjectReference Include="..\..\Infrastructure\ConsoleKit.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Hosting\Abstractions\ConsoleKit.Host.Abstractions.csproj" />
+    <ProjectReference Include="..\Tenancy\Contracts\ConsoleKit.Modules.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\Identity\Contracts\ConsoleKit.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\Operations\Contracts\ConsoleKit.Modules.Operations.Contracts.csproj" />
+    <ProjectReference Include="..\Configuration\Contracts\ConsoleKit.Modules.Configuration.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ConsoleKit.Infrastructure.Foundation" />
+    <Using Include="ConsoleKit.Infrastructure.Persistence" />
+    <Using Include="ConsoleKit.Hosting" />
+    <Using Include="ConsoleKit.Hosting.RequestJson" Static="true" />
+    <Using Include="ConsoleKit.Identity.IdentityContract" Static="true" />
+    <Using Include="ConsoleKit.Tenancy.TenantAccessContract" Static="true" />
+    <Using Include="ConsoleKit.Operations.AuditContract" Static="true" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,200 @@
+[
+  {
+    "key": "members",
+    "readOperations": ["listMembers"],
+    "actions": [
+      { "key": "edit", "label": "修改成员", "operationIds": ["updateMembers", "getMemberEditOptions"] },
+      { "key": "invite", "label": "邀请成员", "operationIds": ["createInvitation"] },
+      { "key": "invitations", "label": "管理邀请", "operationIds": ["listInvitations"] },
+      { "key": "revoke", "label": "撤销邀请", "operationIds": ["revokeInvitation"] },
+      { "key": "preview", "label": "查看有效权限", "operationIds": ["inspectPermissions", "getOrgTree"] },
+      { "key": "ownership", "label": "交接所有者", "operationIds": ["getTenantOwners", "transferOwnership"] }
+    ],
+    "label": "用户管理",
+    "icon": "Users",
+    "scope": "tenant",
+    "policy": "members",
+    "module": "pages.tsx",
+    "export": "MembersPage",
+    "ownHeading": true
+  },
+  {
+    "key": "roles",
+    "readOperations": ["listRoles"],
+    "actions": [
+      { "key": "create", "label": "新增角色", "operationIds": ["createRoles", "getMemberEditOptions"] },
+      { "key": "edit", "label": "修改角色", "operationIds": ["updateRoles", "getMemberEditOptions"] }
+    ],
+    "label": "角色与权限",
+    "icon": "ShieldCheck",
+    "scope": "tenant",
+    "policy": "roles",
+    "module": "pages.tsx",
+    "export": "RolesPage",
+    "ownHeading": true
+  },
+  {
+    "key": "departments",
+    "readOperations": ["listDepartments", "getOrgTree"],
+    "actions": [
+      { "key": "create", "label": "新增部门", "operationIds": ["createDepartments"] },
+      { "key": "edit", "label": "修改部门", "operationIds": ["updateDepartments"] }
+    ],
+    "label": "组织架构",
+    "icon": "Network",
+    "scope": "tenant",
+    "policy": "departments",
+    "module": "pages.tsx",
+    "export": "DepartmentsPage",
+    "ownHeading": true
+  },
+  {
+    "key": "positions",
+    "readOperations": ["listPositions"],
+    "actions": [
+      { "key": "save", "label": "保存岗位", "operationIds": ["savePosition"] },
+      { "key": "delete", "label": "删除岗位", "operationIds": ["deletePosition"] }
+    ],
+    "label": "岗位管理",
+    "icon": "Building2",
+    "scope": "tenant",
+    "policy": "positions",
+    "module": "pages.tsx",
+    "export": "PositionsPage"
+  },
+  {
+    "key": "directory",
+    "readOperations": ["listDirectoryMembers", "getOrgTree"],
+    "label": "成员目录",
+    "icon": "Users",
+    "scope": "tenant",
+    "policy": "directory",
+    "module": "pages.tsx",
+    "export": "DirectoryPage"
+  },
+  {
+    "key": "member-center",
+    "readOperations": ["listEnhancedMembers", "getOrgTree", "getMemberEditOptions", "listSavedQueries"],
+    "actions": [
+      {
+        "key": "write",
+        "label": "高级成员管理",
+        "operationIds": [
+          "setMemberDepartments",
+          "setMemberManager",
+          "transferMembersDepartment",
+          "recycleMember",
+          "restoreMember",
+          "purgeMember",
+          "adminResetMemberPassword",
+          "impersonateMember",
+          "createSavedQuery",
+          "deleteSavedQuery"
+        ]
+      }
+    ],
+    "label": "用户高级管理",
+    "icon": "Users",
+    "scope": "tenant",
+    "policy": "members",
+    "module": "member-center.page.tsx",
+    "export": "default"
+  },
+  {
+    "key": "role-groups",
+    "readOperations": ["listRoleGroups", "listAllRoles", "listRoleMembers"],
+    "actions": [
+      {
+        "key": "write",
+        "label": "管理角色分组与成员",
+        "operationIds": [
+          "createRoleGroup",
+          "updateRoleGroup",
+          "deleteRoleGroup",
+          "assignRoleGroup",
+          "batchAddRoleMembers",
+          "batchRemoveRoleMembers"
+        ]
+      }
+    ],
+    "label": "角色分组与成员",
+    "icon": "ShieldCheck",
+    "scope": "tenant",
+    "policy": "roles",
+    "module": "role-groups.page.tsx",
+    "export": "default"
+  },
+  {
+    "key": "permissions",
+    "legacyAdditional": true,
+    "readOperations": ["getPermissionCatalog"],
+    "label": "权限目录",
+    "icon": "ShieldCheck",
+    "scope": "tenant",
+    "policy": "@owner",
+    "module": "pages.tsx",
+    "export": "PermissionsPage"
+  },
+  {
+    "key": "tenants",
+    "readOperations": ["listTenants", "getTenantLifecycle", "listAllTenantPackages"],
+    "actions": [
+      { "key": "create", "label": "创建租户", "operationIds": ["createTenant"] },
+      { "key": "onboard", "label": "开通租户", "operationIds": ["onboardTenant"] },
+      { "key": "edit", "label": "修改租户", "operationIds": ["updateTenant"] },
+      { "key": "reissue", "label": "重新签发", "operationIds": ["reissueOnboarding"] },
+      { "key": "archive", "label": "归档租户", "operationIds": ["archiveTenant"] },
+      { "key": "restore", "label": "恢复租户", "operationIds": ["restoreTenant"] },
+      { "key": "plan", "label": "设置套餐", "operationIds": ["setTenantPlan"] },
+      { "key": "export", "label": "导出租户", "operationIds": ["exportTenant"] }
+    ],
+    "label": "平台租户管理",
+    "icon": "Building2",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "pages.tsx",
+    "export": "LifecyclePage"
+  },
+  {
+    "key": "users",
+    "readOperations": ["listPlatformUsers"],
+    "label": "平台用户目录",
+    "icon": "Users",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "pages.tsx",
+    "export": "PlatformUsersPage"
+  },
+  {
+    "key": "tenant-packages",
+    "readOperations": ["listTenantPackages", "listAllTenants"],
+    "actions": [
+      {
+        "key": "write",
+        "label": "管理租户套餐",
+        "operationIds": [
+          "createTenantPackage",
+          "updateTenantPackage",
+          "deleteTenantPackage",
+          "batchAddPackageTenants",
+          "batchRemovePackageTenants"
+        ]
+      }
+    ],
+    "label": "租户套餐",
+    "icon": "Package",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "tenant-packages.page.tsx",
+    "export": "default"
+  },
+  {
+    "key": "tenant-picker",
+    "readOperations": ["getCurrentUser"],
+    "label": "选择租户",
+    "icon": "Home",
+    "scope": "platform",
+    "policy": "@signed-in",
+    "shell": true
+  }
+]

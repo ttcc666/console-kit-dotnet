@@ -1,0 +1,38 @@
+[
+  {
+    "key": "announcements",
+    "readOperations": ["listAnnouncements"],
+    "actions": [
+      { "key": "publish", "label": "发布公告", "operationIds": ["publishAnnouncement"] },
+      { "key": "edit", "label": "修改公告", "operationIds": ["updateAnnouncement"] },
+      { "key": "delete", "label": "删除公告", "operationIds": ["deleteAnnouncement"] }
+    ],
+    "label": "公告",
+    "icon": "Bell",
+    "scope": "tenant",
+    "policy": "announcements",
+    "module": "pages.tsx",
+    "export": "AnnouncementsPage"
+  },
+  {
+    "key": "online",
+    "readOperations": ["listOnlineUsers"],
+    "actions": [{ "key": "disconnect", "label": "强制下线", "operationIds": ["forceOffline"] }],
+    "label": "在线会话",
+    "icon": "Activity",
+    "scope": "tenant",
+    "policy": "online",
+    "module": "pages.tsx",
+    "export": "OnlinePage"
+  },
+  {
+    "key": "overview",
+    "readOperations": ["getDashboard"],
+    "label": "租户概览",
+    "icon": "Home",
+    "scope": "tenant",
+    "policy": "@member",
+    "module": "pages.tsx",
+    "export": "DashboardPage"
+  }
+]

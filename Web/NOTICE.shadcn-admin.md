@@ -1,0 +1,11 @@
+# shadcn-admin template notice
+
+The workspace appearance drawer uses the pinned upstream layout, sidebar, direction and theme preview SVG components in `src/assets/custom`. The drawer binds those options to local preferences. The command menu derives page actions from Console Kit's current authorized navigation and shares the quick switcher's theme state.
+
+This React frontend uses the [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) template pinned at commit [de00d9aecf83d50a2aba9770fdf25c4811b39281](https://github.com/satnaing/shadcn-admin/commit/de00d9aecf83d50a2aba9770fdf25c4811b39281). The upstream MIT license and copyright notice are retained in `LICENSE.shadcn-admin`.
+
+Upstream source in active use: the authenticated layout, app sidebar, team switcher, navigation group, header, main container, skip link, authentication layout, logo, theme and layout providers, UI primitives, utility hooks, and theme styles. Console Kit adapts these files to its own API-authorized module navigation and tenant membership, authentication and MFA, audit data, and administrative forms. Upstream sample businesses, dashboard metrics, hosted account demos, and Clerk authentication are not shipped. Module counts and security indicators are derived from Console Kit's real authenticated context.
+
+Console Kit business pages use the vendored `Button`, `Input`, `Textarea`, `Table`, `Card`, and `Badge`, plus the exact upstream `Alert`, `AlertDialog`, `Checkbox`, `Collapsible`, `Dialog`, `Label`, and `Select` source files from that revision. The local `console-fields.tsx` adapter connects those primitives to existing controlled fields and native `FormData` submission; it does not replace their rendered interactions. Semantic page and form markup, native browser date/file pickers exposed through `Input`, and the hidden form controls rendered by Radix or by the adapter are intentional. `node Web/verify-controls.mjs` checks business JSX for direct native controls.
+
+The shared records table, query toolbar, column controls and pagination adapt the Users screen interaction patterns to Console Kit’s server-side queries. Member filters, visible counts, sorting and row actions use Console Kit API data and permissions.

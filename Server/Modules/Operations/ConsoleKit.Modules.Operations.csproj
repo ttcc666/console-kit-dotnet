@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Contracts\**;tests\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Sundial" Version="2.251.0" />
+    <ProjectReference Include="..\..\Infrastructure\ConsoleKit.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Hosting\Abstractions\ConsoleKit.Host.Abstractions.csproj" />
+    <ProjectReference Include="Contracts\ConsoleKit.Modules.Operations.Contracts.csproj" />
+    <ProjectReference Include="..\Tenancy\Contracts\ConsoleKit.Modules.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\Identity\Contracts\ConsoleKit.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ConsoleKit.Infrastructure.Foundation" />
+    <Using Include="ConsoleKit.Infrastructure.Persistence" />
+    <Using Include="ConsoleKit.Hosting" />
+    <Using Include="ConsoleKit.Hosting.RequestJson" Static="true" />
+    <Using Include="ConsoleKit.Identity.IdentityContract" Static="true" />
+    <Using Include="ConsoleKit.Tenancy.TenantAccessContract" Static="true" />
+    <Using Include="ConsoleKit.Operations.AuditContract" Static="true" />
+  </ItemGroup>
+</Project>

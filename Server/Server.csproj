@@ -1,0 +1,40 @@
+<!-- 声明服务端宿主及各业务模块的组合根，供应用构建和发布使用。 -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Infrastructure\bin\**;Infrastructure\obj\**;Infrastructure\Foundation\**;Infrastructure\Persistence\**;Modules\**;Hosting\Abstractions\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageReference Include="NEST" Version="7.17.5" />
+    <PackageReference Include="AspNetCoreRateLimit" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Infrastructure\ConsoleKit.Infrastructure.csproj" />
+    <ProjectReference Include="Hosting\Abstractions\ConsoleKit.Host.Abstractions.csproj" />
+    <ProjectReference Include="Modules\Identity\Contracts\ConsoleKit.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="Modules\Tenancy\Contracts\ConsoleKit.Modules.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="Modules\Configuration\Contracts\ConsoleKit.Modules.Configuration.Contracts.csproj" />
+    <ProjectReference Include="Modules\Operations\Contracts\ConsoleKit.Modules.Operations.Contracts.csproj" />
+    <ProjectReference Include="Modules\Realtime\Contracts\ConsoleKit.Modules.Realtime.Contracts.csproj" />
+    <ProjectReference Include="Modules\Identity\ConsoleKit.Modules.Identity.csproj" />
+    <ProjectReference Include="Modules\Tenancy\ConsoleKit.Modules.Tenancy.csproj" />
+    <ProjectReference Include="Modules\Configuration\ConsoleKit.Modules.Configuration.csproj" />
+    <ProjectReference Include="Modules\Operations\ConsoleKit.Modules.Operations.csproj" />
+    <ProjectReference Include="Modules\Realtime\ConsoleKit.Modules.Realtime.csproj" />
+    <ProjectReference Include="Modules\Files\ConsoleKit.Modules.Files.csproj" />
+    <ProjectReference Include="Modules\Integrations\ConsoleKit.Modules.Integrations.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ConsoleKit.Infrastructure.Foundation" />
+    <Using Include="ConsoleKit.Infrastructure.Persistence" />
+    <Using Include="ConsoleKit.Hosting" />
+    <Using Include="ConsoleKit.Hosting.RequestJson" Static="true" />
+    <Using Include="ConsoleKit.Identity.IdentityContract" Static="true" />
+    <Using Include="ConsoleKit.Tenancy.TenantAccessContract" Static="true" />
+    <Using Include="ConsoleKit.Operations.AuditContract" Static="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+</Project>
