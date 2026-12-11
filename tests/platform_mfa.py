@@ -190,7 +190,41 @@ def test():
                 other.refresh()
                 assert other.request("/api/security/status")["verified"]
                 other.request("/api/security/verify","POST",{"code":codes[0]},400) # recovery codes are single use
-                print("PASS: MFA enrollment, encrypted seed, login gate, TOTP replay, recovery, platform guard, tenant suspension/reactivation, ownership handoff.")
+
+                # Dynamic MFA toggle tests
+                b.request("/api/platform/security",expected=403)
+                b.request("/api/platform/security","PUT",{"mfaRequired":False},403)
+                assert a.request("/api/platform/security")["mfaRequired"] is True
+                assert a.request("/api/platform/security","PUT",{"mfaRequired":False})["mfaRequired"] is False
+
+                # Create an unenrolled user via invitation while MFA is disabled
+                unenrolled_invite=b.request("/api/t/gamma/invite","POST",{"email":"unenrolled@example.test"})["path"].split("=",1)[1]
+                u=Browser(base)
+                u.refresh()
+                u.request("/api/invite/accept","POST",{"token":unenrolled_invite,"password":PASSWORD})
+                u.refresh()
+                assert u.request("/api/security/status")["mfaEnabled"] is False
+
+                # Platform admin logs in with password only (no MFA verification) and performs sensitive operations
+                no_mfa_admin=Browser(base)
+                no_mfa_admin.login("owner-a@example.test")
+                admin_status=no_mfa_admin.request("/api/security/status")
+                assert admin_status["mfaEnabled"] is False and admin_status["required"] is False and admin_status["verified"] is False
+                assert len(no_mfa_admin.request("/api/platform/tenants")["items"])==3
+                assert no_mfa_admin.request("/api/platform/tenants","POST",{"slug":"delta","name":"Delta","ownerEmail":"unenrolled@example.test"},201)["id"]=="delta"
+                no_mfa_admin.request("/api/platform/tenants/delta","PUT",{"name":"Delta updated","active":True},204)
+                # Ownership transfer to an unenrolled member succeeds without recent MFA
+                candidate_u=next(x for x in b.request("/api/t/gamma/ownership")["items"] if x["email"]=="unenrolled@example.test")
+                assert not candidate_u["enrolled"]
+                b.request("/api/t/gamma/ownership","POST",{"memberId":candidate_u["id"]},204)
+                # Re-enable MFA policy and verify immediate enforcement
+                assert no_mfa_admin.request("/api/platform/security","PUT",{"mfaRequired":True})["mfaRequired"] is True
+                assert no_mfa_admin.request("/api/platform/tenants",expected=428)["code"]=="mfa_verification_required"
+                assert no_mfa_admin.request("/api/t/alpha/context",expected=428)["code"]=="mfa_verification_required"
+                with closing(sqlite3.connect(tmp/"platform.sqlite3")) as sql:
+                    policy_audits=sql.execute("SELECT count(*) FROM audit WHERE action='platform.mfa_policy_updated'").fetchone()[0]
+                    assert policy_audits==2
+                print("PASS: MFA enrollment, encrypted seed, login gate, TOTP replay, recovery, platform guard, tenant suspension/reactivation, ownership handoff, dynamic MFA toggle.")
             except BaseException:
                 log.seek(0)
                 print(log.read()[-7000:])

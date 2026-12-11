@@ -50,7 +50,7 @@ export function OnlineUsers({
   const [remove, setRemove] = useState<OnlineUserItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [needsCode, setNeedsCode] = useState(!security.recent);
+  const [needsCode, setNeedsCode] = useState(security.mfaEnabled && !security.recent);
   const [code, setCode] = useState('');
 
   async function disconnect() {
@@ -144,7 +144,7 @@ export function OnlineUsers({
                     onSelect={() => {
                       setError('');
                       setCode('');
-                      setNeedsCode(!security.recent);
+                      setNeedsCode(security.mfaEnabled && !security.recent);
                       setRemove(row);
                     }}
                   >

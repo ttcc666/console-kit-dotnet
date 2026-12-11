@@ -105,6 +105,7 @@ static class ConfigurationModule
         MigrationRegistry.NewTable<DictionaryItemRow>(57,"dictionary-items"),
         MigrationRegistry.NewTable<RegionRow>(58,"regions"),
         MigrationRegistry.NewTable<ApiEndpointRow>(66,"api-endpoints"),
-        MigrationRegistry.NewTable<MenuNodeApiRow>(67,"menu-node-apis")];
+        MigrationRegistry.NewTable<MenuNodeApiRow>(67,"menu-node-apis"),
+        MenuDefaults.PlatformSecurityMenuMigration()];
 
 }

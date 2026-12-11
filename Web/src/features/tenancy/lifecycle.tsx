@@ -95,7 +95,7 @@ export function TenantLifecyclePanel({
     setError('');
     try {
       const code = String(form.get('code') ?? '').trim();
-      if (!status.recent || code) {
+      if (status.mfaEnabled && (!status.recent || code)) {
         await verifySecurityCode(code);
         await refresh();
       }
@@ -174,7 +174,7 @@ export function TenantLifecyclePanel({
           link={link}
           error={error}
           busy={busy}
-          recentMfa={status.recent}
+          recentMfa={!status.mfaEnabled || status.recent}
           packages={enabledPackages}
           onClose={close}
           onSubmit={submit}

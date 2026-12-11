@@ -98,7 +98,12 @@ static class TenantAdministration
             Store.Lock(c, tx, "platform:admins");
             if (PlatformGate(c, tx, h, true) is IResult denied) return denied;
             var owner = By(c, tx, email, true);
-            if (owner is null || !Enrolled(c, tx, owner.Id)) return Bad("请指定已开启双因素验证的现有账号。", "tenancy.owner_mfa_required");
+            var mfaRequired = IsMfaRequired(c, tx);
+            if (owner is null)
+                return mfaRequired
+                    ? Bad("请指定已开启双因素验证的现有账号。", "tenancy.owner_mfa_required")
+                    : Bad("指定的负责人账号不存在。", "tenancy.owner_account_not_found");
+            if (mfaRequired && !Enrolled(c, tx, owner.Id)) return Bad("请指定已开启双因素验证的现有账号。", "tenancy.owner_mfa_required");
             Store.Lock(c, tx, "tenant:" + slug);
             var orm = Orm(c, tx);
             if (TenantAdministrationRepository.Exists(orm, slug)) return ApiContract.Error(409, "该租户标识已被使用。", "tenancy.tenant_id_exists");
@@ -185,8 +190,9 @@ static class TenantAdministration
             if (TenantOwner(c, tx, h, tenant, true) is IResult denied) return denied;
             var orm = Orm(c, tx);
             var candidate = TenantAccessRepository.FindMember(orm, tenant, target);
+            var mfaRequired = IsMfaRequired(c, tx);
             var eligibility = TenantOwnership.Assess(candidate is not null, candidate?.Active == 1, candidate?.Owner == 1,
-                Enrolled(c, tx, target));
+                !mfaRequired || Enrolled(c, tx, target));
             if (eligibility == OwnershipEligibility.MemberUnavailable) return Bad("请选择已启用、尚未担任所有者的本租户成员。", "tenancy.invalid_owner_successor");
             if (eligibility == OwnershipEligibility.FactorRequired) return Bad("接任者必须先开启双因素验证。", "tenancy.successor_mfa_required");
             if (TenantAdministrationRepository.ChangeOwner(orm, tenant, target, 0, 1) != 1)
@@ -210,6 +216,7 @@ static class TenantAdministration
     internal static IResult? PlatformGate(DbConnection c, DbTransaction? tx, HttpContext h, bool fresh = false)
     {
         if (!PlatformAdmin(c, tx, UserId(h))) return Results.StatusCode(403);
+        if (!IsMfaRequired(c, tx)) return null;
         if (!Verified(h) || !Enrolled(c, tx, UserId(h))) return Challenge(Enrolled(c, tx, UserId(h)));
         return fresh && !Fresh(h) ? RecentRequired() : null;
     }
@@ -225,6 +232,7 @@ static class TenantAdministration
         var g = Gate(c, tx, tenant, UserId(h));
         if (g is null) return Results.NotFound();
         if (!g.Owner) return Results.StatusCode(403);
+        if (!IsMfaRequired(c, tx)) return null;
         if (!Verified(h) || !Enrolled(c, tx, g.User)) return Challenge(Enrolled(c, tx, g.User));
         return fresh && !Fresh(h) ? RecentRequired() : null;
     }

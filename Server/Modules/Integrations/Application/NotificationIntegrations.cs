@@ -111,7 +111,7 @@ static partial class NotificationIntegrations
             var member = Gate(c, tx, tenant, uid);
             if (member is null) return Results.NotFound();
             if (!member.Owner) return Results.StatusCode(403);
-            if (!Fresh(h)) return ApiContract.Error(428, "发送外部通知前需要重新进行双因素验证。", code: "mfa_recent_required");
+            if (IsMfaRequired(c, tx) && !Fresh(h)) return ApiContract.Error(428, "发送外部通知前需要重新进行双因素验证。", code: "mfa_recent_required");
             if (!configured) return ApiContract.Error(409, "该外部通知渠道未启用。", "integrations.channel_disabled");
             if (!PayloadValid()) return ApiContract.Error(400, "收件地址或消息格式不符合要求。", "integrations.invalid_notification_payload");
             string list = channel == "mail" ? "Email" : "Sms";

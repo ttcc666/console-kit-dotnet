@@ -17,6 +17,7 @@ namespace ConsoleKit.Identity;
 // 处理平台多因素认证的绑定、验证和恢复码，控制高权限操作的认证状态。
 static partial class PlatformSecurity
 {
+    internal const string MfaRequiredSettingKey = "mfa_required";
     const string SessionFactorClaim = "console_mfa_at";
     const string EnrollmentCookie = "ConsoleMfaPending";
     const string EnrollmentPath = "/api/security/enroll";
@@ -42,6 +43,7 @@ static partial class PlatformSecurity
         bool enrolled, required;
         using (var c = db.Open())
         {
+            if (!IsMfaRequired(c, null)) { await next(); return; }
             enrolled = Enrolled(c, null, uid);
             required = enrolled || Required(c, null, uid);
         }
@@ -60,6 +62,7 @@ static partial class PlatformSecurity
     public static bool Pending(HttpContext h, DbConnection c)
     {
         if (h.User.Identity?.IsAuthenticated != true) return false;
+        if (!IsMfaRequired(c, null)) return false;
         string uid = UserId(h);
         bool enrolled = Enrolled(c, null, uid);
         return (enrolled || Required(c, null, uid)) && (!enrolled || !Verified(h));
@@ -341,6 +344,44 @@ static partial class PlatformSecurity
     /// <param name="uid">当前或目标账号的内部标识。</param>
     /// <returns>平台管理员授权存在时为 true。</returns>
     internal static bool PlatformAdmin(DbConnection c, DbTransaction? tx, string uid) => Orm(c, tx).Queryable<PlatformAdminRow>().Where(m => m.UserId == uid).Any();
+    /// <summary>读取平台级 MFA 总开关状态；未配置时默认开启。</summary>
+    /// <param name="c">调用方已打开的数据库连接。</param>
+    /// <param name="tx">可选的现有事务；为空时在当前连接上直接执行。</param>
+    /// <returns>平台要求强制启用和校验 MFA 时为 true。</returns>
+    internal static bool IsMfaRequired(DbConnection c, DbTransaction? tx)
+    {
+        var row = Orm(c, tx).Queryable<PlatformSecuritySettingRow>()
+            .Where(r => r.SettingKey == MfaRequiredSettingKey)
+            .Take(1).ToList().SingleOrDefault();
+        return row is null || !string.Equals(row.SettingValue, "false", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>更新平台级 MFA 总开关并记录审计日志。</summary>
+    /// <param name="c">调用方已打开的数据库连接。</param>
+    /// <param name="tx">调用方已开启的事务，数据操作在同一事务内执行。</param>
+    /// <param name="uid">执行变更的平台管理员账号标识。</param>
+    /// <param name="mfaRequired">新的总开关状态。</param>
+    internal static void SetMfaRequired(DbConnection c, DbTransaction tx, string uid, bool mfaRequired)
+    {
+        var previous = IsMfaRequired(c, tx);
+        var now = Now();
+        var row = new PlatformSecuritySettingRow
+        {
+            SettingKey = MfaRequiredSettingKey,
+            SettingValue = mfaRequired ? "true" : "false",
+            UpdatedAt = now,
+            UpdatedBy = uid
+        };
+        var sql = Orm(c, tx);
+        if (sql.Queryable<PlatformSecuritySettingRow>().Where(r => r.SettingKey == MfaRequiredSettingKey).Any())
+            sql.Updateable(row).ExecuteCommand();
+        else
+            sql.Insertable(row).ExecuteCommand();
+        if (previous != mfaRequired)
+            ConsoleKit.Operations.AuditContract.Track(c, tx, null, uid, "platform.mfa_policy_updated", MfaRequiredSettingKey,
+                new { mfaRequired = previous }, new { mfaRequired });
+    }
+
     /// <summary>检查账号是否已经持久化 MFA 因子。</summary>
     /// <param name="c">调用方已打开的数据库连接。</param>
     /// <param name="tx">可选的现有事务；为空时在当前连接上直接执行。</param>

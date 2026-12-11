@@ -32,6 +32,7 @@ internal interface IIdentityContract
     void AddPlatformAdmin(DbConnection c, DbTransaction tx, string user);
     bool RemovePlatformAdmin(DbConnection c, DbTransaction tx, string user);
     bool Enrolled(DbConnection c, DbTransaction? tx, string uid);
+    bool IsMfaRequired(DbConnection c, DbTransaction? tx);
     bool Pending(HttpContext h, DbConnection c);
     Task Enforce(HttpContext h, Func<Task> next, Store db);
     void IssueInviteToken(DbConnection c, DbTransaction tx, string tenant, string email, string digest, long expires);
@@ -105,6 +106,7 @@ internal static class IdentityContract
     public static void AddPlatformAdmin(DbConnection c, DbTransaction tx, string user) => Current.AddPlatformAdmin(c, tx, user);
     public static bool RemovePlatformAdmin(DbConnection c, DbTransaction tx, string user) => Current.RemovePlatformAdmin(c, tx, user);
     public static bool Enrolled(DbConnection c, DbTransaction? tx, string uid) => Current.Enrolled(c, tx, uid);
+    public static bool IsMfaRequired(DbConnection c, DbTransaction? tx) => Current.IsMfaRequired(c, tx);
     public static bool Pending(HttpContext h, DbConnection c) => Current.Pending(h, c);
     public static Task Enforce(HttpContext h, Func<Task> next, Store db) => Current.Enforce(h, next, db);
     public static void IssueInviteToken(DbConnection c, DbTransaction tx, string tenant, string email, string digest, long expires) => Current.IssueInviteToken(c, tx, tenant, email, digest, expires);

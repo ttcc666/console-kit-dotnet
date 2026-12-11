@@ -110,3 +110,12 @@ internal sealed class AccountProfileRow
     [SugarColumn(ColumnName = "avatar_url", IsNullable = true, Length = 300)] public string? AvatarUrl { get; set; }
     [SugarColumn(ColumnName = "updated_at")] public long UpdatedAt { get; set; }
 }
+
+[SugarTable("platform_security_settings")]
+sealed class PlatformSecuritySettingRow
+{
+    [SugarColumn(ColumnName = "setting_key", IsPrimaryKey = true, Length = 64)] public string SettingKey { get; set; } = "";
+    [SugarColumn(ColumnName = "setting_value", Length = 256)] public string SettingValue { get; set; } = "";
+    [SugarColumn(ColumnName = "updated_at")] public long UpdatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_by", IsNullable = true, Length = 64)] public string? UpdatedBy { get; set; }
+}

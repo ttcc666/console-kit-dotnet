@@ -41,12 +41,37 @@ internal static class MenuDefaults
         }};
     }
 
+    internal static MigrationSpec PlatformSecurityMenuMigration() => new(69, "seed-platform-security-menu", "seed-platform-menu", [], store =>
+    {
+        using var c = store.Open();
+        using var tx = c.BeginTransaction();
+        var rows = MenuRepository.StoredRows(c, tx, MenuRepository.Platform);
+        if (!rows.Any(r => r.kind == "menu" && r.route_key == "platform-security"))
+        {
+            var parent = rows.FirstOrDefault(r => r.kind == "directory" && (r.label_key == "nav.platform" || r.label == "平台管理"))?.id;
+            MenuRepository.Save(c, tx, new()
+            {
+                t = MenuRepository.Platform,
+                id = Key(),
+                kind = "menu",
+                route_key = "platform-security",
+                label = PlatformPages["platform-security"],
+                label_key = "nav.platform-security",
+                icon = "ShieldCheck",
+                parent_id = parent,
+                sort_order = rows.Where(r => r.parent_id == parent).Select(r => r.sort_order).DefaultIfEmpty(0).Max() + 1,
+                visible = 1
+            }, true);
+        }
+        tx.Commit();
+    });
+
     internal static void Seed(DbConnection c,DbTransaction tx,string scope)
     {
         var present=MenuRepository.StoredRows(c,tx,scope).Where(n=>n.kind=="menu").Select(n=>n.route_key).ToHashSet();
         var labels=Pages(scope);
         (string? Directory,string? LabelKey,string[] Keys)[] groups=scope==MenuRepository.Platform
-            ? [(null,null,["tenant-picker","platform-menus"]),("平台管理","nav.platform",["tenants","tenant-packages","users","regions","api-endpoints","cache","monitor","access"]),("工具","nav.tools",["integrations","docs"])]
+            ? [(null,null,["tenant-picker","platform-menus"]),("平台管理","nav.platform",["tenants","tenant-packages","users","regions","api-endpoints","cache","monitor","access","platform-security"]),("工具","nav.tools",["integrations","docs"])]
             : [(null,null,["overview","menus"]),("组织与权限","nav.group-organization",["members","member-center","roles","role-groups","departments","positions","directory","permissions"]),
                ("通知与公告","nav.group-messages",["inbox","announcements","notify","message-categories","templates"]),("数据与文件","nav.group-resources",["dictionary","files","transfers"]),
                ("系统设置","nav.group-settings",["config","localization"]),("运维与审计","nav.group-operations",["jobs","audit","online","access-logs","failures"])];

@@ -35,7 +35,7 @@ static class EndpointTransactions
         }
         var a = Gate(c, tx, tenant, Uid(h), h);
         if (a is null) return Results.NotFound();
-        if (AuthorizeTenant(h, a, meta) is { } denied) return denied;
+        if (AuthorizeTenant(h, c, tx, a, meta) is { } denied) return denied;
         return Execute(c, tx, () => f(c, tx, a), uniqueConflictMessage);
     }
 
@@ -64,9 +64,12 @@ static class EndpointTransactions
         using var tx = write ? c.BeginTransaction() : null;
         if (write && !string.IsNullOrEmpty(lockKey)) Store.Lock(c, tx!, lockKey);
         if (!PlatformAdmin(c, tx, uid)) return Results.StatusCode(403);
-        var enrolled = Enrolled(c, tx, uid);
-        if (!Verified(h) || !enrolled) return Challenge(enrolled);
-        if ((requireFreshMfa || meta?.Permissions.Contains("@mfa-recent") == true) && !Fresh(h)) return RecentRequired();
+        if (IsMfaRequired(c, tx))
+        {
+            var enrolled = Enrolled(c, tx, uid);
+            if (!Verified(h) || !enrolled) return Challenge(enrolled);
+            if ((requireFreshMfa || meta?.Permissions.Contains("@mfa-recent") == true) && !Fresh(h)) return RecentRequired();
+        }
         return Execute(c, tx, () => f(c, tx, uid));
     }
 
@@ -79,7 +82,7 @@ static class EndpointTransactions
         bool requireFreshMfa = false)
         => WithPlatform(h, (c, tx, uid) => f(c, tx!, uid), db, write: true, lockKey: lockKey, requireFreshMfa: requireFreshMfa);
 
-    private static IResult? AuthorizeTenant(HttpContext h, Access a, PermissionResourceMetadata? meta)
+    private static IResult? AuthorizeTenant(HttpContext h, DbConnection c, DbTransaction? tx, Access a, PermissionResourceMetadata? meta)
     {
         if (meta is null) return null;
         if (meta.Security == "tenant-owner" && !a.Owner) return Results.StatusCode(403);
@@ -88,7 +91,7 @@ static class EndpointTransactions
             var required = meta.Permissions.Where(p => !p.StartsWith("@", StringComparison.Ordinal)).ToArray();
             if (required.Length > 0 && !required.Any(p => HasPermission(a, p))) return Results.StatusCode(403);
         }
-        if (meta.Permissions.Contains("@mfa-recent") && !Fresh(h)) return RecentRequired();
+        if (meta.Permissions.Contains("@mfa-recent") && IsMfaRequired(c, tx) && !Fresh(h)) return RecentRequired();
         return null;
     }
 

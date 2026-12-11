@@ -21,6 +21,7 @@ export type WorkspaceNav = {
 };
 
 export type WorkspaceSecurity = {
+  mfaEnabled: boolean;
   required: boolean;
   enrolled: boolean;
   verified: boolean;

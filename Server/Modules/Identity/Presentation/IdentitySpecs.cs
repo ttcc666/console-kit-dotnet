@@ -9,7 +9,10 @@ internal static class IdentitySpecs
     internal sealed record CurrentUser(string? Email, SessionTenant[] Tenants, string? ImpersonatedBy = null);
 
     /// <summary>描述平台 MFA 状态。</summary>
-    internal sealed record MfaStatus(bool Required, bool Enrolled, bool Verified, bool Recent, bool PlatformAdmin);
+    internal sealed record MfaStatus(bool MfaEnabled, bool Required, bool Enrolled, bool Verified, bool Recent, bool PlatformAdmin);
+
+    /// <summary>描述平台级安全策略开关。</summary>
+    internal sealed record PlatformSecuritySettings(bool MfaRequired);
 
     /// <summary>描述新 MFA 秘钥及绑定 URI。</summary>
     internal sealed record MfaStart(string Secret, string Uri);
@@ -38,6 +41,8 @@ internal static class IdentitySpecs
     internal static readonly Operation ConfirmMfaEnrollment = new("confirmMfaEnrollment", "Identity", Json<Recovery>(200), null, [.. LegalErrors, 428, 429]);
     internal static readonly Operation VerifyMfa = new("verifyMfa", "Identity", Empty(204), null, [.. LegalErrors, 428, 429]);
     internal static readonly Operation RotateRecoveryCodes = new("rotateRecoveryCodes", "Identity", Json<Recovery>(200), null, [.. LegalErrors, 428, 429]);
+    internal static readonly Operation GetPlatformSecuritySettings = new("getPlatformSecuritySettings", "Identity", Json<PlatformSecuritySettings>(200), null, LegalErrors);
+    internal static readonly Operation UpdatePlatformSecuritySettings = new("updatePlatformSecuritySettings", "Identity", Json<PlatformSecuritySettings>(200), typeof(PlatformSecuritySettings), LegalErrors);
     internal static readonly Operation ListSessions = new("listSessions", "Identity", Json<PageResponse<SessionItem>>(200), null, LegalErrors);
     internal static readonly Operation RevokeSession = new("revokeSession", "Identity", Empty(204), null, LegalErrors);
 }

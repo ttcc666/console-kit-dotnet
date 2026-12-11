@@ -9,5 +9,22 @@
     "module": "profile.tsx",
     "export": "ProfilePage",
     "ownHeading": true
+  },
+  {
+    "key": "platform-security",
+    "readOperations": ["getPlatformSecuritySettings"],
+    "actions": [
+      {
+        "key": "write",
+        "label": "管理平台 MFA 策略",
+        "operationIds": ["updatePlatformSecuritySettings"]
+      }
+    ],
+    "label": "安全设置",
+    "icon": "ShieldCheck",
+    "scope": "platform",
+    "policy": "@admin",
+    "module": "platform-security.page.tsx",
+    "export": "default"
   }
 ]

@@ -79,7 +79,7 @@ def sqlite_suite(root):
         ("missing-index", "DROP INDEX delivery_dispatch_due", "mismatched index delivery_dispatch_due"),
         ("index-order", "DROP INDEX auth_sessions_account; CREATE INDEX auth_sessions_account ON auth_sessions(version,u,expires_at,last_seen_at)", "mismatched index auth_sessions_account"),
         ("index-sort", "DROP INDEX job_runs_history; CREATE INDEX job_runs_history ON job_runs(t,job,created,id)", "mismatched index job_runs_history"),
-        ("partial-predicate", "DROP INDEX menu_nodes_one_route; CREATE UNIQUE INDEX menu_nodes_one_route ON menu_nodes(t,route_key) WHERE kind='button'", "mismatched index menu_nodes_one_route"),
+        ("partial-predicate", "DROP INDEX menu_nodes_one_route; CREATE UNIQUE INDEX menu_nodes_one_route ON menu_nodes(t,route_key) WHERE kind='menu' AND visible=1", "mismatched index menu_nodes_one_route"),
         ("weakened-unique-index", "DROP INDEX delivery_request_key; CREATE INDEX delivery_request_key ON delivery_batches(tenant,submission_key)", "mismatched index delivery_request_key"),
     ]:
         cwd, f = fixture(label)
@@ -158,7 +158,7 @@ def postgres_suite(root):
             ("DROP INDEX accounts_email_casefold; CREATE UNIQUE INDEX accounts_email_casefold ON accounts(upper(email))",
              "DROP INDEX accounts_email_casefold; CREATE UNIQUE INDEX accounts_email_casefold ON accounts(lower(email))",
              "mismatched index accounts_email_casefold"),
-            ("DROP INDEX menu_nodes_one_route; CREATE UNIQUE INDEX menu_nodes_one_route ON menu_nodes(t,route_key) WHERE kind='button'",
+            ("DROP INDEX menu_nodes_one_route; CREATE UNIQUE INDEX menu_nodes_one_route ON menu_nodes(t,route_key) WHERE kind='menu' AND visible=1",
              "DROP INDEX menu_nodes_one_route; CREATE UNIQUE INDEX menu_nodes_one_route ON menu_nodes(t,route_key) WHERE kind='menu'",
              "mismatched index menu_nodes_one_route"),
         ]:

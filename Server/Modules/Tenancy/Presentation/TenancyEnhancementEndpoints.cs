@@ -248,7 +248,7 @@ static class TenancyEnhancementEndpoints
                 var a = Gate(c, tx, tenant, actorId, h);
                 if (a is null) return Results.NotFound();
                 if (!a.Owner && !PlatformAdmin(c, tx, actorId)) return Results.StatusCode(403);
-                if (!Fresh(h)) return RecentRequired();
+                if (IsMfaRequired(c, tx) && !Fresh(h)) return RecentRequired();
                 var member = TenantAccessRepository.FindMember(Orm(c, tx), tenant, id);
                 if (member is null || member.Active == 0 || member.Owner == 1)
                     return ApiContract.Error(400, "只能代登本租户已启用的非所有者成员。", "tenancy.cannot_impersonate_target");

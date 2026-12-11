@@ -131,7 +131,7 @@ internal static class RealtimeUseCases
             var a = Gate(c, tx, tenant, Uid(h), h);
             if (a is null) return Results.NotFound();
             if (!a.Owner) return Results.StatusCode(403);
-            if (!Fresh(h)) return ApiContract.Error(428, "强制下线前需要近期的 MFA 验证。", code: "mfa_recent_required");
+            if (IsMfaRequired(c, tx) && !Fresh(h)) return ApiContract.Error(428, "强制下线前需要近期的 MFA 验证。", code: "mfa_recent_required");
             var target = directory.ForSession(id).FirstOrDefault(x => x.Tenant == tenant && Now() - x.LastSeen <= PresencePolicy.OnlineWindowSeconds(store.Settings));
             if (target is null) return Results.NotFound();
             if (target.User == a.User) return ApiContract.Error(400, "请在个人会话页注销自己的会话。", "realtime.cannot_revoke_own_session");

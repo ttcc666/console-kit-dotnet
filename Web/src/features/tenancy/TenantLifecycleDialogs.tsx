@@ -78,7 +78,7 @@ function PlanFields({
   row?: ResponseTenantLifecycleResult;
   packages: ResponseTenantPackageOptionListItemsItem[];
 }) {
-  const { t } = useWorkspace();
+  const { security, t } = useWorkspace();
   const firstPackage = packages[0];
   const [plan, setPlan] = useState(() => String(row?.plan || firstPackage?.code || 'standard'));
   const [maxMembers, setMaxMembers] = useState(() =>
@@ -165,7 +165,7 @@ export function TenantDetailDialog({
   onClose: () => void;
   onBegin: (name: LifecycleActionKind, source: ResponseTenantLifecycleResult) => void;
 }) {
-  const { t } = useWorkspace();
+  const { security, t } = useWorkspace();
   const row = detail.data;
   return (
     <AdminDialog title={t('tenancy.lifecycle.view_tenant')} wide onClose={onClose}>
@@ -253,7 +253,7 @@ export function TenantActionDialog({
   onClose: () => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => Promise<void>;
 }) {
-  const { t } = useWorkspace();
+  const { security, t } = useWorkspace();
   return (
     <AdminDialog
       title={t(`tenancy.lifecycle.action.${lifecycleActionNames[action.name]}`)}
@@ -286,7 +286,7 @@ export function TenantActionDialog({
                 <Input name="name" required maxLength={120} />
               </Label>
               <Label>
-                {action.name === 'direct'
+                {action.name === 'direct' && security.mfaEnabled
                   ? t('tenancy.lifecycle.existing_mfa_owner_email')
                   : t('tenancy.lifecycle.owner_email')}
                 <Input name="ownerEmail" type="email" maxLength={254} required />

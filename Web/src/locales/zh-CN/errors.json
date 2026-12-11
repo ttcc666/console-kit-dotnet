@@ -211,6 +211,7 @@
   "error.tenancy.onboarding_password_required": "请退出其他账号，并设置 {{min}}–{{max}} 位密码。",
   "error.tenancy.onboarding_reissue_unavailable": "仅有效期内且尚未完成的入驻邀请可以重新生成。",
   "error.tenancy.owner_changed": "所有者已发生变更，请刷新后再试。",
+  "error.tenancy.owner_account_not_found": "指定的负责人账号不存在。",
   "error.tenancy.owner_mfa_required": "请指定已开启双因素验证的现有账号。",
   "error.tenancy.package_code_exists": "套餐编码已存在。",
   "error.tenancy.package_disabled": "该租户套餐已停用，无法分配。",

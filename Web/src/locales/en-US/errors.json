@@ -211,6 +211,7 @@
   "error.tenancy.onboarding_password_required": "Sign out of any other account and set a {{min}}–{{max}} character password.",
   "error.tenancy.onboarding_reissue_unavailable": "Only valid, uncompleted onboarding invitations can be reissued.",
   "error.tenancy.owner_changed": "The tenant owner has changed. Refresh and try again.",
+  "error.tenancy.owner_account_not_found": "The specified owner account does not exist.",
   "error.tenancy.owner_mfa_required": "Specify an existing account with multi-factor authentication enabled.",
   "error.tenancy.package_code_exists": "A package with this code already exists.",
   "error.tenancy.package_disabled": "This tenant package is disabled and cannot be assigned.",

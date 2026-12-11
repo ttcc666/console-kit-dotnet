@@ -15,9 +15,11 @@ import type {
   ResponseMfaStart,
   ResponseMfaStatus,
   ResponsePagedSessionItem,
+  ResponsePlatformSecuritySettings,
   ResponseProfileInfo,
   ResponseRecovery,
-  SetupInput
+  SetupInput,
+  UpdatePlatformSecuritySettingsBody
 } from '../../model';
 
 import { orvalRequest } from '../../../shared/api/orval';
@@ -66,6 +68,24 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  options?: SecondParameter<typeof orvalRequest<unknown>>,) => {
       return orvalRequest<unknown>(
       {url: `/api/oidc`, method: 'GET'
+    },
+      options);
+    }
+  export const getPlatformSecuritySettings = (
+
+ options?: SecondParameter<typeof orvalRequest<ResponsePlatformSecuritySettings>>,) => {
+      return orvalRequest<ResponsePlatformSecuritySettings>(
+      {url: `/api/platform/security`, method: 'GET'
+    },
+      options);
+    }
+  export const updatePlatformSecuritySettings = (
+    updatePlatformSecuritySettingsBody: BodyType<UpdatePlatformSecuritySettingsBody>,
+ options?: SecondParameter<typeof orvalRequest<ResponsePlatformSecuritySettings>>,) => {
+      return orvalRequest<ResponsePlatformSecuritySettings>(
+      {url: `/api/platform/security`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updatePlatformSecuritySettingsBody
     },
       options);
     }
@@ -205,6 +225,8 @@ export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>
 export type LogoutResult = NonNullable<Awaited<ReturnType<typeof logout>>>
 export type GetCurrentUserResult = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
 export type StartOidcResult = NonNullable<Awaited<ReturnType<typeof startOidc>>>
+export type GetPlatformSecuritySettingsResult = NonNullable<Awaited<ReturnType<typeof getPlatformSecuritySettings>>>
+export type UpdatePlatformSecuritySettingsResult = NonNullable<Awaited<ReturnType<typeof updatePlatformSecuritySettings>>>
 export type GetProfileResult = NonNullable<Awaited<ReturnType<typeof getProfile>>>
 export type UpdateProfileResult = NonNullable<Awaited<ReturnType<typeof updateProfile>>>
 export type UpdateProfileContactResult = NonNullable<Awaited<ReturnType<typeof updateProfileContact>>>

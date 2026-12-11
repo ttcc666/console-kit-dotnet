@@ -7,6 +7,7 @@ import {
   confirmPasswordReset,
   getCurrentUser,
   getMfaStatus,
+  getPlatformSecuritySettings,
   getProfile,
   listSessions,
   login as loginCall,
@@ -16,6 +17,7 @@ import {
   revokeSession,
   rotateRecoveryCodes,
   startMfaEnrollment,
+  updatePlatformSecuritySettings,
   updateProfile,
   updateProfileContact,
   verifyMfa,
@@ -51,11 +53,15 @@ export const tenantSchema = z.object({
 });
 export const identitySchema = z.object({ email: z.string(), tenants: z.array(tenantSchema) });
 export const securitySchema = z.object({
+  mfaEnabled: z.boolean(),
   required: z.boolean(),
   enrolled: z.boolean(),
   verified: z.boolean(),
   recent: z.boolean(),
   platformAdmin: z.boolean(),
+});
+export const platformSecuritySettingsSchema = z.object({
+  mfaRequired: z.boolean(),
 });
 export function createLoginSchema(t: Translator = (key) => key) {
   return z.object({
@@ -248,4 +254,14 @@ export function verifySecurityCode(code: string) {
 /** 重新生成一次性恢复码。 */
 export async function rotateRecovery(code: string) {
   return recoverySchema.parse(await rotateRecoveryCodes({ code }));
+}
+
+/** 读取平台级 MFA 安全策略开关。 */
+export async function fetchPlatformSecuritySettings(signal?: AbortSignal) {
+  return platformSecuritySettingsSchema.parse(await getPlatformSecuritySettings({ signal }));
+}
+
+/** 更新平台级 MFA 安全策略开关。 */
+export async function savePlatformSecuritySettings(mfaRequired: boolean) {
+  return platformSecuritySettingsSchema.parse(await updatePlatformSecuritySettings({ mfaRequired }));
 }

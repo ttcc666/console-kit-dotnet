@@ -11,17 +11,18 @@ import tempfile
 from migrations import cfg_for, invoke, plan
 
 
-def verify_upgrade(folder, execute, read):
+def verify_upgrade(folder, execute, read, cascade=False):
     invoke(folder, "schema-apply")
     invoke(folder, "bootstrap", "alpha", "Alpha", "owner@example.test", stdin="Migration-Pass!23\n")
+    post_v34 = [m for m in plan(folder)["migrations"] if m["version"] >= 35]
+    tables = [t for m in reversed(post_v34) for t in reversed(m["targetTables"])]
+    suffix = " CASCADE" if cascade else ""
+    drops = "\n        ".join(f"DROP TABLE IF EXISTS {t}{suffix};" for t in tables)
     # Each caller owns a newly created test database. Restore its menu tables
     # to the v34 layout while retaining the actual earlier schema and ledger.
-    execute("""
-        DROP TABLE role_menu_nodes;
-        DROP TABLE menu_template_bindings;
-        DROP TABLE menu_template_nodes;
-        DROP TABLE menu_node_settings;
-        DELETE FROM consolekit_schema_history WHERE version IN (35,36,37);
+    execute(f"""
+        {drops}
+        DELETE FROM consolekit_schema_history WHERE version >= 35;
         DELETE FROM menu_nodes WHERE kind='button';
         UPDATE menu_nodes SET label='Custom config', label_key=NULL, visible=0, sort_order=789
           WHERE t='alpha' AND route_key='config';
@@ -31,7 +32,7 @@ def verify_upgrade(folder, execute, read):
     select_menu = "SELECT id, parent_id, label, visible, sort_order FROM menu_nodes WHERE t='alpha' AND kind='menu' AND route_key='config'"
     before = read(select_menu)
     assert len(before) == 1 and before[0][2:] == ["Custom config", "0", "789"]
-    assert plan(folder)["pending"] == 3
+    assert plan(folder)["pending"] == len(post_v34)
     invoke(folder, "schema-apply")
     assert read(select_menu) == before
     assert not read("SELECT id FROM menu_nodes WHERE t='alpha' AND route_key='dictionary'")
@@ -43,7 +44,7 @@ def verify_upgrade(folder, execute, read):
     assert all(":write" not in grant for grant in residual)
     # Simulate the process exiting after the backfill commits and before the
     # migration runner records the completed version.
-    execute("DELETE FROM consolekit_schema_history WHERE version IN (36,37)")
+    execute("DELETE FROM consolekit_schema_history WHERE version >= 36")
     invoke(folder, "schema-apply")
     assert plan(folder)["pending"] == 0 and read(select_menu) == before
     assert read("SELECT node_id FROM role_menu_nodes WHERE t='alpha' AND r='123456789' ORDER BY node_id") == selected
@@ -70,7 +71,7 @@ def postgres_upgrade(folder, connection):
         def query(sql):
             return subprocess.run(command + [sql], capture_output=True, check=True, text=True).stdout.splitlines()
 
-        verify_upgrade(folder, query, lambda sql: [line.split("\t") for line in query(sql)])
+        verify_upgrade(folder, query, lambda sql: [line.split("\t") for line in query(sql)], cascade=True)
     finally:
         subprocess.run(["dropdb", "--no-password", database], check=True)
     print("PASS PostgreSQL v34 menu and role upgrade")

@@ -34,6 +34,7 @@ static class IdentityModule
         public void AddPlatformAdmin(DbConnection c, DbTransaction tx, string user) => AccountRepository.AddPlatformAdmin(c, tx, user);
         public bool RemovePlatformAdmin(DbConnection c, DbTransaction tx, string user) => AccountRepository.RemovePlatformAdmin(c, tx, user);
         public bool Enrolled(DbConnection c, DbTransaction? tx, string uid) => PlatformSecurity.Enrolled(c, tx, uid);
+        public bool IsMfaRequired(DbConnection c, DbTransaction? tx) => PlatformSecurity.IsMfaRequired(c, tx);
         public bool Pending(HttpContext h, DbConnection c) => PlatformSecurity.Pending(h, c);
         public Task Enforce(HttpContext h, Func<Task> next, Store db) => PlatformSecurity.Enforce(h, next, db);
         public void IssueInviteToken(DbConnection c, DbTransaction tx, string tenant, string email, string digest, long expires) => AccountRepository.IssueInviteToken(c, tx, tenant, email, digest, expires);
@@ -52,7 +53,7 @@ static class IdentityModule
     internal static readonly ConsoleModuleDescriptor Descriptor = new(
         "Identity",
         Configure: Configure,
-        Migrations: () => [Migration()],
+        Migrations: Migrations,
         Map: Map);
 
     /// <summary>注册 Cookie 验证和可选的 OIDC 联合登录，并接入会话注册表。</summary>
@@ -108,5 +109,34 @@ static class IdentityModule
         SessionRegistry.Map(app, store);
     }
 
-    internal static MigrationSpec Migration() => MigrationRegistry.NewTable<AccountProfileRow>(52, "account-profiles");
+    internal static IReadOnlyList<MigrationSpec> Migrations() =>
+    [
+        MigrationRegistry.NewTable<AccountProfileRow>(52, "account-profiles"),
+        SecuritySettingsMigration()
+    ];
+
+    static MigrationSpec SecuritySettingsMigration()
+    {
+        var schema = MigrationRegistry.NewTable<PlatformSecuritySettingRow>(68, "platform-security-settings");
+        return schema with
+        {
+            Mode = "create-table-and-seed-defaults",
+            Apply = store =>
+            {
+                schema.Apply(store);
+                using var c = store.Open();
+                using var tx = c.BeginTransaction();
+                var orm = Orm(c, tx);
+                if (!orm.Queryable<PlatformSecuritySettingRow>().Where(r => r.SettingKey == PlatformSecurity.MfaRequiredSettingKey).Any())
+                    orm.Insertable(new PlatformSecuritySettingRow
+                    {
+                        SettingKey = PlatformSecurity.MfaRequiredSettingKey,
+                        SettingValue = "true",
+                        UpdatedAt = Now(),
+                        UpdatedBy = null
+                    }).ExecuteCommand();
+                tx.Commit();
+            }
+        };
+    }
 }

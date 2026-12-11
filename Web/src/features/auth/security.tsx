@@ -72,6 +72,9 @@ export function SecurityPanel({
   return panel(
     required ? t('auth.security.required_title') : t('auth.security.title'),
     <>
+      {!status.mfaEnabled && (
+        <p className="mb-3 text-sm text-muted-foreground">{t('auth.security.policy_optional_notice')}</p>
+      )}
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {!status.enrolled && !setup && (
         <form

@@ -174,7 +174,7 @@ export function OwnershipPanel({
     setError('');
     const values = new FormData(e.currentTarget);
     try {
-      if (!status.recent) {
+      if (status.mfaEnabled && !status.recent) {
         await verifySecurityCode(String(values.get('code') ?? ''));
         await refresh();
       }
@@ -223,7 +223,7 @@ export function OwnershipPanel({
                 <FieldSelect name="memberId" required>
                   <FieldOption value="">{t('tenancy.action.select')}</FieldOption>
                   {data.items
-                    .filter((x) => x.enrolled)
+                    .filter((x) => !status.mfaEnabled || x.enrolled)
                     .map((x) => (
                       <FieldOption value={x.id} key={x.id}>
                         {x.email}
@@ -231,7 +231,7 @@ export function OwnershipPanel({
                     ))}
                 </FieldSelect>
               </Label>
-              {!status.recent && (
+              {status.mfaEnabled && !status.recent && (
                 <Label>
                   {t('tenancy.access.current_authenticator_code')}
                   <Input name="code" required autoComplete="one-time-code" />
@@ -241,7 +241,12 @@ export function OwnershipPanel({
                 <FieldCheckbox required />
                 {t('tenancy.access.confirm_transfer')}
               </Label>
-              <Button disabled={pending || !data.items.some((x) => x.enrolled)}>
+              <Button
+                disabled={
+                  pending ||
+                  (status.mfaEnabled ? !data.items.some((x) => x.enrolled) : data.items.length === 0)
+                }
+              >
                 <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
                 {t('tenancy.access.transfer')}
               </Button>

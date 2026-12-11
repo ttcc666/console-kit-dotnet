@@ -25,7 +25,7 @@ static class MenuEndpoints
         // GET /menu-tree：按管理模式或成员实际权限返回菜单树。
         // 处理器输入：h — 承载本次请求、响应和已认证主体的 HTTP 上下文；tenant — 操作所属租户的标识，也是读取和写入时的数据隔离键；manage — 为 true 时请求管理视图，仍须具备相应权限。
         group.MapGet("/menu-tree",(HttpContext h,string tenant,bool? manage)=>With(h,tenant,(c,tx,a)=>{
-            if(manage==true&&!a.Can("menus"))return Results.StatusCode(403);
+            if(manage==true&&!a.Can("menus")&&!a.OperationIds.Contains("getMenuTree"))return Results.StatusCode(403);
             var nodes=MenuRepository.Stored(c,tx,tenant);
             var configureRoles=manage==true&&a.Owner;
             if(configureRoles)
@@ -46,7 +46,7 @@ static class MenuEndpoints
                 permissions=manage==true?Permissions():[]
             });
         },db))
-            .WithMetadata(ConfigurationSpecs.GetMenuTree, new ConsoleKit.Tenancy.PermissionResourceMetadata("menus","tenant-permission","menus:read"));
+            .WithMetadata(ConfigurationSpecs.GetMenuTree, new ConsoleKit.Tenancy.PermissionResourceMetadata("menus","tenant-member","@tenant-member"));
         // PUT /menu-tree/{nodeId}：创建或编辑节点，校验父链、深度、路由与权限。
         group.MapPut("/menu-tree/{nodeId}",(HttpContext h,string tenant,string nodeId,ConfigurationSpecs.MenuNodeInput data)
             =>WithWrite(h,tenant,(c,tx,a)=>a.Can("menus",true)?Upsert(c,tx,a.Tenant,a.User,nodeId,data):Results.StatusCode(403),db,lockScope:"menus"))

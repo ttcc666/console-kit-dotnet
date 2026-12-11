@@ -152,7 +152,8 @@ export function useSession() {
     clear();
     await start();
   }
-  const secured = !!security && ((!security.required && !security.enrolled) || security.verified);
+  const secured =
+    !!security && (!security.mfaEnabled || (!security.required && !security.enrolled) || security.verified);
   return {
     me,
     security,

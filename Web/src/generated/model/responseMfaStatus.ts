@@ -4,6 +4,7 @@
 
 export interface ResponseMfaStatus {
   enrolled: boolean;
+  mfaEnabled: boolean;
   platformAdmin: boolean;
   recent: boolean;
   required: boolean;

@@ -127,7 +127,7 @@ internal static partial class TenantLifecycle
                     .Where(l => l.Tenant == tenant).ExecuteCommand();
                 Audit(c, tx, tenant, account.Id, "tenant.onboarding_claimed", tenant);
             }
-            needsMfa = !Enrolled(c, tx, account.Id) || !Fresh(h);
+            needsMfa = IsMfaRequired(c, tx) && (!Enrolled(c, tx, account.Id) || !Fresh(h));
             tx.Commit();
         }
         if (!signed) await h.SignInAsync(Principal(account));
@@ -150,9 +150,12 @@ internal static partial class TenantLifecycle
         var row = ByDigest(c, tx, digest);
         if (!Claimable(row) || S(row!, "state") != "claimed" || Str(row!, "claimed_by") != Uid(h)) return InvalidInvite();
         var uid = Uid(h);
-        if (!Enrolled(c, tx, uid)) return Challenge(false);
-        if (!Verified(h)) return Challenge(true);
-        if (!Fresh(h)) return RecentRequired();
+        if (IsMfaRequired(c, tx))
+        {
+            if (!Enrolled(c, tx, uid)) return Challenge(false);
+            if (!Verified(h)) return Challenge(true);
+            if (!Fresh(h)) return RecentRequired();
+        }
         if (MemberCount(c, tx, tenant) != 0) return Conflict("租户已有成员，不能通过入驻流程提升负责人。", "tenancy.tenant_already_has_members");
         var root = Key();
         var db = Orm(c, tx); var now = Now();

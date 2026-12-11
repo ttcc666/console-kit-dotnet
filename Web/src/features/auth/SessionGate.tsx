@@ -266,8 +266,12 @@ export function SessionGate({
                 </form>
               ) : (
                 <>
-                  <p>{t('auth.onboarding.claimed_description')}</p>
-                  {secured && security && !security.recent && (
+                  <p>
+                    {security?.mfaEnabled
+                      ? t('auth.onboarding.claimed_description')
+                      : t('auth.onboarding.claimed_optional_description')}
+                  </p>
+                  {secured && security && security.mfaEnabled && !security.recent && (
                     <SecurityPanel
                       t={t}
                       status={security}
@@ -277,7 +281,7 @@ export function SessionGate({
                   )}
                   <Button
                     type="button"
-                    disabled={pending || !security?.enrolled || !security?.recent}
+                    disabled={pending || (!!security?.mfaEnabled && (!security.enrolled || !security.recent))}
                     onClick={finish}
                   >
                     <Rocket data-icon="inline-start" aria-hidden="true" />

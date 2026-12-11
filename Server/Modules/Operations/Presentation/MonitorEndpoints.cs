@@ -17,7 +17,7 @@ static class MonitorEndpoints
         {
             using var c = db.Open();
             var uid = h.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-            if (!PlatformAdmin(c, null, uid) || !Verified(h))
+            if (!PlatformAdmin(c, null, uid) || (IsMfaRequired(c, null) && !Verified(h)))
                 return Results.StatusCode(403);
             h.Response.Headers.CacheControl = "no-store";
             var snapshot = sampler.Latest;

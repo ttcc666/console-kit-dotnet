@@ -102,7 +102,7 @@ export function ExternalIntegrations({
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState<string | null>(null);
   const [confirmCode, setConfirmCode] = useState('');
-  const [needsCode, setNeedsCode] = useState(!security?.recent);
+  const [needsCode, setNeedsCode] = useState(Boolean(security?.mfaEnabled && !security?.recent));
   const channels = (['mail', 'sms'] as const).filter((key) => Boolean(status?.[key]));
   const [channel, setChannel] = useState<NotifyChannel>('mail');
   const activeChannel: NotifyChannel = channels.includes(channel) ? channel : (channels[0] ?? 'mail');
@@ -112,7 +112,7 @@ export function ExternalIntegrations({
     setError('');
     setOutcome(null);
     setConfirmCode('');
-    setNeedsCode(!security?.recent);
+    setNeedsCode(Boolean(security?.mfaEnabled && !security?.recent));
     const data = new FormData(e.currentTarget);
     const chosen = (String(data.get('channel') ?? 'mail') === 'sms' ? 'sms' : 'mail') as NotifyChannel;
     const recipient = String(data.get('recipient') ?? '').trim();

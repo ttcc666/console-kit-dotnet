@@ -28,10 +28,12 @@ static partial class PlatformSecurity
         {
             using var c = db.Open();
             string uid = UserId(h);
+            bool mfaEnabled = IsMfaRequired(c, null);
             bool enrolled = Enrolled(c, null, uid), platformAdmin = PlatformAdmin(c, null, uid);
             return Results.Ok(new
             {
-                required = enrolled || platformAdmin || RequiredOwner(c, null, uid),
+                mfaEnabled,
+                required = mfaEnabled && (enrolled || platformAdmin || RequiredOwner(c, null, uid)),
                 enrolled,
                 verified = enrolled && Verified(h),
                 recent = enrolled && Fresh(h),
@@ -55,5 +57,20 @@ static partial class PlatformSecurity
         security.MapPost("/recovery/rotate", async (HttpContext h, MfaCodeInput input, IDataProtectionProvider protector) =>
             await Verify(h, db, input, protector, true))
             .WithMetadata(IdentitySpecs.RotateRecoveryCodes, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireRateLimiting("credentials");
+
+        var platformSecurity = app.MapGroup("/api/platform/security").RequireAuthorization();
+        // 读取当前平台级 MFA 安全策略开关。
+        platformSecurity.MapGet("", (HttpContext h) =>
+            EndpointTransactions.WithPlatform(h, (c, tx, _) =>
+                TypedResults.Ok(new IdentitySpecs.PlatformSecuritySettings(IsMfaRequired(c, tx))), db))
+            .WithMetadata(IdentitySpecs.GetPlatformSecuritySettings, new ConsoleKit.Tenancy.PermissionResourceMetadata("platform", "platform-admin", "@platform-admin"));
+        // 切换平台级 MFA 安全策略开关。
+        platformSecurity.MapPut("", (HttpContext h, IdentitySpecs.PlatformSecuritySettings input) =>
+            EndpointTransactions.WithPlatformWrite(h, (c, tx, uid) =>
+            {
+                SetMfaRequired(c, tx, uid, input.MfaRequired);
+                return TypedResults.Ok(new IdentitySpecs.PlatformSecuritySettings(input.MfaRequired));
+            }, db, lockKey: "platform:security"))
+            .WithMetadata(IdentitySpecs.UpdatePlatformSecuritySettings, new ConsoleKit.Tenancy.PermissionResourceMetadata("platform", "platform-admin", "@platform-admin"));
     }
 }

@@ -25,7 +25,7 @@ internal static partial class TenantNodeGrants
                 var db = Orm(c, tx);
                 foreach (var group in db.Queryable<TnRole>().ToList().GroupBy(r => r.Tenant))
                 {
-                    var choices = Choices(c, tx, group.Key);
+                    var choices = Choices(c, tx, group.Key, resolvePackage: false);
                     foreach (var role in group)
                         ConvertLegacy(c, tx, role, choices);
                 }
@@ -78,10 +78,10 @@ internal static partial class TenantNodeGrants
         return (residual.Order(StringComparer.Ordinal).ToArray(), selected.ToArray());
     }
 
-    internal static Dictionary<string, Choice> Choices(DbConnection c, DbTransaction? tx, string tenant)
+    internal static Dictionary<string, Choice> Choices(DbConnection c, DbTransaction? tx, string tenant, bool resolvePackage = true)
     {
         var tree = MenuContract.StoredNodes(c, tx, tenant).ToDictionary(n => n.Id, StringComparer.Ordinal);
-        var pkg = TenantPackageRepository.ResolveAccess(c, tx, tenant);
+        var pkg = resolvePackage ? TenantPackageRepository.ResolveAccess(c, tx, tenant) : null;
         var choices = new Dictionary<string, Choice>(StringComparer.Ordinal);
         foreach (var node in tree.Values.Where(n => n.Kind is "menu" or "button"))
         {
