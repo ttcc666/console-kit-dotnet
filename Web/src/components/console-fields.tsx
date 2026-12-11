@@ -1,7 +1,7 @@
 // 统一管理表单的选项、复选框及错误和状态提示。
 import React, { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { CalendarIcon, ChevronDown, Info, TriangleAlert } from 'lucide-react';
+import { CalendarIcon, ChevronDown, Info, TriangleAlert, X } from 'lucide-react';
 import { format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { enUS, zhCN } from 'react-day-picker/locale';
@@ -454,6 +454,7 @@ export function DateTimePicker({
                   setOpen(false);
                 }}
               >
+                <X data-icon="inline-start" aria-hidden="true" />
                 {t('shell.clear')}
               </Button>
             )}
@@ -601,6 +602,7 @@ export function DateTimeRangePicker({
                   setOpen(false);
                 }}
               >
+                <X data-icon="inline-start" aria-hidden="true" />
                 {t('shell.clear')}
               </Button>
             )}

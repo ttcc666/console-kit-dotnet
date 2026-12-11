@@ -11,6 +11,7 @@
   "error.internal_error": "服务器暂时不可用。",
   "error.unavailable": "服务器暂时不可用。",
   "error.request_failed": "请求未完成。",
+  "error.request_aborted": "请求已取消。",
   "error.network": "暂时无法连接到服务器，请检查网络后重试。",
   "error.order_number_exists": "订单号 {{orderNo}} 已存在。",
   "error.locale_unsupported": "不支持此语言。",

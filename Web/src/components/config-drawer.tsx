@@ -99,7 +99,10 @@ export function ConfigDrawer({ t }: { t: WorkspaceValue['t'] }) {
             options={[[ 'ltr', t('shell.direction_ltr'), <IconDir dir="ltr" /> ], [ 'rtl', t('shell.direction_rtl'), <IconDir dir="rtl" /> ]]} />
         </div>
         <SheetFooter>
-          <Button variant="destructive" onClick={() => { /* 分别恢复主题和布局，展开侧栏并恢复从左到右。 */ resetTheme(); resetLayout(); setOpen(true); setDir('ltr') }}>{t('shell.restore_all_defaults')}</Button>
+          <Button variant="destructive" onClick={() => { /* 分别恢复主题和布局，展开侧栏并恢复从左到右。 */ resetTheme(); resetLayout(); setOpen(true); setDir('ltr') }}>
+            <RotateCcw data-icon="inline-start" aria-hidden="true" />
+            {t('shell.restore_all_defaults')}
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

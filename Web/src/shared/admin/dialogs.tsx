@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { TriangleAlert, X } from 'lucide-react';
+import { Check, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useTranslator } from '@/shared/workspace-context';
 
 type Close = () => void;
@@ -139,9 +139,11 @@ export function ConfirmBar({
         {children && <p className="text-sm">{children}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={confirm}>
+            <Check data-icon="inline-start" aria-hidden="true" />
             {t('shell.confirm')}
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={close}>
+            <X data-icon="inline-start" aria-hidden="true" />
             {t('shell.cancel')}
           </Button>
         </div>
@@ -203,8 +205,12 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {error && <ErrorAlert>{error}</ErrorAlert>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>{t('shell.cancel')}</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>
+            <X data-icon="inline-start" aria-hidden="true" />
+            {t('shell.cancel')}
+          </AlertDialogCancel>
           <Button type="button" variant="destructive" disabled={busy} onClick={onConfirm}>
+            <Trash2 data-icon="inline-start" aria-hidden="true" />
             {t('shell.confirm_delete')}
           </Button>
         </AlertDialogFooter>

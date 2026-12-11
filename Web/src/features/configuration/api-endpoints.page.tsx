@@ -1,3 +1,4 @@
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -66,6 +67,7 @@ export default function ApiEndpointsPage() {
       description={t('configuration.apiEndpoints.description')}
       action={
         <Button type="button" disabled={busy} onClick={syncApis}>
+          <RefreshCw data-icon="inline-start" aria-hidden="true" />
           {t('configuration.apiEndpoints.sync')}
         </Button>
       }
@@ -95,8 +97,11 @@ export default function ApiEndpointsPage() {
                   className="flex h-auto w-full items-center justify-between rounded-none bg-muted/40 px-3 py-2 text-left text-sm font-medium"
                   onClick={() => setCollapsed((prev) => ({ ...prev, [g.groupName]: !isClosed }))}
                 >
-                  <span>
-                    {isClosed ? '▸ ' : '▾ '}
+                  <span className="flex items-center gap-2">
+                    <ChevronRight
+                      className={isClosed ? 'transition-transform' : 'rotate-90 transition-transform'}
+                      aria-hidden="true"
+                    />
                     {g.groupName}
                   </span>
                   <Badge variant="outline">

@@ -1,4 +1,5 @@
 // 定义邀请、租户套餐、成员中心及角色组的请求响应契约，集中校验服务端返回值。
+import type { Translator } from '@/shared/workspace-context';
 import { getTenantMenuTemplate } from '@/generated/endpoints/configuration/configuration';
 import {
   adminResetMemberPassword,
@@ -134,9 +135,9 @@ export type {
   TransferDepartmentInput,
 };
 
-export function createInviteSchema(t: (key: string) => string = (key) => key) {
+export function createInviteSchema(t: Translator = (key) => key) {
   return z.object({
-    email: z.email(t('invitations.validation_email')),
+    email: z.email(t('tenancy.invitations.validation_email')),
   });
 }
 export const inviteSchema = createInviteSchema();

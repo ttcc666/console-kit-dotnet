@@ -1,6 +1,6 @@
 // 展示组织架构树视图与图谱视图，并对外暴露数据范围文案。
 import { useState } from 'react';
-import { Building2, Pencil } from 'lucide-react';
+import { Building2, ListTree, Network, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FetchState, Panel } from '@/shared/admin';
 import { usePageActions } from '@/shared/page-actions';
@@ -95,6 +95,7 @@ export function OrganizationTree({
             variant={viewMode === 'tree' ? 'default' : 'outline'}
             onClick={() => setViewMode('tree')}
           >
+            <ListTree data-icon="inline-start" aria-hidden="true" />
             {t('tenancy.organization.tree_view')}
           </Button>
           <Button
@@ -103,6 +104,7 @@ export function OrganizationTree({
             variant={viewMode === 'chart' ? 'default' : 'outline'}
             onClick={() => setViewMode('chart')}
           >
+            <Network data-icon="inline-start" aria-hidden="true" />
             {t('tenancy.organization.chart_view')}
           </Button>
         </div>
@@ -137,7 +139,7 @@ export function OrganizationTree({
                       edit(toDepartmentRow(node));
                     }}
                   >
-                    <Pencil />
+                    <Pencil data-icon="inline-start" aria-hidden="true" />
                     {t('tenancy.action.edit')}
                   </Button>
                 )}

@@ -1,4 +1,5 @@
 // 渲染菜单节点的新建/编辑对话框，处理类型联动、页面操作创建和角色授权。
+import { Save, X } from 'lucide-react';
 import { type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -359,8 +360,12 @@ export function MenuNodeFormDialog({
           {t('configuration.common.enabled')}
         </Label>
         <div className="actions">
-          <Button disabled={pending}>{t('configuration.common.save')}</Button>
+          <Button disabled={pending}>
+            <Save data-icon="inline-start" aria-hidden="true" />
+            {t('configuration.common.save')}
+          </Button>
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
+            <X data-icon="inline-start" aria-hidden="true" />
             {t('configuration.common.cancel')}
           </Button>
         </div>

@@ -1,4 +1,16 @@
 // 管理数据字典大类/小类联动分页、多列排序与增删改操作。
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Eye,
+  Folder,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -211,6 +223,7 @@ export function DictionaryPage() {
                     });
                   }}
                 >
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   {t('configuration.dictionary.addCategory')}
                 </Button>
               )
@@ -240,6 +253,11 @@ export function DictionaryPage() {
                     setItemPage(1);
                   }}
                 >
+                  {selectedType?.id === row.id ? (
+                    <FolderOpen data-icon="inline-start" aria-hidden="true" />
+                  ) : (
+                    <Folder data-icon="inline-start" aria-hidden="true" />
+                  )}
                   {row.name}
                 </Button>,
                 row.code,
@@ -253,6 +271,7 @@ export function DictionaryPage() {
                       setItemPage(1);
                     }}
                   >
+                    <Eye aria-hidden="true" />
                     {t('configuration.dictionary.viewItems')}
                   </DropdownMenuItem>
                   {editable && (
@@ -270,6 +289,7 @@ export function DictionaryPage() {
                         });
                       }}
                     >
+                      <Pencil aria-hidden="true" />
                       {t('configuration.common.edit')}
                     </DropdownMenuItem>
                   )}
@@ -280,6 +300,7 @@ export function DictionaryPage() {
                         setRemovingType(row);
                       }}
                     >
+                      <Trash2 aria-hidden="true" />
                       {t('configuration.common.delete')}
                     </DropdownMenuItem>
                   )}
@@ -317,6 +338,7 @@ export function DictionaryPage() {
                     });
                   }}
                 >
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   {t('configuration.dictionary.addItem')}
                 </Button>
               )
@@ -328,18 +350,30 @@ export function DictionaryPage() {
                   <span className="text-xs text-muted-foreground">
                     {t('configuration.dictionary.multiSort')}
                   </span>
-                  {sortableColumns.map(([col, label]) => (
-                    <Button
-                      key={col}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => toggleSort(col)}
-                    >
-                      {label}
-                      {sortBadge(col)}
-                    </Button>
-                  ))}
+                  {sortableColumns.map(([col, label]) => {
+                    const activeSort = sorts.find((s) => s.col === col);
+                    return (
+                      <Button
+                        key={col}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => toggleSort(col)}
+                      >
+                        {activeSort ? (
+                          activeSort.dir === 'asc' ? (
+                            <ArrowUp data-icon="inline-start" aria-hidden="true" />
+                          ) : (
+                            <ArrowDown data-icon="inline-start" aria-hidden="true" />
+                          )
+                        ) : (
+                          <ArrowUpDown data-icon="inline-start" aria-hidden="true" />
+                        )}
+                        {label}
+                        {sortBadge(col)}
+                      </Button>
+                    );
+                  })}
                 </div>
                 <RecordsTable
                   toolbar={
@@ -381,6 +415,7 @@ export function DictionaryPage() {
                             });
                           }}
                         >
+                          <Pencil aria-hidden="true" />
                           {t('configuration.common.edit')}
                         </DropdownMenuItem>
                       )}
@@ -391,6 +426,7 @@ export function DictionaryPage() {
                             setRemovingItem(row);
                           }}
                         >
+                          <Trash2 aria-hidden="true" />
                           {t('configuration.common.delete')}
                         </DropdownMenuItem>
                       )}
@@ -462,6 +498,7 @@ export function DictionaryPage() {
               {t('configuration.common.enabled')}
             </Label>
             <Button type="submit" disabled={busy}>
+              <Save data-icon="inline-start" aria-hidden="true" />
               {t('configuration.common.save')}
             </Button>
           </form>
@@ -519,6 +556,7 @@ export function DictionaryPage() {
               {t('configuration.common.enabled')}
             </Label>
             <Button type="submit" disabled={busy}>
+              <Save data-icon="inline-start" aria-hidden="true" />
               {t('configuration.common.save')}
             </Button>
           </form>

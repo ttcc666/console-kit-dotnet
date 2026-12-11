@@ -1,4 +1,5 @@
 // 查看审计记录及定时任务的执行历史。
+import { Eye, FileDown, Play, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
@@ -25,7 +26,7 @@ import {
   StatusAlert,
 } from '@/components/console-fields';
 import { usePageActions } from '@/shared/page-actions';
-import { useTenantWorkspace } from '@/shared/workspace-context';
+import { type Translator, useTenantWorkspace } from '@/shared/workspace-context';
 import { Button } from '@/components/ui/button';
 import {
   type AuditChange,
@@ -60,7 +61,7 @@ function readJSON(x: unknown) {
 }
 
 const pretty = (v: string | null | undefined) => v ?? '—';
-const statusText = (value: string, t: (key: string) => string) => {
+const statusText = (value: string, t: Translator) => {
   const labels: Record<string, string> = {
     queued: 'operations.job_status.queued',
     running: 'operations.job_status.running',
@@ -72,7 +73,7 @@ const statusText = (value: string, t: (key: string) => string) => {
   const key = labels[value];
   return key ? t(key) : value;
 };
-const triggerText = (value: string, t: (key: string) => string) => {
+const triggerText = (value: string, t: Translator) => {
   const labels: Record<string, string> = {
     scheduled: 'operations.trigger.scheduled',
     manual: 'operations.trigger.manual',
@@ -150,6 +151,7 @@ export function AuditExplorer({ base }: { base: string }) {
       action={
         can('export') && (
           <Button type="button" variant="outline" disabled={exportBusy || !data} onClick={exportCsv}>
+            <FileDown data-icon="inline-start" aria-hidden="true" />
             {t('operations.export_filtered')}
           </Button>
         )
@@ -185,7 +187,10 @@ export function AuditExplorer({ base }: { base: string }) {
           <DateTimeRangePicker fromName="from" toName="to" />
         </Label>
         <div className="actions">
-          <Button>{t('operations.filter')}</Button>
+          <Button>
+            <Search data-icon="inline-start" aria-hidden="true" />
+            {t('operations.filter')}
+          </Button>
           <Button
             variant="outline"
             type="reset"
@@ -195,6 +200,7 @@ export function AuditExplorer({ base }: { base: string }) {
               setError('');
             }}
           >
+            <RotateCcw data-icon="inline-start" aria-hidden="true" />
             {t('operations.clear')}
           </Button>
         </div>
@@ -247,7 +253,10 @@ export function AuditExplorer({ base }: { base: string }) {
           x.ipLocation ? `${x.ip || ''} (${formatIpLocation(x.ipLocation, t)})` : x.ip || '—',
           outcomeText(x.outcome),
           <RowActions name={x.name}>
-            <DropdownMenuItem onSelect={() => setSelected(x)}>{t('operations.view')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSelected(x)}>
+              <Eye aria-hidden="true" />
+              {t('operations.view')}
+            </DropdownMenuItem>
           </RowActions>,
         ]}
       />
@@ -315,6 +324,7 @@ export function JobHistory({
       <div className="row">
         {editable && can('run') && (
           <Button disabled={busy} onClick={() => execute(() => triggerJobRun(base, row.id))}>
+            <Play data-icon="inline-start" aria-hidden="true" />
             {t('operations.run_now')}
           </Button>
         )}
@@ -349,6 +359,7 @@ export function JobHistory({
                 disabled={busy}
                 onSelect={() => execute(() => retryJobRun(base, row.id, x.id))}
               >
+                <RefreshCw aria-hidden="true" />
                 {t('operations.retry')}
               </DropdownMenuItem>
             </RowActions>

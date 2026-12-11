@@ -1,3 +1,4 @@
+import { RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -72,9 +73,11 @@ export default function CacheManagementPage() {
       action={
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={resource.reload}>
+            <RefreshCw data-icon="inline-start" aria-hidden="true" />
             {t('operations.refresh')}
           </Button>
           <Button type="button" variant="destructive" onClick={() => setClearAll(true)}>
+            <Trash2 data-icon="inline-start" aria-hidden="true" />
             {t('operations.cache.clear_all')}
           </Button>
         </div>
@@ -139,6 +142,7 @@ export default function CacheManagementPage() {
                 setRemoving(row.key);
               }}
             >
+              <Trash2 aria-hidden="true" />
               {t('operations.cache.remove')}
             </DropdownMenuItem>
           </RowActions>,

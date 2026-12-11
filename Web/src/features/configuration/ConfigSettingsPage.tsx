@@ -1,4 +1,5 @@
 // 为系统配置提供记录列表、编辑字段与历史版本抽屉入口。
+import { History } from 'lucide-react';
 import { useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { usePageActions } from '@/shared/page-actions';
@@ -74,6 +75,7 @@ export function ConfigPage({
       rowActions={(r) =>
         (historyPage || can('history') || can('rollback')) && (
           <DropdownMenuItem onSelect={() => setRow(r)}>
+            <History aria-hidden="true" />
             {t('configuration.common.versionHistory')}
           </DropdownMenuItem>
         )

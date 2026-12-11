@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, RotateCcw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -365,10 +365,12 @@ export function PageSearch({
         className="h-8 w-52"
       />
       <Button size="sm" variant="outline">
+        <Search data-icon="inline-start" aria-hidden="true" />
         {t('shell.filter')}
       </Button>
       {(search.params.q || filtered) && (
         <Button type="reset" size="sm" variant="ghost">
+          <RotateCcw data-icon="inline-start" aria-hidden="true" />
           {t('shell.reset')}
         </Button>
       )}

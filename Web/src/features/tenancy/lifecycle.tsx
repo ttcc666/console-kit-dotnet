@@ -1,4 +1,5 @@
 // 呈现租户生命周期状态以及允许执行的管理操作。
+import { ArrowLeft, Eye, Plus, UserCheck, UserPlus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { RowActions, Pager, Panel, RecordsTable, PageSearch, usePageSearch } from '@/shared/admin';
@@ -35,7 +36,7 @@ import {
   type LifecycleActionKind,
   type LifecycleActionState,
 } from './TenantLifecycleDialogs';
-import { useTenancyT } from './localization';
+import { useWorkspace } from '@/shared/workspace-context';
 
 /**
  * 管理租户入驻、套餐和生命周期操作，并在开户成功时展示认领链接。
@@ -49,7 +50,7 @@ export function TenantLifecyclePanel({
   refresh: () => Promise<void> | void;
   onClose: () => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const [view, setView] = useState<TenantRow | null>(null);
   const [action, setAction] = useState<LifecycleActionState | null>(null);
@@ -144,18 +145,21 @@ export function TenantLifecyclePanel({
 
   return (
     <Panel
-      title={t('lifecycle.platform_title')}
-      description={t('lifecycle.platform_description')}
+      title={t('tenancy.lifecycle.platform_title')}
+      description={t('tenancy.lifecycle.platform_description')}
       action={
         <div className="actions">
           <Button type="button" onClick={() => begin('invite')}>
-            {t('lifecycle.start_onboarding')}
+            <UserPlus data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.lifecycle.start_onboarding')}
           </Button>
           <Button type="button" variant="outline" onClick={() => begin('direct')}>
-            {t('lifecycle.create_direct')}
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.lifecycle.create_direct')}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>
-            {t('action.back')}
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.action.back')}
           </Button>
         </div>
       }
@@ -177,30 +181,33 @@ export function TenantLifecyclePanel({
         />
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label={t('lifecycle.search_tenants')} />}
+        toolbar={<PageSearch search={search} label={t('tenancy.lifecycle.search_tenants')} />}
         resource={list}
-        name={t('lifecycle.tenants')}
+        name={t('tenancy.lifecycle.tenants')}
         headers={[
-          t('field.name'),
-          t('field.tenant_id'),
-          t('field.status'),
-          t('lifecycle.enabled_members'),
-          t('lifecycle.seats_limit'),
-          t('field.actions'),
+          t('tenancy.field.name'),
+          t('tenancy.field.tenant_id'),
+          t('tenancy.field.status'),
+          t('tenancy.lifecycle.enabled_members'),
+          t('tenancy.lifecycle.seats_limit'),
+          t('tenancy.field.actions'),
         ]}
         rows={list.data?.items ?? []}
         render={(row) => [
           row.name,
           row.id,
           lifecycleStates[row.state]
-            ? t(`lifecycle.state.${lifecycleStates[row.state]}`)
+            ? t(`tenancy.lifecycle.state.${lifecycleStates[row.state]}`)
             : row.active
-              ? t('lifecycle.state.active')
-              : t('status.disabled'),
+              ? t('tenancy.lifecycle.state.active')
+              : t('tenancy.status.disabled'),
           String(row.member_count),
-          `${row.occupied_seats} / ${row.max_members ?? t('value.unlimited')}`,
+          `${row.occupied_seats} / ${row.max_members ?? t('tenancy.value.unlimited')}`,
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setView(row)}>{t('action.view')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setView(row)}>
+              <Eye aria-hidden="true" />
+              {t('tenancy.action.view')}
+            </DropdownMenuItem>
             {row.state === 'active' && (
               <DropdownMenuItem
                 disabled={busy}
@@ -209,11 +216,12 @@ export function TenantLifecyclePanel({
                     await impersonateTenantOwner(row.id);
                     location.reload();
                   } catch (e: unknown) {
-                    setError(e instanceof Error ? e.message : t('lifecycle.impersonation_failed'));
+                    setError(e instanceof Error ? e.message : t('tenancy.lifecycle.impersonation_failed'));
                   }
                 }}
               >
-                {t('lifecycle.impersonate_owner')}
+                <UserCheck aria-hidden="true" />
+                {t('tenancy.lifecycle.impersonate_owner')}
               </DropdownMenuItem>
             )}
           </RowActions>,

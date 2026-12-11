@@ -1,4 +1,5 @@
 // 组合成员权限预览和租户所有权管理操作。
+import { ArrowLeftRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Pager, useTablePreferences, AdminDialog, Details, FetchState, RecordsTable } from '@/shared/admin';
 import { asError } from '@/shared/api/client';
@@ -21,7 +22,7 @@ import {
   fetchPermissionInspection,
   transferTenantOwnership,
 } from './api';
-import { useTenancyT } from './localization';
+import { useWorkspace } from '@/shared/workspace-context';
 
 type InspectedScope = {
   allowed?: boolean;
@@ -42,7 +43,7 @@ export function PermissionPreview({
   member: { id: string; name: string };
   onClose: () => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const tenant = tenantFromBase(base);
   const resource = useGeneratedResource(
     operationPath('inspectPermissions', { tenant, memberId: member.id }),
@@ -53,27 +54,27 @@ export function PermissionPreview({
   );
   const data = resource.data;
   const scopeLabels: Record<string, string> = {
-    all: t('scope.all_short'),
-    own: t('scope.own'),
-    department: t('scope.department'),
-    subtree: t('scope.subtree'),
-    custom: t('scope.custom'),
-    union: t('scope.union'),
-    none: t('scope.none'),
+    all: t('tenancy.scope.all_short'),
+    own: t('tenancy.scope.own'),
+    department: t('tenancy.scope.department'),
+    subtree: t('tenancy.scope.subtree'),
+    custom: t('tenancy.scope.custom'),
+    union: t('tenancy.scope.union'),
+    none: t('tenancy.scope.none'),
   };
 
   function formatScope(s: InspectedScope | null | undefined) {
-    if (!s?.allowed) return t('permission.none');
+    if (!s?.allowed) return t('tenancy.permission.none');
     const labels = new Map((org.data?.flatItems ?? []).map((row) => [row.id, row.name]));
     const groups = s.departments ?? [];
     const names = groups.map((id) => labels.get(id)).filter((v): v is string => Boolean(v));
     return [
       (s.mode && scopeLabels[s.mode]) || s.mode || '—',
-      s.includesSelf ? t('scope.includes_self') : null,
+      s.includesSelf ? t('tenancy.scope.includes_self') : null,
       groups.length
         ? names.length === groups.length
-          ? t('scope.departments_prefix') + names.join('、')
-          : t('scope.departments_count', { count: String(groups.length) })
+          ? t('tenancy.scope.departments_prefix') + names.join('、')
+          : t('tenancy.scope.departments_count', { count: String(groups.length) })
         : null,
     ]
       .filter(Boolean)
@@ -82,9 +83,9 @@ export function PermissionPreview({
 
   return (
     <AdminDialog
-      title={t('access.effective_permissions_title', { name: member.name })}
+      title={t('tenancy.access.effective_permissions_title', { name: member.name })}
       wide
-      description={t('access.preview_description')}
+      description={t('tenancy.access.preview_description')}
       onClose={onClose}
     >
       <FetchState resource={resource}>
@@ -94,35 +95,39 @@ export function PermissionPreview({
               {data.tenant} ·{' '}
               {data.user.active
                 ? data.user.owner
-                  ? t('role.owner')
-                  : t('status.enabled')
-                : t('status.disabled')}
+                  ? t('tenancy.role.owner')
+                  : t('tenancy.status.enabled')
+                : t('tenancy.status.disabled')}
             </p>
             <RecordsTable
-              name={t('access.effective_permissions')}
+              name={t('tenancy.access.effective_permissions')}
               headers={[
-                t('field.module'),
-                t('access.read_source'),
-                t('access.write_source'),
-                t('field.menu'),
+                t('tenancy.field.module'),
+                t('tenancy.access.read_source'),
+                t('tenancy.access.write_source'),
+                t('tenancy.field.menu'),
               ]}
               rows={data.modules}
               searchable={(m) => [m.label, m.key]}
               render={(m) => [
                 m.label,
-                m.read ? m.readSources.join('、') || t('permission.allowed') : t('permission.none'),
-                m.write ? m.writeSources.join('、') || t('permission.allowed') : t('permission.none'),
-                m.menuVisible ? t('access.visible') : t('access.hidden'),
+                m.read
+                  ? m.readSources.join('、') || t('tenancy.permission.allowed')
+                  : t('tenancy.permission.none'),
+                m.write
+                  ? m.writeSources.join('、') || t('tenancy.permission.allowed')
+                  : t('tenancy.permission.none'),
+                m.menuVisible ? t('tenancy.access.visible') : t('tenancy.access.hidden'),
               ]}
             />
             {data.dataScopes && (
               <>
-                <h3>{t('access.data_scopes')}</h3>
+                <h3>{t('tenancy.access.data_scopes')}</h3>
                 <Details
                   items={[
-                    [t('access.directory_read'), formatScope(data.dataScopes.directory?.read)],
-                    [t('access.files_read'), formatScope(data.dataScopes.files?.read)],
-                    [t('access.files_write'), formatScope(data.dataScopes.files?.write)],
+                    [t('tenancy.access.directory_read'), formatScope(data.dataScopes.directory?.read)],
+                    [t('tenancy.access.files_read'), formatScope(data.dataScopes.files?.read)],
+                    [t('tenancy.access.files_write'), formatScope(data.dataScopes.files?.write)],
                   ]}
                 />
               </>
@@ -148,7 +153,7 @@ export function OwnershipPanel({
   refresh: (force?: boolean) => Promise<void> | void;
   onClose: () => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
@@ -185,15 +190,15 @@ export function OwnershipPanel({
 
   return (
     <AdminDialog
-      title={t('access.transfer_owner_title')}
-      description={t('access.transfer_owner_description')}
+      title={t('tenancy.access.transfer_owner_title')}
+      description={t('tenancy.access.transfer_owner_description')}
       busy={pending}
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {!done && (
         <Label>
-          {t('access.search_member_email')}
+          {t('tenancy.access.search_member_email')}
           <Input
             type="search"
             maxLength={120}
@@ -206,17 +211,17 @@ export function OwnershipPanel({
         </Label>
       )}
       {done ? (
-        <StatusAlert>{t('access.transfer_completed')}</StatusAlert>
+        <StatusAlert>{t('tenancy.access.transfer_completed')}</StatusAlert>
       ) : (
         <FetchState resource={resource}>
           {data && (
             <form onSubmit={submit}>
-              <p>{t('access.transfer_warning')}</p>
+              <p>{t('tenancy.access.transfer_warning')}</p>
               <Pager page={page} result={data} select={setPage} busy={resource.busy} />
               <Label>
-                {t('access.new_owner')}
+                {t('tenancy.access.new_owner')}
                 <FieldSelect name="memberId" required>
-                  <FieldOption value="">{t('action.select')}</FieldOption>
+                  <FieldOption value="">{t('tenancy.action.select')}</FieldOption>
                   {data.items
                     .filter((x) => x.enrolled)
                     .map((x) => (
@@ -228,16 +233,17 @@ export function OwnershipPanel({
               </Label>
               {!status.recent && (
                 <Label>
-                  {t('access.current_authenticator_code')}
+                  {t('tenancy.access.current_authenticator_code')}
                   <Input name="code" required autoComplete="one-time-code" />
                 </Label>
               )}
               <Label className="check">
                 <FieldCheckbox required />
-                {t('access.confirm_transfer')}
+                {t('tenancy.access.confirm_transfer')}
               </Label>
               <Button disabled={pending || !data.items.some((x) => x.enrolled)}>
-                {t('access.transfer')}
+                <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.access.transfer')}
               </Button>
             </form>
           )}

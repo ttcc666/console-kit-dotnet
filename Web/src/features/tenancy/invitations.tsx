@@ -1,4 +1,5 @@
 // 管理租户邀请的签发、查询和撤销。
+import { Ban } from 'lucide-react';
 import { useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
@@ -17,7 +18,7 @@ import { useGeneratedResource } from '@/shared/api/query';
 import { ErrorAlert, StatusAlert } from '@/components/console-fields';
 import type { ResponsePagedInviteItemItemsItem } from '@/generated/model';
 import { fetchInvitations, revokeTenantInvitation } from './api';
-import { useTenancyT } from './localization';
+import { useWorkspace } from '@/shared/workspace-context';
 
 const knownStatuses = new Set(['pending', 'accepted', 'revoked', 'expired']);
 
@@ -33,7 +34,7 @@ export function Invitations({
   refreshKey: number;
   onClose: () => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -56,7 +57,7 @@ export function Invitations({
     try {
       await revokeTenantInvitation(base, row.id);
       setConfirm(null);
-      setInfo(t('invitations.revoked_notice'));
+      setInfo(t('tenancy.invitations.revoked_notice'));
       refresh();
     } catch (e: unknown) {
       setError(asError(e).message);
@@ -71,37 +72,37 @@ export function Invitations({
 
   return (
     <AdminDialog
-      title={t('invitations.title')}
-      description={t('invitations.description')}
+      title={t('tenancy.invitations.title')}
+      description={t('tenancy.invitations.description')}
       busy={pending}
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {info && <StatusAlert>{info}</StatusAlert>}
       <RecordsTable
-        toolbar={<PageSearch search={search} label={t('invitations.email')} />}
-        emptyText={t('invitations.empty')}
+        toolbar={<PageSearch search={search} label={t('tenancy.invitations.email')} />}
+        emptyText={t('tenancy.invitations.empty')}
         resource={resource}
-        name={t('invitations.title')}
+        name={t('tenancy.invitations.title')}
         headers={[
-          t('invitations.email'),
-          t('field.status'),
-          t('invitations.created'),
-          t('invitations.expires'),
-          t('invitations.closed'),
-          t('field.actions'),
+          t('tenancy.invitations.email'),
+          t('tenancy.field.status'),
+          t('tenancy.invitations.created'),
+          t('tenancy.invitations.expires'),
+          t('tenancy.invitations.closed'),
+          t('tenancy.field.actions'),
         ]}
         rows={data?.items ?? []}
         render={(row) => [
           row.email,
-          knownStatuses.has(row.status) ? t(`invitations.status.${row.status}`) : row.status,
+          knownStatuses.has(row.status) ? t(`tenancy.invitations.status.${row.status}`) : row.status,
           timestamp(row.created),
           timestamp(row.expires),
           timestamp(row.closed),
           row.status === 'pending' &&
             (confirm === row.id ? (
               <ConfirmBar
-                title={t('invitations.confirm_revoke')}
+                title={t('tenancy.invitations.confirm_revoke')}
                 busy={pending}
                 close={() => setConfirm(null)}
                 confirm={() => revoke(row)}
@@ -109,7 +110,8 @@ export function Invitations({
             ) : (
               <RowActions name={row.email}>
                 <DropdownMenuItem disabled={pending} onSelect={() => setConfirm(row.id)}>
-                  {t('invitations.revoke')}
+                  <Ban aria-hidden="true" />
+                  {t('tenancy.invitations.revoke')}
                 </DropdownMenuItem>
               </RowActions>
             )),

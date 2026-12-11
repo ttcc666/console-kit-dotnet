@@ -1,4 +1,5 @@
 // 定义登录流程的响应模型与认证接口调用，集中校验服务端返回值。
+import type { Translator } from '@/shared/workspace-context';
 import { getCsrf } from '@/generated/endpoints/foundation/foundation';
 import {
   changePassword,
@@ -56,7 +57,7 @@ export const securitySchema = z.object({
   recent: z.boolean(),
   platformAdmin: z.boolean(),
 });
-export function createLoginSchema(t: (key: string) => string = (key) => key) {
+export function createLoginSchema(t: Translator = (key) => key) {
   return z.object({
     email: z.email(t('auth.validation.email_invalid')),
     password: z

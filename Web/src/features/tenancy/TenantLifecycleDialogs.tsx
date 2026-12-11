@@ -1,4 +1,5 @@
 // 租户生命周期的查看与执行操作弹窗组件。
+import { Archive, Check, FileDown, Link2, Pencil, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { AdminDialog, Details, FetchState, timestamp } from '@/shared/admin';
 import type { Resource } from '@/shared/api/query';
@@ -17,7 +18,7 @@ import type {
   ResponseTenantLink,
   ResponseTenantPackageOptionListItemsItem,
 } from './api';
-import { useTenancyT } from './localization';
+import { useWorkspace } from '@/shared/workspace-context';
 
 export const lifecycleStates: Record<string, string> = {
   active: 'active',
@@ -77,7 +78,7 @@ function PlanFields({
   row?: ResponseTenantLifecycleResult;
   packages: ResponseTenantPackageOptionListItemsItem[];
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const firstPackage = packages[0];
   const [plan, setPlan] = useState(() => String(row?.plan || firstPackage?.code || 'standard'));
   const [maxMembers, setMaxMembers] = useState(() =>
@@ -100,7 +101,7 @@ function PlanFields({
   return (
     <>
       <Label>
-        {t('lifecycle.plan')}
+        {t('tenancy.lifecycle.plan')}
         <FieldSelect
           name="plan"
           required
@@ -114,27 +115,27 @@ function PlanFields({
         >
           {packages.map((pkg) => (
             <FieldOption key={pkg.id} value={pkg.code}>
-              {t('lifecycle.package_option', {
+              {t('tenancy.lifecycle.package_option', {
                 name: pkg.name,
                 code: pkg.code,
-                limit: String(pkg.maxMembers ?? t('value.unlimited')),
+                limit: String(pkg.maxMembers ?? t('tenancy.value.unlimited')),
               })}
             </FieldOption>
           ))}
           {row?.plan && !hasCurrent && (
             <FieldOption key="current" value={row.plan}>
-              {t('lifecycle.current_plan', { plan: row.plan })}
+              {t('tenancy.lifecycle.current_plan', { plan: row.plan })}
             </FieldOption>
           )}
           {packages.length === 0 && !row?.plan && (
             <FieldOption key="standard" value="standard">
-              {t('lifecycle.default_plan')}
+              {t('tenancy.lifecycle.default_plan')}
             </FieldOption>
           )}
         </FieldSelect>
       </Label>
       <Label>
-        {t('lifecycle.member_limit')}
+        {t('tenancy.lifecycle.member_limit')}
         <Input
           name="maxMembers"
           type="number"
@@ -148,7 +149,7 @@ function PlanFields({
         />
       </Label>
       <Label>
-        {t('lifecycle.expiration_local')}
+        {t('tenancy.lifecycle.expiration_local')}
         <DateTimePicker name="expiresAt" defaultValue={localDate(row?.expiresAt)} />
       </Label>
     </>
@@ -164,58 +165,66 @@ export function TenantDetailDialog({
   onClose: () => void;
   onBegin: (name: LifecycleActionKind, source: ResponseTenantLifecycleResult) => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const row = detail.data;
   return (
-    <AdminDialog title={t('lifecycle.view_tenant')} wide onClose={onClose}>
+    <AdminDialog title={t('tenancy.lifecycle.view_tenant')} wide onClose={onClose}>
       <FetchState resource={detail}>
         {row && (
           <>
             <Details
               items={[
-                [t('field.name'), row.name],
-                [t('field.tenant_id'), row.tenant],
+                [t('tenancy.field.name'), row.name],
+                [t('tenancy.field.tenant_id'), row.tenant],
                 [
-                  t('field.status'),
-                  lifecycleStates[row.state] ? t(`lifecycle.state.${lifecycleStates[row.state]}`) : row.state,
+                  t('tenancy.field.status'),
+                  lifecycleStates[row.state]
+                    ? t(`tenancy.lifecycle.state.${lifecycleStates[row.state]}`)
+                    : row.state,
                 ],
-                [t('lifecycle.plan'), row.plan],
+                [t('tenancy.lifecycle.plan'), row.plan],
                 [
-                  t('lifecycle.occupied_seats'),
-                  `${row.memberCount} / ${row.maxMembers ?? t('value.unlimited')}`,
+                  t('tenancy.lifecycle.occupied_seats'),
+                  `${row.memberCount} / ${row.maxMembers ?? t('tenancy.value.unlimited')}`,
                 ],
-                [t('lifecycle.expiration'), timestamp(row.expiresAt)],
-                [t('lifecycle.archived_at'), timestamp(row.archivedAt)],
-                [t('lifecycle.invitation_expires'), timestamp(row.inviteExpiresAt)],
+                [t('tenancy.lifecycle.expiration'), timestamp(row.expiresAt)],
+                [t('tenancy.lifecycle.archived_at'), timestamp(row.archivedAt)],
+                [t('tenancy.lifecycle.invitation_expires'), timestamp(row.inviteExpiresAt)],
               ]}
             />
             <div className="actions mt-4">
               {row.state !== 'archived' && (
                 <Button type="button" variant="outline" onClick={() => onBegin('plan', row)}>
-                  {t('lifecycle.edit_plan')}
+                  <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.lifecycle.edit_plan')}
                 </Button>
               )}
               {['active', 'suspended'].includes(row.state) && (
                 <Button type="button" variant="outline" onClick={() => onBegin('basic', row)}>
-                  {t('lifecycle.edit_basic')}
+                  <Pencil data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.lifecycle.edit_basic')}
                 </Button>
               )}
               {row.state === 'archived' ? (
                 <Button type="button" variant="outline" onClick={() => onBegin('restore', row)}>
-                  {t('lifecycle.restore_tenant')}
+                  <RotateCcw data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.lifecycle.restore_tenant')}
                 </Button>
               ) : (
                 <Button type="button" variant="outline" onClick={() => onBegin('archive', row)}>
-                  {t('lifecycle.archive_tenant')}
+                  <Archive data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.lifecycle.archive_tenant')}
                 </Button>
               )}
               {['invited', 'claimed'].includes(row.state) && (
                 <Button type="button" variant="outline" onClick={() => onBegin('reissue', row)}>
-                  {t('lifecycle.reissue_link')}
+                  <Link2 data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.lifecycle.reissue_link')}
                 </Button>
               )}
               <Button type="button" variant="outline" onClick={() => onBegin('export', row)}>
-                {t('lifecycle.export_metadata')}
+                <FileDown data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.lifecycle.export_metadata')}
               </Button>
             </div>
           </>
@@ -244,23 +253,23 @@ export function TenantActionDialog({
   onClose: () => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => Promise<void>;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   return (
     <AdminDialog
-      title={t(`lifecycle.action.${lifecycleActionNames[action.name]}`)}
+      title={t(`tenancy.lifecycle.action.${lifecycleActionNames[action.name]}`)}
       busy={busy}
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {link ? (
         <>
-          <p>{t('lifecycle.link_warning')}</p>
+          <p>{t('tenancy.lifecycle.link_warning')}</p>
           <Label>
-            {t('lifecycle.onboarding_link')}
+            {t('tenancy.lifecycle.onboarding_link')}
             <Input readOnly value={location.origin + link.path} onFocus={(e) => e.target.select()} />
           </Label>
           <p>
-            {t('lifecycle.expires')}
+            {t('tenancy.lifecycle.expires')}
             {timestamp(link.inviteExpiresAt)}
           </p>
         </>
@@ -269,17 +278,17 @@ export function TenantActionDialog({
           {['invite', 'direct'].includes(action.name) && (
             <>
               <Label>
-                {t('field.tenant_id')}
+                {t('tenancy.field.tenant_id')}
                 <Input name="slug" required pattern="[a-z0-9][a-z0-9\-]{0,39}" />
               </Label>
               <Label>
-                {t('field.tenant_name')}
+                {t('tenancy.field.tenant_name')}
                 <Input name="name" required maxLength={120} />
               </Label>
               <Label>
                 {action.name === 'direct'
-                  ? t('lifecycle.existing_mfa_owner_email')
-                  : t('lifecycle.owner_email')}
+                  ? t('tenancy.lifecycle.existing_mfa_owner_email')
+                  : t('tenancy.lifecycle.owner_email')}
                 <Input name="ownerEmail" type="email" maxLength={254} required />
               </Label>
             </>
@@ -290,31 +299,32 @@ export function TenantActionDialog({
           {action.name === 'basic' && (
             <>
               <Label>
-                {t('field.tenant_name')}
+                {t('tenancy.field.tenant_name')}
                 <Input name="name" maxLength={120} required defaultValue={action.source?.name} />
               </Label>
               <Label className="check">
                 <FieldCheckbox name="active" defaultChecked={action.source?.state === 'active'} />
-                {t('lifecycle.enable_tenant')}
+                {t('tenancy.lifecycle.enable_tenant')}
               </Label>
             </>
           )}
           {['archive', 'restore'].includes(action.name) && (
             <Label>
-              {t('lifecycle.confirm_tenant_id', { tenant: action.source?.tenant ?? '' })}
+              {t('tenancy.lifecycle.confirm_tenant_id', { tenant: action.source?.tenant ?? '' })}
               <Input name="confirmation" required maxLength={40} />
             </Label>
           )}
-          {action.name === 'reissue' && <p>{t('lifecycle.reissue_warning')}</p>}
-          {action.name === 'export' && <p>{t('lifecycle.export_warning')}</p>}
+          {action.name === 'reissue' && <p>{t('tenancy.lifecycle.reissue_warning')}</p>}
+          {action.name === 'export' && <p>{t('tenancy.lifecycle.export_warning')}</p>}
           {!recentMfa && (
             <Label>
-              {t('lifecycle.authenticator_code')}
+              {t('tenancy.lifecycle.authenticator_code')}
               <Input name="code" maxLength={80} autoComplete="one-time-code" required />
             </Label>
           )}
           <Button variant={action.name === 'archive' ? 'destructive' : 'default'} disabled={busy}>
-            {t('action.confirm')}
+            <Check data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.action.confirm')}
           </Button>
         </form>
       )}

@@ -1,4 +1,5 @@
 // 读取内容模板版本历史并处理乐观并发回滚确认。
+import { Eye, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -18,7 +19,7 @@ import { queryParams } from '@/shared/api/contracts';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { usePageActions } from '@/shared/page-actions';
-import { useWorkspace } from '@/shared/workspace-context';
+import { type Translator, useWorkspace } from '@/shared/workspace-context';
 import {
   fetchTemplateVersions,
   rollbackContentTemplate,
@@ -26,8 +27,7 @@ import {
   type TemplateRevisionItem,
 } from './api';
 
-type Translate = (key: string) => string;
-export const templateChannels = (t: Translate): Record<string, string> => ({
+export const templateChannels = (t: Translator): Record<string, string> => ({
   text: t('configuration.templates.channelText'),
   mail: t('configuration.templates.channelMail'),
   sms: t('configuration.templates.channelSms'),
@@ -36,7 +36,7 @@ export const templateChannels = (t: Translate): Record<string, string> => ({
 /**
  * 提取内容模板名称、版本、渠道、主题和正文的只读详情条目。
  */
-export function templateDetailItems(row: TemplateItem, t: Translate) {
+export function templateDetailItems(row: TemplateItem, t: Translator) {
   const channels = templateChannels(t);
   return [
     [t('configuration.common.name'), row.name],
@@ -128,6 +128,7 @@ export function TemplateHistoryDialog({
                 if (resource.data) setSelection({ row: item, current: resource.data.currentVersion });
               }}
             >
+              <Eye aria-hidden="true" />
               {t('configuration.common.viewVersion')}
             </DropdownMenuItem>
           </RowActions>,
@@ -148,6 +149,7 @@ export function TemplateHistoryDialog({
           {can('rollback') && resource.data?.canWrite && selection.row.version !== selection.current && (
             <Disclosure className="mt-3" label={t('configuration.templates.rollbackToVersion')}>
               <Button type="button" variant="destructive" disabled={busy} onClick={rollback}>
+                <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 {t('configuration.templates.confirmRollback')}
               </Button>
             </Disclosure>

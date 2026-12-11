@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/shared/workspace-context';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
+import { Home } from 'lucide-react';
 import { App, WorkspaceOutlet } from './App';
 
 function NotFoundPage() {
@@ -10,7 +11,10 @@ function NotFoundPage() {
     <main className="mx-auto max-w-lg p-8">
       <h1 className="mb-3 text-xl font-semibold">{t('shell.not_found_title')}</h1>
       <Button asChild>
-        <Link to="/">{t('shell.not_found_home')}</Link>
+        <Link to="/">
+          <Home data-icon="inline-start" aria-hidden="true" />
+          {t('shell.not_found_home')}
+        </Link>
       </Button>
     </main>
   );

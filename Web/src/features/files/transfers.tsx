@@ -1,4 +1,5 @@
 // 上传表格后先展示服务端预检结果，再按批次确认或取消导入。
+import { Check, Eye, FileDown, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { usePageActions } from '@/shared/page-actions';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -153,9 +154,11 @@ export function TransferCenter({
             {can('export') && (
               <>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => exportFile('csv')}>
+                  <FileDown data-icon="inline-start" aria-hidden="true" />
                   {t('files.export_csv')}
                 </Button>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => exportFile('xlsx')}>
+                  <FileSpreadsheet data-icon="inline-start" aria-hidden="true" />
                   {t('files.export_excel')}
                 </Button>
               </>
@@ -168,6 +171,7 @@ export function TransferCenter({
                   setUpload(true);
                 }}
               >
+                <Upload data-icon="inline-start" aria-hidden="true" />
                 {t('files.preview_new_file')}
               </Button>
             )}
@@ -199,7 +203,10 @@ export function TransferCenter({
               <FieldCheckbox name="literalQuotes" value="on" />
               {t('files.preserve_csv_quotes')}
             </Label>
-            <Button disabled={busy}>{t('files.start_preview')}</Button>
+            <Button disabled={busy}>
+              <Eye data-icon="inline-start" aria-hidden="true" />
+              {t('files.start_preview')}
+            </Button>
           </form>
         </AdminDialog>
       )}
@@ -242,6 +249,7 @@ export function TransferCenter({
                         disabled={busy}
                         onClick={() => act(() => downloadTransferBatchErrors(base, batch))}
                       >
+                        <FileDown data-icon="inline-start" aria-hidden="true" />
                         {t('files.download_error_report')}
                       </Button>
                     )}
@@ -251,6 +259,7 @@ export function TransferCenter({
                   <div className="actions mt-3">
                     {can('commit') && (
                       <Button type="button" disabled={busy} onClick={() => update('commit')}>
+                        <Check data-icon="inline-start" aria-hidden="true" />
                         {t('files.commit_import')}
                       </Button>
                     )}
@@ -261,6 +270,7 @@ export function TransferCenter({
                         disabled={busy}
                         onClick={() => update('cancel')}
                       >
+                        <X data-icon="inline-start" aria-hidden="true" />
                         {t('files.cancel_batch')}
                       </Button>
                     )}
@@ -288,6 +298,7 @@ export function TransferCenter({
                 setBatch(row.id);
               }}
             >
+              <Eye aria-hidden="true" />
               {t('files.view')}
             </DropdownMenuItem>
           </RowActions>,

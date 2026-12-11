@@ -1,4 +1,5 @@
 // 按资源展示权限目录，供管理员理解可以授予的操作。
+import { Eye, KeyRound, Shield } from 'lucide-react';
 import { useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { RowActions, AdminDialog, Details, FetchState, Panel, RecordsTable } from '@/shared/admin';
@@ -45,6 +46,7 @@ export function PermissionCatalog({ base }: { base: string }) {
           variant={mode === 'permissions' ? 'default' : 'outline'}
           onClick={() => setMode('permissions')}
         >
+          <KeyRound data-icon="inline-start" aria-hidden="true" />
           {t('tenancy.permissions.permission_keys')}
         </Button>
         <Button
@@ -53,6 +55,7 @@ export function PermissionCatalog({ base }: { base: string }) {
           variant={mode === 'endpoints' ? 'default' : 'outline'}
           onClick={() => setMode('endpoints')}
         >
+          <Shield data-icon="inline-start" aria-hidden="true" />
           {t('tenancy.permissions.endpoint_authorization')}
         </Button>
       </div>
@@ -108,6 +111,7 @@ export function PermissionCatalog({ base }: { base: string }) {
                 riskLabel(item.security),
                 <RowActions name={item.route}>
                   <DropdownMenuItem onSelect={() => setSelected(item)}>
+                    <Eye aria-hidden="true" />
                     {t('tenancy.action.view')}
                   </DropdownMenuItem>
                 </RowActions>,

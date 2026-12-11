@@ -1,4 +1,5 @@
 // 按语言管理租户词条覆盖，并在变更后通知语言资源刷新。
+import { Eye, Pencil, Plus, RotateCcw, Save } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -90,6 +91,7 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
         can('save') &&
         resource.data?.canWrite && (
           <Button type="button" onClick={() => edit({})}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
             {t('configuration.locale.addOverride')}
           </Button>
         )
@@ -134,7 +136,10 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
               {t('configuration.locale.replacementText')}
               <Textarea name="value" required maxLength={500} defaultValue={draft.value} />
             </Label>
-            <Button disabled={busy}>{t('configuration.common.save')}</Button>
+            <Button disabled={busy}>
+              <Save data-icon="inline-start" aria-hidden="true" />
+              {t('configuration.common.save')}
+            </Button>
           </form>
         </AdminDialog>
       )}
@@ -164,6 +169,7 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
                 disabled={busy}
                 onClick={() => void applyChange(() => removeTenantLocaleOverride(base, locale, detail.key))}
               >
+                <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 {t('configuration.locale.restoreDefault')}
               </Button>
             </Disclosure>
@@ -185,10 +191,14 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
                 setDetail(row);
               }}
             >
+              <Eye aria-hidden="true" />
               {t('configuration.common.view')}
             </DropdownMenuItem>
             {can('save') && resource.data?.canWrite && (
-              <DropdownMenuItem onSelect={() => edit(row)}>{t('configuration.common.edit')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => edit(row)}>
+                <Pencil aria-hidden="true" />
+                {t('configuration.common.edit')}
+              </DropdownMenuItem>
             )}
           </RowActions>,
         ]}

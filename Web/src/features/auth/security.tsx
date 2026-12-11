@@ -1,9 +1,11 @@
 // 提供账号安全设置及 MFA 相关交互。
+import { Check, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Disclosure, ErrorAlert } from '@/components/console-fields';
 import { Button } from '@/components/ui/button';
+import type { Translator } from '@/shared/workspace-context';
 import { asError } from '@/shared/api/client';
 import {
   confirmEnrollment,
@@ -21,7 +23,7 @@ const panel = (title: string, children: ReactNode) => (
 );
 
 export type SecurityPanelProps = {
-  t: (key: string) => string;
+  t: Translator;
   status: SecurityStatus;
   refresh: () => Promise<void> | void;
   showCodes: (codes: string[]) => void;
@@ -82,7 +84,10 @@ export function SecurityPanel({
             {t('auth.security.current_password')}
             <Input name="password" type="password" maxLength={20} required autoComplete="current-password" />
           </Label>
-          <Button disabled={working}>{t('auth.security.start')}</Button>
+          <Button disabled={working}>
+            <ShieldCheck data-icon="inline-start" aria-hidden="true" />
+            {t('auth.security.start')}
+          </Button>
         </form>
       )}
       {!status.enrolled && setup && (
@@ -97,7 +102,10 @@ export function SecurityPanel({
           <p>{t('auth.security.manual_description')}</p>
           <pre className="secret">{setup.secret}</pre>
           {codeField(t('auth.security.current_code'))}
-          <Button disabled={working}>{t('auth.security.confirm')}</Button>
+          <Button disabled={working}>
+            <Check data-icon="inline-start" aria-hidden="true" />
+            {t('auth.security.confirm')}
+          </Button>
         </form>
       )}
       {status.enrolled && (!status.verified || !status.recent) && (
@@ -109,6 +117,7 @@ export function SecurityPanel({
         >
           {codeField()}
           <Button disabled={working}>
+            <ShieldCheck data-icon="inline-start" aria-hidden="true" />
             {status.verified ? t('auth.security.reverify') : t('auth.security.verify')}
           </Button>
         </form>
@@ -126,13 +135,17 @@ export function SecurityPanel({
               )}
             >
               {codeField(t('auth.security.new_code'))}
-              <Button disabled={working}>{t('auth.security.generate_codes')}</Button>
+              <Button disabled={working}>
+                <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                {t('auth.security.generate_codes')}
+              </Button>
             </form>
           </Disclosure>
         </>
       )}
       {required && signout && (
         <Button type="button" variant="outline" className="mt-3" onClick={signout}>
+          <LogOut data-icon="inline-start" aria-hidden="true" />
           {t('auth.logout')}
         </Button>
       )}

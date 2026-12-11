@@ -1,3 +1,17 @@
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Bookmark,
+  Building2,
+  Check,
+  KeyRound,
+  LogIn,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -44,12 +58,10 @@ import {
   type EnhancedMemberItem,
   type ListEnhancedMembersParams,
 } from './api';
-import { useTenancyT } from './localization';
 
 export default function MemberCenterPage() {
-  const t = useTenancyT();
   const { base, editable, nav } = useTenantWorkspace();
-  const { session } = useWorkspace();
+  const { session, t } = useWorkspace();
   const minPassword = session.runtimeOptions?.passwordMinLength ?? 8;
   const maxPassword = session.runtimeOptions?.passwordMaxLength ?? 20;
   const can = usePageActions();
@@ -114,7 +126,7 @@ export default function MemberCenterPage() {
       setNotice(msg);
       membersRes.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('error.operation_failed'));
+      setError(e instanceof Error ? e.message : t('tenancy.error.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -142,8 +154,8 @@ export default function MemberCenterPage() {
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-3 space-y-4">
           <Panel
-            title={t('members.department_filter')}
-            description={t('members.department_filter_description')}
+            title={t('tenancy.members.department_filter')}
+            description={t('tenancy.members.department_filter_description')}
           >
             <div className="flex flex-col gap-1">
               <Button
@@ -156,7 +168,8 @@ export default function MemberCenterPage() {
                   setPage(1);
                 }}
               >
-                {t('members.all_departments')}
+                <Building2 data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.members.all_departments')}
               </Button>
               {departments.map((d) => (
                 <Button
@@ -170,15 +183,19 @@ export default function MemberCenterPage() {
                     setPage(1);
                   }}
                 >
+                  <Building2 data-icon="inline-start" aria-hidden="true" />
                   {d.name}
                 </Button>
               ))}
             </div>
           </Panel>
-          <Panel title={t('members.saved_queries')} description={t('members.saved_queries_description')}>
+          <Panel
+            title={t('tenancy.members.saved_queries')}
+            description={t('tenancy.members.saved_queries_description')}
+          >
             <div className="mb-2 flex gap-2">
               <Input
-                placeholder={t('members.new_query_name')}
+                placeholder={t('tenancy.members.new_query_name')}
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
               />
@@ -195,16 +212,18 @@ export default function MemberCenterPage() {
                     });
                     setPresetName('');
                     savedQueries.reload();
-                  }, t('members.query_saved'))
+                  }, t('tenancy.members.query_saved'))
                 }
               >
-                {t('action.save')}
+                <Save data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.action.save')}
               </Button>
             </div>
             <div className="space-y-1">
               {(savedQueries.data?.items ?? []).map((q) => (
                 <div key={q.id} className="flex items-center justify-between gap-2 text-sm">
                   <Button type="button" size="sm" variant="ghost" onClick={() => applyPreset(q.filtersJson)}>
+                    <Bookmark data-icon="inline-start" aria-hidden="true" />
                     {q.name}
                   </Button>
                   <Button
@@ -215,10 +234,11 @@ export default function MemberCenterPage() {
                       act(async () => {
                         await removeSavedQuery(base, q.id);
                         savedQueries.reload();
-                      }, t('members.query_deleted'))
+                      }, t('tenancy.members.query_deleted'))
                     }
                   >
-                    {t('action.delete')}
+                    <Trash2 data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.action.delete')}
                   </Button>
                 </div>
               ))}
@@ -228,8 +248,8 @@ export default function MemberCenterPage() {
 
         <div className="lg:col-span-9">
           <Panel
-            title={recycled ? t('members.recycle_bin') : t('members.advanced_title')}
-            description={t('members.advanced_description')}
+            title={recycled ? t('tenancy.members.recycle_bin') : t('tenancy.members.advanced_title')}
+            description={t('tenancy.members.advanced_description')}
             action={
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -242,18 +262,24 @@ export default function MemberCenterPage() {
                     setPage(1);
                   }}
                 >
-                  {recycled ? t('members.back_to_users') : t('members.recycle_bin')}
+                  {recycled ? (
+                    <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                  ) : (
+                    <Trash2 data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {recycled ? t('tenancy.members.back_to_users') : t('tenancy.members.recycle_bin')}
                 </Button>
                 {canWrite && !recycled && selectedIds.length > 0 && (
                   <Button type="button" size="sm" onClick={() => setTransferOpen(true)}>
-                    {t('members.transfer_departments_count', { count: String(selectedIds.length) })}
+                    <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.members.transfer_departments_count', { count: String(selectedIds.length) })}
                   </Button>
                 )}
               </div>
             }
           >
             <div className="mb-3 flex flex-wrap items-end gap-2">
-              <PageSearch search={search} label={t('members.search_email')} />
+              <PageSearch search={search} label={t('tenancy.members.search_email')} />
               <FieldSelect
                 value={roleId}
                 onChange={(e) => {
@@ -261,7 +287,7 @@ export default function MemberCenterPage() {
                   setPage(1);
                 }}
               >
-                <FieldOption value="">{t('members.all_roles')}</FieldOption>
+                <FieldOption value="">{t('tenancy.members.all_roles')}</FieldOption>
                 {roles.map((r) => (
                   <FieldOption key={r.id} value={r.id}>
                     {r.name}
@@ -277,21 +303,22 @@ export default function MemberCenterPage() {
                   setPage(1);
                 }}
               >
-                {t('members.managers_only')}
+                <ShieldCheck data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.members.managers_only')}
               </Button>
             </div>
             <RecordsTable
               resource={membersRes}
-              name={t('members.name')}
-              emptyText={t('members.empty')}
+              name={t('tenancy.members.name')}
+              emptyText={t('tenancy.members.empty')}
               headers={[
-                t('members.select'),
-                t('field.email'),
-                t('field.department'),
-                t('field.role'),
-                t('field.status'),
-                t('members.online'),
-                t('field.actions'),
+                t('tenancy.members.select'),
+                t('tenancy.field.email'),
+                t('tenancy.field.department'),
+                t('tenancy.field.role'),
+                t('tenancy.field.status'),
+                t('tenancy.members.online'),
+                t('tenancy.field.actions'),
               ]}
               rows={membersRes.data?.items ?? []}
               render={(row) => [
@@ -302,23 +329,25 @@ export default function MemberCenterPage() {
                 />,
                 <div className="flex items-center gap-1">
                   <span>{row.email}</span>
-                  {row.isManager && <Badge variant="secondary">{t('members.manager')}</Badge>}
-                  {row.owner && <Badge>{t('role.owner')}</Badge>}
+                  {row.isManager && <Badge variant="secondary">{t('tenancy.members.manager')}</Badge>}
+                  {row.owner && <Badge>{t('tenancy.role.owner')}</Badge>}
                 </div>,
                 row.departmentNames.join('、') || '—',
                 row.roles.map((r) => r.name).join('、') || '—',
                 <Badge variant="outline">
                   {row.deletedAt
-                    ? t('members.deleted_at', { at: timestamp(row.deletedAt) })
+                    ? t('tenancy.members.deleted_at', { at: timestamp(row.deletedAt) })
                     : row.active
-                      ? t('status.enabled')
-                      : t('status.disabled')}
+                      ? t('tenancy.status.enabled')
+                      : t('tenancy.status.disabled')}
                 </Badge>,
                 <Badge variant={row.online ? 'default' : 'outline'}>
-                  {row.online ? t('status.online') : t('status.offline')}
+                  {row.online ? t('tenancy.status.online') : t('tenancy.status.offline')}
                 </Badge>,
                 <RowActions name={row.email}>
-                  {row.owner && <DropdownMenuItem disabled>{t('members.owner_protected')}</DropdownMenuItem>}
+                  {row.owner && (
+                    <DropdownMenuItem disabled>{t('tenancy.members.owner_protected')}</DropdownMenuItem>
+                  )}
                   {!recycled && canWrite && !row.owner && (
                     <>
                       <DropdownMenuItem
@@ -327,17 +356,23 @@ export default function MemberCenterPage() {
                           setDeptSelection(row.departmentIds);
                         }}
                       >
-                        {t('members.configure_departments')}
+                        <Building2 aria-hidden="true" />
+                        {t('tenancy.members.configure_departments')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() =>
                           act(
                             () => updateMemberManager(base, row.id, !row.isManager),
-                            row.isManager ? t('members.manager_removed') : t('members.manager_set'),
+                            row.isManager
+                              ? t('tenancy.members.manager_removed')
+                              : t('tenancy.members.manager_set'),
                           )
                         }
                       >
-                        {row.isManager ? t('members.remove_manager') : t('members.set_manager')}
+                        <UserCheck aria-hidden="true" />
+                        {row.isManager
+                          ? t('tenancy.members.remove_manager')
+                          : t('tenancy.members.set_manager')}
                       </DropdownMenuItem>
                       {nav.owner && (
                         <DropdownMenuItem
@@ -346,7 +381,8 @@ export default function MemberCenterPage() {
                             setNewPassword('');
                           }}
                         >
-                          {t('members.reset_password')}
+                          <KeyRound aria-hidden="true" />
+                          {t('tenancy.members.reset_password')}
                         </DropdownMenuItem>
                       )}
                       {nav.owner && row.active && (
@@ -355,29 +391,37 @@ export default function MemberCenterPage() {
                             act(async () => {
                               await impersonateTenantMember(base, row.id);
                               location.reload();
-                            }, t('members.impersonating'))
+                            }, t('tenancy.members.impersonating'))
                           }
                         >
-                          {t('members.impersonate')}
+                          <LogIn aria-hidden="true" />
+                          {t('tenancy.members.impersonate')}
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem
-                        onSelect={() => act(() => recycleTenantMember(base, row.id), t('members.recycled'))}
+                        onSelect={() =>
+                          act(() => recycleTenantMember(base, row.id), t('tenancy.members.recycled'))
+                        }
                       >
-                        {t('members.move_to_recycle_bin')}
+                        <Trash2 aria-hidden="true" />
+                        {t('tenancy.members.move_to_recycle_bin')}
                       </DropdownMenuItem>
                     </>
                   )}
                   {recycled && canWrite && (
                     <>
                       <DropdownMenuItem
-                        onSelect={() => act(() => restoreTenantMember(base, row.id), t('members.restored'))}
+                        onSelect={() =>
+                          act(() => restoreTenantMember(base, row.id), t('tenancy.members.restored'))
+                        }
                       >
-                        {t('members.restore')}
+                        <RotateCcw aria-hidden="true" />
+                        {t('tenancy.members.restore')}
                       </DropdownMenuItem>
                       {nav.owner && (
                         <DropdownMenuItem onSelect={() => setPurgeMember(row)}>
-                          {t('members.purge')}
+                          <Trash2 aria-hidden="true" />
+                          {t('tenancy.members.purge')}
                         </DropdownMenuItem>
                       )}
                     </>
@@ -394,14 +438,14 @@ export default function MemberCenterPage() {
 
       {transferOpen && (
         <AdminDialog
-          title={t('members.transfer_departments')}
+          title={t('tenancy.members.transfer_departments')}
           busy={busy}
           onClose={() => setTransferOpen(false)}
         >
           <Label>
-            {t('members.target_department')}
+            {t('tenancy.members.target_department')}
             <FieldSelect value={transferTarget} onChange={(e) => setTransferTarget(e.target.value)}>
-              <FieldOption value="">{t('members.select_department')}</FieldOption>
+              <FieldOption value="">{t('tenancy.members.select_department')}</FieldOption>
               {departments.map((d) => (
                 <FieldOption key={d.id} value={d.id}>
                   {d.name}
@@ -421,17 +465,18 @@ export default function MemberCenterPage() {
                 });
                 setSelectedIds([]);
                 setTransferOpen(false);
-              }, t('members.transfer_completed'))
+              }, t('tenancy.members.transfer_completed'))
             }
           >
-            {t('members.confirm_transfer')}
+            <Check data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.members.confirm_transfer')}
           </Button>
         </AdminDialog>
       )}
 
       {deptMember && (
         <AdminDialog
-          title={t('members.configure_departments_title', { email: deptMember.email })}
+          title={t('tenancy.members.configure_departments_title', { email: deptMember.email })}
           busy={busy}
           onClose={() => setDeptMember(null)}
         >
@@ -461,17 +506,18 @@ export default function MemberCenterPage() {
                   primaryDepartmentId: deptSelection[0] ?? null,
                 });
                 setDeptMember(null);
-              }, t('members.departments_saved'))
+              }, t('tenancy.members.departments_saved'))
             }
           >
-            {t('members.save_departments')}
+            <Save data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.members.save_departments')}
           </Button>
         </AdminDialog>
       )}
 
       {resetMember && (
         <AdminDialog
-          title={t('members.reset_password_title', { email: resetMember.email })}
+          title={t('tenancy.members.reset_password_title', { email: resetMember.email })}
           busy={busy}
           onClose={() => setResetMember(null)}
         >
@@ -482,11 +528,11 @@ export default function MemberCenterPage() {
                 await resetMemberPasswordByAdmin(base, resetMember.id, { newPassword });
                 setResetMember(null);
                 setNewPassword('');
-              }, t('members.password_reset'));
+              }, t('tenancy.members.password_reset'));
             }}
           >
             <Label>
-              {t('members.new_password')}
+              {t('tenancy.members.new_password')}
               <Input
                 type="password"
                 required
@@ -497,7 +543,8 @@ export default function MemberCenterPage() {
               />
             </Label>
             <Button type="submit" className="mt-3" disabled={busy}>
-              {t('members.confirm_reset')}
+              <KeyRound data-icon="inline-start" aria-hidden="true" />
+              {t('tenancy.members.confirm_reset')}
             </Button>
           </form>
         </AdminDialog>
@@ -505,8 +552,8 @@ export default function MemberCenterPage() {
 
       {purgeMember && (
         <ConfirmDialog
-          title={t('members.purge_title', { email: purgeMember.email })}
-          description={t('members.purge_description')}
+          title={t('tenancy.members.purge_title', { email: purgeMember.email })}
+          description={t('tenancy.members.purge_description')}
           busy={busy}
           error={error}
           onClose={() => setPurgeMember(null)}
@@ -514,7 +561,7 @@ export default function MemberCenterPage() {
             act(async () => {
               await purgeTenantMember(base, purgeMember.id);
               setPurgeMember(null);
-            }, t('members.purged'))
+            }, t('tenancy.members.purged'))
           }
         />
       )}

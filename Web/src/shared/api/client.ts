@@ -152,7 +152,7 @@ async function exchange(
     });
   } catch (error) {
     if (signal?.aborted || axios.isCancel(error) || asError(error).name === 'AbortError')
-      throw new DOMException('请求已取消。', 'AbortError');
+      throw new DOMException(translateApiError('request_aborted', 0), 'AbortError');
     throw new ApiError(translateApiError('network', 0), 0);
   }
   const ok = res.status >= 200 && res.status < 300;

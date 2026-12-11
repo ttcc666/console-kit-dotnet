@@ -1,6 +1,6 @@
 // 管理平台导航、租户默认菜单模板和租户菜单树的展示、展开折叠与增删改交互。
 import { type FormEvent, useState } from 'react';
-import { ChevronRight, FolderTree, ListTree, Plus } from 'lucide-react';
+import { ChevronRight, FolderTree, ListTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -195,11 +195,15 @@ export function ManageMenuTree({
                   })
                 }
               >
+                <Plus aria-hidden="true" />
                 {t('configuration.menu.addChild')}
               </DropdownMenuItem>
             )}
           {canSave && (
-            <DropdownMenuItem onSelect={() => start(node)}>{t('configuration.common.edit')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => start(node)}>
+              <Pencil aria-hidden="true" />
+              {t('configuration.common.edit')}
+            </DropdownMenuItem>
           )}
           {canDelete && !(node.kind === 'menu' && node.routeKey === protectedKey) && (
             <DropdownMenuItem
@@ -208,6 +212,7 @@ export function ManageMenuTree({
                 setRemove(node);
               }}
             >
+              <Trash2 aria-hidden="true" />
               {t('configuration.common.delete')}
             </DropdownMenuItem>
           )}
@@ -235,7 +240,7 @@ export function ManageMenuTree({
       action={
         canSave && (
           <Button type="button" size="sm" onClick={() => start(NEW_MENU_NODE)}>
-            <Plus />
+            <Plus data-icon="inline-start" aria-hidden="true" />
             {t('configuration.menu.newNode')}
           </Button>
         )

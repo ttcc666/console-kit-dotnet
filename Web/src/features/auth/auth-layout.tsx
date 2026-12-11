@@ -1,9 +1,10 @@
 // 为登录和凭据恢复页面提供共用的外层布局。
+import type { Translator } from '@/shared/workspace-context';
 import { Logo } from '@/assets/logo';
 
 type AuthLayoutProps = {
   children: React.ReactNode;
-  t: (key: string) => string;
+  t: Translator;
 };
 
 /**

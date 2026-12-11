@@ -7,6 +7,8 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
+import { Eye, Pencil, Plus, Save, X } from 'lucide-react';
+import type { Translator } from '@/shared/workspace-context';
 import { usePageActions } from '@/shared/page-actions';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -69,7 +71,7 @@ type Props = {
   heading: string;
   editable: boolean;
   grants?: RecordFieldsProps['grants'];
-  t: (key: string, args?: Record<string, unknown>) => string;
+  t: Translator;
   hasEditOptions?: boolean;
   onSaved?: () => void;
   toolbar?: (tools: Tools) => ReactNode;
@@ -182,6 +184,7 @@ export function RecordsPage({
         <h1>{heading}</h1>
         {editable && can('create') && Fields && record.allowCreate !== false && (
           <Button type="button" disabled={!data.data} onClick={() => edit(null)}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
             {t('action.add')}
           </Button>
         )}
@@ -219,8 +222,12 @@ export function RecordsPage({
               <FetchState resource={editOptions} />
             )}
             <div className="actions">
-              <Button disabled={busy || editor.stale || !editorReady}>{t('action.save')}</Button>
+              <Button disabled={busy || editor.stale || !editorReady}>
+                <Save data-icon="inline-start" aria-hidden="true" />
+                {t('action.save')}
+              </Button>
               <Button type="button" variant="outline" disabled={busy} onClick={close}>
+                <X data-icon="inline-start" aria-hidden="true" />
                 {editor.stale ? t('records.close_refreshed') : t('action.cancel')}
               </Button>
             </div>
@@ -290,10 +297,16 @@ export function RecordsPage({
               <strong>{row.name}</strong>,
               ...record.columns.map((c) => c.cell(row, options)),
               <RowActions name={row.name}>
-                <DropdownMenuItem onSelect={() => setDetail(row)}>{t('records.view')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setDetail(row)}>
+                  <Eye aria-hidden="true" />
+                  {t('records.view')}
+                </DropdownMenuItem>
                 {rowActions?.(row, tools)}
                 {editable && can('edit') && Fields && !row.owner && (
-                  <DropdownMenuItem onSelect={() => edit(row)}>{t('records.edit')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => edit(row)}>
+                    <Pencil aria-hidden="true" />
+                    {t('records.edit')}
+                  </DropdownMenuItem>
                 )}
               </RowActions>,
             ]}

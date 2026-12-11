@@ -1,4 +1,5 @@
 // 展示当前账号资料及可执行的个人资料操作。
+import { KeyRound, LogOut, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -106,9 +107,11 @@ export function ProfilePage() {
           </Label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy || pending}>
+              <Save data-icon="inline-start" aria-hidden="true" />
               {t('auth.profile.save_basic')}
             </Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => leave(true)}>
+              <LogOut data-icon="inline-start" aria-hidden="true" />
               {t('auth.profile.revoke_all')}
             </Button>
           </div>
@@ -152,6 +155,7 @@ export function ProfilePage() {
           </Label>
           <div className="sm:col-span-3">
             <Button type="submit" disabled={busy || pending}>
+              <Save data-icon="inline-start" aria-hidden="true" />
               {t('auth.profile.update_contact')}
             </Button>
           </div>
@@ -196,6 +200,7 @@ export function ProfilePage() {
           </Label>
           <div className="sm:col-span-2">
             <Button type="submit" disabled={busy || pending}>
+              <KeyRound data-icon="inline-start" aria-hidden="true" />
               {t('auth.profile.change_password')}
             </Button>
           </div>

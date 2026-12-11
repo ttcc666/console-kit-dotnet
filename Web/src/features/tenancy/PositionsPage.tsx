@@ -1,6 +1,6 @@
 // 管理租户岗位字典（新增、编辑、删除与详情查看）。
 import { type FormEvent, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,7 @@ import { asError } from '@/shared/api/client';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { fetchPositions, removeTenantPosition, saveTenantPosition } from './api';
-import { useTenancyT } from './localization';
+import { useWorkspace } from '@/shared/workspace-context';
 
 type PositionDraft = {
   id: string;
@@ -38,7 +38,7 @@ type PositionDraft = {
  * 分页展示岗位，并协调岗位编辑、删除和结果刷新。
  */
 export function Positions({ base, changed }: { base: string; changed?: () => void }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const can = usePageActions();
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<PositionDraft | null>(null);
@@ -86,8 +86,8 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
 
   return (
     <Panel
-      title={t('positions.title')}
-      description={t('positions.description')}
+      title={t('tenancy.positions.title')}
+      description={t('tenancy.positions.description')}
       action={
         can('save') && (
           <Button
@@ -99,28 +99,31 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
               setRemove(null);
             }}
           >
-            <Plus />
-            {t('positions.create')}
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.positions.create')}
           </Button>
         )
       }
     >
       {error && !editor && <ErrorAlert>{error}</ErrorAlert>}
       {detail && (
-        <AdminDialog title={t('positions.view')} onClose={() => setDetail(null)}>
+        <AdminDialog title={t('tenancy.positions.view')} onClose={() => setDetail(null)}>
           <Details
             items={[
-              [t('positions.name'), detail.name],
-              [t('positions.code'), detail.code],
-              [t('field.status'), detail.active ? t('status.enabled') : t('status.disabled')],
-              [t('field.description'), detail.description],
+              [t('tenancy.positions.name'), detail.name],
+              [t('tenancy.positions.code'), detail.code],
+              [
+                t('tenancy.field.status'),
+                detail.active ? t('tenancy.status.enabled') : t('tenancy.status.disabled'),
+              ],
+              [t('tenancy.field.description'), detail.description],
             ]}
           />
         </AdminDialog>
       )}
       {editor && can('save') && (
         <AdminDialog
-          title={editor.id === 'new' ? t('positions.create') : t('positions.edit')}
+          title={editor.id === 'new' ? t('tenancy.positions.create') : t('tenancy.positions.edit')}
           busy={pending}
           onClose={() => setEditor(null)}
         >
@@ -128,11 +131,11 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
             {error && <ErrorAlert>{error}</ErrorAlert>}
             <div className="grid gap-4 sm:grid-cols-2">
               <Label>
-                {t('positions.name')}
+                {t('tenancy.positions.name')}
                 <Input name="name" maxLength={120} defaultValue={editor.name} required />
               </Label>
               <Label>
-                {t('positions.code')}
+                {t('tenancy.positions.code')}
                 <Input
                   name="code"
                   maxLength={40}
@@ -143,17 +146,21 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
               </Label>
             </div>
             <Label>
-              {t('field.description')}
+              {t('tenancy.field.description')}
               <Textarea name="description" maxLength={300} defaultValue={editor.description} />
             </Label>
             <Label className="check">
               <FieldCheckbox name="active" defaultChecked={editor.active !== false && editor.active !== 0} />
-              {t('status.enabled')}
+              {t('tenancy.status.enabled')}
             </Label>
             <div className="actions">
-              <Button disabled={pending}>{t('action.save')}</Button>
+              <Button disabled={pending}>
+                <Save data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.action.save')}
+              </Button>
               <Button type="button" variant="outline" disabled={pending} onClick={() => setEditor(null)}>
-                {t('action.cancel')}
+                <X data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.action.cancel')}
               </Button>
             </div>
           </form>
@@ -161,29 +168,37 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
       )}
       {remove && can('delete') && (
         <ConfirmBar
-          title={t('positions.delete_title', { name: remove.name ?? '' })}
+          title={t('tenancy.positions.delete_title', { name: remove.name ?? '' })}
           busy={pending}
           close={() => setRemove(null)}
           confirm={() => commit(() => removeTenantPosition(base, remove.id))}
         >
-          {t('positions.delete_description')}
+          {t('tenancy.positions.delete_description')}
         </ConfirmBar>
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label={t('positions.search')} />}
-        emptyText={t('positions.empty')}
+        toolbar={<PageSearch search={search} label={t('tenancy.positions.search')} />}
+        emptyText={t('tenancy.positions.empty')}
         resource={resource}
-        name={t('positions.title')}
-        headers={[t('field.name'), t('positions.code'), t('field.status'), t('field.actions')]}
+        name={t('tenancy.positions.title')}
+        headers={[
+          t('tenancy.field.name'),
+          t('tenancy.positions.code'),
+          t('tenancy.field.status'),
+          t('tenancy.field.actions'),
+        ]}
         rows={items}
         render={(row) => [
           row.name,
           row.code,
           <Badge variant={row.active ? 'secondary' : 'outline'}>
-            {row.active ? t('status.enabled') : t('status.disabled')}
+            {row.active ? t('tenancy.status.enabled') : t('tenancy.status.disabled')}
           </Badge>,
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setDetail(row)}>{t('action.view')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetail(row)}>
+              <Eye aria-hidden="true" />
+              {t('tenancy.action.view')}
+            </DropdownMenuItem>
             {can('save') && (
               <DropdownMenuItem
                 disabled={pending}
@@ -193,7 +208,8 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
                   setEditor(row);
                 }}
               >
-                {t('action.edit')}
+                <Pencil aria-hidden="true" />
+                {t('tenancy.action.edit')}
               </DropdownMenuItem>
             )}
             {can('delete') && (
@@ -205,8 +221,8 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
                   setRemove(row);
                 }}
               >
-                <Trash2 />
-                {t('action.delete')}
+                <Trash2 aria-hidden="true" />
+                {t('tenancy.action.delete')}
               </DropdownMenuItem>
             )}
           </RowActions>,

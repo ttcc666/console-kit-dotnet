@@ -1,3 +1,4 @@
+import { Check, Plus, Save, Shield, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -27,11 +28,9 @@ import {
   setRoleGroupAssignment,
   type IdNameItem,
 } from './api';
-import { useTenancyT } from './localization';
 
 export default function RoleGroupsPage() {
-  const t = useTenancyT();
-  const { base, editable, nav } = useTenantWorkspace();
+  const { base, editable, nav, t } = useTenantWorkspace();
   const can = usePageActions();
   const canWrite = Boolean(editable || nav.owner || can('write'));
   const [selectedRole, setSelectedRole] = useState<IdNameItem | null>(null);
@@ -78,7 +77,7 @@ export default function RoleGroupsPage() {
       groupsRes.reload();
       roleMembersRes.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('error.operation_failed'));
+      setError(e instanceof Error ? e.message : t('tenancy.error.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -90,11 +89,11 @@ export default function RoleGroupsPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5 space-y-4">
-          <Panel title={t('role_groups.title')} description={t('role_groups.description')}>
+          <Panel title={t('tenancy.role_groups.title')} description={t('tenancy.role_groups.description')}>
             {canWrite && (
               <div className="mb-3 flex gap-2">
                 <Input
-                  placeholder={t('role_groups.new_name')}
+                  placeholder={t('tenancy.role_groups.new_name')}
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                 />
@@ -106,10 +105,11 @@ export default function RoleGroupsPage() {
                     act(async () => {
                       await addRoleGroup(base, { name: groupName.trim() });
                       setGroupName('');
-                    }, t('role_groups.created'))
+                    }, t('tenancy.role_groups.created'))
                   }
                 >
-                  {t('role_groups.add_group')}
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.role_groups.add_group')}
                 </Button>
               </div>
             )}
@@ -123,9 +123,12 @@ export default function RoleGroupsPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => act(() => removeRoleGroup(base, g.id), t('role_groups.deleted'))}
+                        onClick={() =>
+                          act(() => removeRoleGroup(base, g.id), t('tenancy.role_groups.deleted'))
+                        }
                       >
-                        {t('action.delete')}
+                        <Trash2 data-icon="inline-start" aria-hidden="true" />
+                        {t('tenancy.action.delete')}
                       </Button>
                     )}
                   </div>
@@ -145,6 +148,7 @@ export default function RoleGroupsPage() {
                             setMemberPage(1);
                           }}
                         >
+                          <Shield data-icon="inline-start" aria-hidden="true" />
                           {r.name}
                         </Button>
                       ))}
@@ -152,7 +156,7 @@ export default function RoleGroupsPage() {
                 </div>
               ))}
               <div className="rounded border p-2">
-                <div className="mb-1 text-xs text-muted-foreground">{t('role_groups.all_roles')}</div>
+                <div className="mb-1 text-xs text-muted-foreground">{t('tenancy.role_groups.all_roles')}</div>
                 <div className="flex flex-wrap gap-1">
                   {roles.map((r) => (
                     <Button
@@ -166,6 +170,7 @@ export default function RoleGroupsPage() {
                         setMemberPage(1);
                       }}
                     >
+                      <Shield data-icon="inline-start" aria-hidden="true" />
                       {r.name}
                     </Button>
                   ))}
@@ -179,10 +184,10 @@ export default function RoleGroupsPage() {
           <Panel
             title={
               selectedRole
-                ? t('role_groups.members_title', { name: selectedRole.name })
-                : t('role_groups.members_title_empty')
+                ? t('tenancy.role_groups.members_title', { name: selectedRole.name })
+                : t('tenancy.role_groups.members_title_empty')
             }
-            description={t('role_groups.members_description')}
+            description={t('tenancy.role_groups.members_description')}
             action={
               selectedRole &&
               canWrite && (
@@ -195,7 +200,8 @@ export default function RoleGroupsPage() {
                       setAddOpen(true);
                     }}
                   >
-                    {t('role_groups.add_members')}
+                    <UserPlus data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.role_groups.add_members')}
                   </Button>
                   {removeUserIds.length > 0 && (
                     <Button
@@ -207,10 +213,11 @@ export default function RoleGroupsPage() {
                         act(async () => {
                           await removeMembersFromRole(base, selectedRole.id, { userIds: removeUserIds });
                           setRemoveUserIds([]);
-                        }, t('role_groups.members_removed'))
+                        }, t('tenancy.role_groups.members_removed'))
                       }
                     >
-                      {t('role_groups.remove_members_count', { count: String(removeUserIds.length) })}
+                      <UserMinus data-icon="inline-start" aria-hidden="true" />
+                      {t('tenancy.role_groups.remove_members_count', { count: String(removeUserIds.length) })}
                     </Button>
                   )}
                 </div>
@@ -222,9 +229,9 @@ export default function RoleGroupsPage() {
                 {canWrite && (
                   <div className="mb-3 flex items-end gap-2">
                     <Label className="flex-1">
-                      {t('role_groups.group_label')}
+                      {t('tenancy.role_groups.group_label')}
                       <FieldSelect value={assignGroupId} onChange={(e) => setAssignGroupId(e.target.value)}>
-                        <FieldOption value="">{t('role_groups.ungrouped')}</FieldOption>
+                        <FieldOption value="">{t('tenancy.role_groups.ungrouped')}</FieldOption>
                         {groups.map((g) => (
                           <FieldOption key={g.id} value={g.id}>
                             {g.name}
@@ -243,23 +250,24 @@ export default function RoleGroupsPage() {
                             setRoleGroupAssignment(base, selectedRole.id, {
                               groupId: assignGroupId || null,
                             }),
-                          t('role_groups.updated'),
+                          t('tenancy.role_groups.updated'),
                         )
                       }
                     >
-                      {t('role_groups.save_group')}
+                      <Save data-icon="inline-start" aria-hidden="true" />
+                      {t('tenancy.role_groups.save_group')}
                     </Button>
                   </div>
                 )}
                 <RecordsTable
                   resource={roleMembersRes}
-                  name={t('role_groups.members')}
-                  emptyText={t('role_groups.no_members')}
+                  name={t('tenancy.role_groups.members')}
+                  emptyText={t('tenancy.role_groups.no_members')}
                   headers={[
-                    t('role_groups.select'),
-                    t('field.email'),
-                    t('field.department'),
-                    t('field.status'),
+                    t('tenancy.role_groups.select'),
+                    t('tenancy.field.email'),
+                    t('tenancy.field.department'),
+                    t('tenancy.field.status'),
                   ]}
                   rows={roleMembersRes.data?.items ?? []}
                   render={(row) => [
@@ -274,7 +282,7 @@ export default function RoleGroupsPage() {
                     row.email,
                     row.departmentName || '—',
                     <Badge variant="outline">
-                      {row.active ? t('status.enabled') : t('status.disabled')}
+                      {row.active ? t('tenancy.status.enabled') : t('tenancy.status.disabled')}
                     </Badge>,
                   ]}
                 />
@@ -288,7 +296,7 @@ export default function RoleGroupsPage() {
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">{t('role_groups.select_role_hint')}</p>
+              <p className="text-sm text-muted-foreground">{t('tenancy.role_groups.select_role_hint')}</p>
             )}
           </Panel>
         </div>
@@ -296,7 +304,7 @@ export default function RoleGroupsPage() {
 
       {addOpen && selectedRole && (
         <AdminDialog
-          title={t('role_groups.add_to_role_title', { name: selectedRole.name })}
+          title={t('tenancy.role_groups.add_to_role_title', { name: selectedRole.name })}
           busy={busy}
           onClose={() => setAddOpen(false)}
         >
@@ -324,10 +332,11 @@ export default function RoleGroupsPage() {
                 await addMembersToRole(base, selectedRole.id, { userIds: addUserIds });
                 setAddOpen(false);
                 setAddUserIds([]);
-              }, t('role_groups.members_added'))
+              }, t('tenancy.role_groups.members_added'))
             }
           >
-            {t('role_groups.confirm_add_count', { count: String(addUserIds.length) })}
+            <Check data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.role_groups.confirm_add_count', { count: String(addUserIds.length) })}
           </Button>
         </AdminDialog>
       )}

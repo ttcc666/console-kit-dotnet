@@ -1,3 +1,4 @@
+import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -108,6 +109,7 @@ export default function MessageCategoriesPage() {
               });
             }}
           >
+            <Plus data-icon="inline-start" aria-hidden="true" />
             {t('integrations.categories.add')}
           </Button>
         )
@@ -175,6 +177,7 @@ export default function MessageCategoriesPage() {
               {t('integrations.categories.enabled')}
             </Label>
             <Button type="submit" disabled={busy}>
+              <Save data-icon="inline-start" aria-hidden="true" />
               {t('integrations.categories.save')}
             </Button>
           </form>
@@ -232,6 +235,7 @@ export default function MessageCategoriesPage() {
                     });
                   }}
                 >
+                  <Plus aria-hidden="true" />
                   {t('integrations.categories.add_child')}
                 </DropdownMenuItem>
               )}
@@ -242,6 +246,7 @@ export default function MessageCategoriesPage() {
                     setEditor({ ...row, isNew: false });
                   }}
                 >
+                  <Pencil aria-hidden="true" />
                   {t('integrations.categories.edit')}
                 </DropdownMenuItem>
               )}
@@ -252,6 +257,7 @@ export default function MessageCategoriesPage() {
                     setRemoving(row);
                   }}
                 >
+                  <Trash2 aria-hidden="true" />
                   {t('integrations.categories.delete')}
                 </DropdownMenuItem>
               )}

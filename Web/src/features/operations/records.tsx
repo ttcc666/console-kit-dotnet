@@ -1,4 +1,5 @@
 // 提供任务编辑和收件箱视图，并加载任务可选收件人。
+import { Check, CheckCheck, History, Trash2 } from 'lucide-react';
 import { type Dispatch, type SetStateAction, useId, useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { FieldSelect, FieldOption } from '@/components/console-fields';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { asError } from '@/shared/api/client';
-import { useTenantWorkspace } from '@/shared/workspace-context';
+import { type Translator, useTenantWorkspace } from '@/shared/workspace-context';
 import { RecordsPage, type RecordFieldsProps } from '@/shared/records/RecordsPage';
 import {
   fetchJobRecipients,
@@ -25,7 +26,7 @@ import { recordFields } from '@/shared/records/fields';
 import { showTime, type RecordDraft, type RecordOptions, type RecordRow } from '@/shared/records/api';
 import { JobHistory } from './audit-jobs';
 
-function taskLabel(value: string, t: (key: string, args?: Record<string, unknown>) => string) {
+function taskLabel(value: string, t: Translator) {
   const labels: Record<string, string> = {
     notification: t('operations.task.notification'),
     tenant_summary: t('operations.task.tenant_summary'),
@@ -34,7 +35,7 @@ function taskLabel(value: string, t: (key: string, args?: Record<string, unknown
   return labels[value] ?? value;
 }
 
-function misfireLabel(value: string, t: (key: string, args?: Record<string, unknown>) => string) {
+function misfireLabel(value: string, t: Translator) {
   const labels: Record<string, string> = {
     coalesce: t('operations.misfire.coalesce'),
     skip: t('operations.misfire.skip'),
@@ -42,7 +43,7 @@ function misfireLabel(value: string, t: (key: string, args?: Record<string, unkn
   return labels[value] ?? value;
 }
 
-function schedule(r: RecordRow, t: (key: string, args?: Record<string, unknown>) => string) {
+function schedule(r: RecordRow, t: Translator) {
   return r.schedule_mode === 'cron'
     ? String(r.cron || '—') + ' · ' + String(r.time_zone || 'UTC')
     : t('operations.schedule.minutes', { minutes: String(r.minutes ?? '') });
@@ -302,7 +303,10 @@ export function JobsPage() {
       rowActions={(r) => (
         <>
           {can('history') && (
-            <DropdownMenuItem onSelect={() => setRow(r)}>{t('operations.run_history')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setRow(r)}>
+              <History aria-hidden="true" />
+              {t('operations.run_history')}
+            </DropdownMenuItem>
           )}
           {editable && (
             <DropdownMenuItem
@@ -311,6 +315,7 @@ export function JobsPage() {
                 setRemoving(r);
               }}
             >
+              <Trash2 aria-hidden="true" />
               {t('operations.delete_task')}
             </DropdownMenuItem>
           )}
@@ -361,6 +366,7 @@ export function InboxPage() {
                 refresh();
               }}
             >
+              <CheckCheck data-icon="inline-start" aria-hidden="true" />
               {t('operations.mark_all_read')}
             </Button>
           </div>
@@ -373,6 +379,7 @@ export function InboxPage() {
               disabled={busy}
               onSelect={() => perform(() => markTenantInboxItemRead(base, row.id))}
             >
+              <Check aria-hidden="true" />
               {t('operations.mark_read')}
             </DropdownMenuItem>
           )}
@@ -380,6 +387,7 @@ export function InboxPage() {
             disabled={busy}
             onSelect={() => perform(() => removeTenantInboxItem(base, row.id))}
           >
+            <Trash2 aria-hidden="true" />
             {t('operations.delete')}
           </DropdownMenuItem>
         </>

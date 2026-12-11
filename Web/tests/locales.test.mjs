@@ -88,16 +88,6 @@ test('all locale packs keep identical namespaces, keys, placeholders, and regist
   };
   walkSource(srcRoot);
 
-  const prefixes = [
-    ['features/tenancy/', 'tenancy.'],
-    ['features/configuration/', 'configuration.'],
-    ['features/files/', 'files.'],
-    ['features/operations/', 'operations.'],
-    ['features/integrations/', 'integrations.'],
-    ['features/realtime/', 'realtime.'],
-    ['features/auth/', 'auth.'],
-  ];
-
   for (const locale of localeDirs) {
     const consoleJson = JSON.parse(readFileSync(join(localesRoot, locale, 'console.json'), 'utf8'));
     const allConsoleKeys = {};
@@ -121,15 +111,13 @@ test('all locale packs keep identical namespaces, keys, placeholders, and regist
     }
     for (const file of sourceFiles) {
       const rel = file.slice(srcRoot.length + 1).replaceAll('\\', '/');
-      const prefix = prefixes.find(([dir]) => rel.startsWith(dir))?.[1] ?? null;
       const content = readFileSync(file, 'utf8');
       for (const match of content.matchAll(
         /(?:\b(?:t|tt|translate|local)|i18n\.t)(?:\?\.)?\(\s*(['"])([a-zA-Z0-9_.-]+)\1/g,
       )) {
         const key = match[2];
         if (key === 'console' || key === 'errors') continue;
-        const found = key in allConsoleKeys || (prefix && `${prefix}${key}` in allConsoleKeys);
-        assert.ok(found, `${locale}: missing key "${key}" referenced in ${rel}`);
+        assert.ok(key in allConsoleKeys, `${locale}: missing key "${key}" referenced in ${rel}`);
       }
     }
   }

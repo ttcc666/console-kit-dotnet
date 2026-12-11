@@ -11,6 +11,7 @@
   "error.internal_error": "The server is temporarily unavailable.",
   "error.unavailable": "The server is temporarily unavailable.",
   "error.request_failed": "The request could not be completed.",
+  "error.request_aborted": "Request aborted.",
   "error.network": "The server could not be reached. Check your connection and try again.",
   "error.order_number_exists": "Order number {{orderNo}} already exists.",
   "error.locale_unsupported": "This language is not supported.",

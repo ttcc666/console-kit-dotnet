@@ -1,3 +1,4 @@
+import { ChevronRight, Flame, Globe, Power, RefreshCw, Star } from 'lucide-react';
 import { useState } from 'react';
 import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
@@ -76,6 +77,7 @@ export default function RegionsPage() {
       description={t('configuration.regions.description')}
       action={
         <Button type="button" disabled={busy} onClick={syncAll}>
+          <RefreshCw data-icon="inline-start" aria-hidden="true" />
           {t('configuration.regions.syncNational')}
         </Button>
       }
@@ -105,6 +107,7 @@ export default function RegionsPage() {
             setPage(1);
           }}
         >
+          <Flame data-icon="inline-start" aria-hidden="true" />
           {hotOnly ? t('configuration.regions.hotOnly') : t('configuration.regions.filterPopular')}
         </Button>
         {parentCode !== null && (
@@ -116,6 +119,7 @@ export default function RegionsPage() {
               setPage(1);
             }}
           >
+            <Globe data-icon="inline-start" aria-hidden="true" />
             {t('configuration.regions.allRegions')}
           </Button>
         )}
@@ -158,6 +162,7 @@ export default function RegionsPage() {
                   setPage(1);
                 }}
               >
+                <ChevronRight aria-hidden="true" />
                 {t('configuration.regions.viewChildren')}
               </DropdownMenuItem>
             )}
@@ -165,9 +170,11 @@ export default function RegionsPage() {
               disabled={busy}
               onSelect={() => toggleRegion(row.code, { enabled: !row.enabled })}
             >
+              <Power aria-hidden="true" />
               {row.enabled ? t('configuration.regions.disable') : t('configuration.regions.enable')}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={busy} onSelect={() => toggleRegion(row.code, { hot: !row.hot })}>
+              <Star aria-hidden="true" />
               {row.hot ? t('configuration.regions.removePopular') : t('configuration.regions.markPopular')}
             </DropdownMenuItem>
           </RowActions>,

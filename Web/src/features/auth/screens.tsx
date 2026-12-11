@@ -1,5 +1,7 @@
 // 处理登录和密码重置表单的提交、错误与后续导航。
+import { ArrowLeft, ArrowRight, Globe, KeyRound, LogIn, MessageCircle } from 'lucide-react';
 import type { FormEventHandler } from 'react';
+import type { Translator } from '@/shared/workspace-context';
 import { useSchemaForm } from '@/shared/forms/useSchemaForm';
 import { createLoginSchema, type LoginInput, type SessionOptions } from './api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -25,7 +27,7 @@ export function ResetScreen({
   pending,
   clearTokens,
 }: {
-  t: (key: string) => string;
+  t: Translator;
   doReset: FormEventHandler<HTMLFormElement>;
   resetToken: string | null;
   runtimeOptions: Partial<SessionOptions>;
@@ -55,8 +57,12 @@ export function ResetScreen({
           </Label>
         )}
         <div className="flex flex-wrap gap-3">
-          <Button disabled={pending}>{t('auth.continue')}</Button>
+          <Button disabled={pending}>
+            {t('auth.continue')}
+            <ArrowRight data-icon="inline-end" aria-hidden="true" />
+          </Button>
           <Button type="button" variant="outline" onClick={clearTokens}>
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             {t('auth.back')}
           </Button>
         </div>
@@ -87,7 +93,7 @@ export function LoginScreen({
   wechatOAuth,
 }: {
   login: (input: LoginInput) => Promise<void>;
-  t: (key: string) => string;
+  t: Translator;
   runtimeOptions: Partial<SessionOptions>;
   pending: boolean;
   setReset: (reset: boolean) => void;
@@ -140,8 +146,12 @@ export function LoginScreen({
             </p>
           )}
           <div className="mt-5 grid gap-3">
-            <Button disabled={pending}>{t('auth.login')}</Button>
+            <Button disabled={pending}>
+              <LogIn data-icon="inline-start" aria-hidden="true" />
+              {t('auth.login')}
+            </Button>
             <Button type="button" variant="ghost" onClick={() => setReset(true)}>
+              <KeyRound data-icon="inline-start" aria-hidden="true" />
               {t('auth.forgot_password')}
             </Button>
           </div>
@@ -150,12 +160,18 @@ export function LoginScreen({
           <div className="mt-3 flex flex-wrap gap-3">
             {oidc && (
               <Button variant="outline" asChild>
-                <a href="/api/oidc">{t('auth.sso')}</a>
+                <a href="/api/oidc">
+                  <Globe data-icon="inline-start" aria-hidden="true" />
+                  {t('auth.sso')}
+                </a>
               </Button>
             )}
             {wechatOAuth && (
               <Button variant="outline" asChild>
-                <a href="/api/wechat/oauth/login">{t('auth.wechat_login')}</a>
+                <a href="/api/wechat/oauth/login">
+                  <MessageCircle data-icon="inline-start" aria-hidden="true" />
+                  {t('auth.wechat_login')}
+                </a>
               </Button>
             )}
           </div>

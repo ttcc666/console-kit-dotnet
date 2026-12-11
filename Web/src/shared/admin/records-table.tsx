@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
-import { ArrowUpDown, ListFilter, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, SlidersHorizontal, X } from 'lucide-react';
 import { useTranslator } from '../workspace-context';
 import { Pager, useTablePreferences } from '../table-pagination';
 import { FetchState } from './presentation';
@@ -42,7 +42,7 @@ export function FacetFilter({
     >
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="border-dashed">
-          <ListFilter />
+          <ListFilter data-icon="inline-start" aria-hidden="true" />
           {label}
           {selected.length > 0 && ' · ' + selected.length}
         </Button>
@@ -73,6 +73,7 @@ export function FacetFilter({
         ))}
         {selected.length > 0 && (
           <DropdownMenuItem onSelect={() => onChange([])}>
+            <X aria-hidden="true" />
             {t('shell.clear_prefix')}
             {label}
           </DropdownMenuItem>
@@ -154,12 +155,13 @@ export function RecordsTable<T>({
                   <DropdownMenuTrigger asChild>
                     <Button type="button" variant="ghost" size="sm">
                       {h}
-                      <ArrowUpDown />
+                      <ArrowUpDown data-icon="inline-end" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
                     {(['asc', 'desc'] as const).map((dir) => (
                       <DropdownMenuItem key={dir} onSelect={() => sort.change(dir)}>
+                        {dir === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
                         {dir === 'asc' ? t('shell.sort_ascending') : t('shell.sort_descending')}
                       </DropdownMenuItem>
                     ))}
@@ -231,6 +233,7 @@ export function RecordsTable<T>({
                   setLocalPage(1);
                 }}
               >
+                <X data-icon="inline-start" aria-hidden="true" />
                 {t('shell.clear_search')}
               </Button>
             )}
@@ -240,7 +243,7 @@ export function RecordsTable<T>({
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button className="ms-auto" type="button" variant="outline" size="sm">
-                <SlidersHorizontal />
+                <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
                 {t('shell.show_columns')}
               </Button>
             </DropdownMenuTrigger>

@@ -1,4 +1,5 @@
 // 定义运维模块（缓存、监控、审计、定时任务、收件箱及日志）的请求响应契约。
+import type { Translator } from '@/shared/workspace-context';
 import {
   clearCacheByPrefix,
   clearCacheKey,
@@ -210,7 +211,7 @@ const ipLocationKeys: Record<string, string> = {
   '内网 IPv6': 'operations.ip_location.private_ipv6',
 };
 
-export function formatIpLocation(value: string | null | undefined, t: (key: string) => string) {
+export function formatIpLocation(value: string | null | undefined, t: Translator) {
   if (!value) return '—';
   const key = ipLocationKeys[value];
   return key ? t(key) : value;

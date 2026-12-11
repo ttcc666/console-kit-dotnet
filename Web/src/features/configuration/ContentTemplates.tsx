@@ -1,4 +1,5 @@
 // 管理租户内容模板列表、只读查看、编辑草稿及模板变量预览。
+import { Eye, History, Pencil, Plus, Save } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -149,6 +150,7 @@ export function ContentTemplates({ base }: { base: string }) {
         can('create') &&
         resource.data?.canWrite && (
           <Button type="button" onClick={() => edit()}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
             {t('configuration.templates.new')}
           </Button>
         )
@@ -218,11 +220,13 @@ export function ContentTemplates({ base }: { base: string }) {
             <div className="actions">
               {can(editor.id ? 'edit' : 'create') && (
                 <Button type="submit" value="save" disabled={busy}>
+                  <Save data-icon="inline-start" aria-hidden="true" />
                   {t('configuration.common.save')}
                 </Button>
               )}
               {can('preview') && (
                 <Button type="submit" value="preview" variant="outline" disabled={busy}>
+                  <Eye data-icon="inline-start" aria-hidden="true" />
                   {t('configuration.common.preview')}
                 </Button>
               )}
@@ -268,20 +272,26 @@ export function ContentTemplates({ base }: { base: string }) {
           row.version,
           <RowActions name={row.name}>
             <DropdownMenuItem onSelect={() => setDetailId(row.id)}>
+              <Eye aria-hidden="true" />
               {t('configuration.common.view')}
             </DropdownMenuItem>
             {can('preview') && !can('edit') && (
               <DropdownMenuItem onSelect={() => edit(row)}>
+                <Eye aria-hidden="true" />
                 {t('configuration.common.preview')}
               </DropdownMenuItem>
             )}
             {(can('history') || can('rollback')) && (
               <DropdownMenuItem onSelect={() => setHistory(row)}>
+                <History aria-hidden="true" />
                 {t('configuration.common.versionHistory')}
               </DropdownMenuItem>
             )}
             {can('edit') && resource.data?.canWrite && (
-              <DropdownMenuItem onSelect={() => edit(row)}>{t('configuration.common.edit')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => edit(row)}>
+                <Pencil aria-hidden="true" />
+                {t('configuration.common.edit')}
+              </DropdownMenuItem>
             )}
           </RowActions>,
         ]}

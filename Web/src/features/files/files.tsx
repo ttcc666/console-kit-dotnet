@@ -20,7 +20,17 @@ import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { asError } from '@/shared/api/client';
 import { Label } from '@/components/ui/label';
 import { FieldSelect, FieldOption, ErrorAlert, StatusAlert } from '@/components/console-fields';
-import { Copy, Eye, FileDown, HardDrive, Link2, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Copy,
+  Eye,
+  FileDown,
+  FileText,
+  HardDrive,
+  Link2,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -134,7 +144,7 @@ export function Files({
               setUploading(true);
             }}
           >
-            <Upload />
+            <Upload data-icon="inline-start" aria-hidden="true" />
             {t('files.upload_file')}
           </Button>
         )
@@ -145,11 +155,12 @@ export function Files({
       {data && (
         <div className="mb-4 flex flex-wrap gap-3 text-sm text-muted-foreground">
           <Badge variant="outline">
-            <HardDrive />
+            <HardDrive aria-hidden="true" />
             {data.usageIsScoped ? t('files.visible_usage') : t('files.tenant_usage')} {bytes(data.usageBytes)}
             {!data.usageIsScoped ? ' / ' + bytes(data.quotaBytes) : ''}
           </Badge>
           <Badge variant="outline">
+            <FileText aria-hidden="true" />
             {t('files.max_file_size')} {bytes(data.maxFileBytes)}
           </Badge>
         </div>
@@ -202,7 +213,7 @@ export function Files({
               </Label>
             )}
             <Button disabled={pending}>
-              <Upload />
+              <Upload data-icon="inline-start" aria-hidden="true" />
               {t('files.upload')}
             </Button>
           </form>
@@ -240,7 +251,10 @@ export function Files({
           row.provider,
           timestamp(row.createdAt),
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setDetail(row)}>{t('files.view')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetail(row)}>
+              <Eye aria-hidden="true" />
+              {t('files.view')}
+            </DropdownMenuItem>
             {row.isImage && (
               <DropdownMenuItem onSelect={() => setPreview(row)}>
                 <Eye />
@@ -328,12 +342,16 @@ export function DictionaryReport({ base, transfersHref }: { base: string; transf
               }
             }}
           >
-            <FileDown /> {t('files.dictionary_pdf')}
+            <FileDown data-icon="inline-start" aria-hidden="true" />
+            {t('files.dictionary_pdf')}
           </Button>
         )}
         {transfersHref && (
           <Button variant="outline" size="lg" className="h-11" asChild>
-            <a href={transfersHref}>{t('files.open_transfers')}</a>
+            <a href={transfersHref}>
+              <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
+              {t('files.open_transfers')}
+            </a>
           </Button>
         )}
       </div>

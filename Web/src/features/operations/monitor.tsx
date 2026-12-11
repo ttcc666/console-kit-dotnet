@@ -14,7 +14,7 @@ import { useGeneratedResource } from '@/shared/api/query';
 import { useWorkspace } from '@/shared/workspace-context';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { Label } from '@/components/ui/label';
-import { Activity, Cpu, Network, RefreshCw, Server } from 'lucide-react';
+import { Activity, Cpu, Network, RefreshCw, RotateCcw, Search, Server } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DateTimeRangePicker } from '@/components/console-fields';
 import { Input } from '@/components/ui/input';
@@ -107,7 +107,7 @@ export function ServerMonitor() {
       description={t('operations.monitor.description')}
       action={
         <Button type="button" size="sm" variant="outline" onClick={resource.reload}>
-          <RefreshCw />
+          <RefreshCw data-icon="inline-start" aria-hidden="true" />
           {t('operations.refresh')}
         </Button>
       }
@@ -311,7 +311,10 @@ export function FailureLogs({ base }: { base: string }) {
           <DateTimeRangePicker fromName="from" toName="to" />
         </Label>
         <div className="actions">
-          <Button>{t('operations.filter')}</Button>
+          <Button>
+            <Search data-icon="inline-start" aria-hidden="true" />
+            {t('operations.filter')}
+          </Button>
           <Button
             type="reset"
             variant="outline"
@@ -320,6 +323,7 @@ export function FailureLogs({ base }: { base: string }) {
               setFilters({});
             }}
           >
+            <RotateCcw data-icon="inline-start" aria-hidden="true" />
             {t('operations.clear')}
           </Button>
         </div>

@@ -2,7 +2,7 @@
 import { type FormEvent, useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { FieldSelect, FieldOption, ErrorAlert, StatusAlert } from '@/components/console-fields';
-import { FileDown, Globe, RefreshCw } from 'lucide-react';
+import { Eye, FileDown, Globe, RefreshCw, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -29,19 +29,19 @@ export function ApiDocumentation() {
       <div className="actions">
         <Button asChild>
           <a href="/swagger" target="_blank" rel="noopener noreferrer">
-            <Globe />
+            <Globe data-icon="inline-start" aria-hidden="true" />
             Swagger
           </a>
         </Button>
         <Button asChild variant="outline">
           <a href="/knife4j" target="_blank" rel="noopener noreferrer">
-            <Globe />
+            <Globe data-icon="inline-start" aria-hidden="true" />
             Knife4j
           </a>
         </Button>
         <Button asChild variant="outline">
           <a href="/openapi/v1.json" target="_blank" rel="noopener noreferrer">
-            <FileDown />
+            <FileDown data-icon="inline-start" aria-hidden="true" />
             {t('integrations.providers.api_docs.open_json')}
           </a>
         </Button>
@@ -258,7 +258,10 @@ export function ExternalIntegrations({
                   <Textarea name="parameters" maxLength={264} />
                 </Label>
               )}
-              <Button>{t('integrations.providers.preview_send')}</Button>
+              <Button>
+                <Eye data-icon="inline-start" aria-hidden="true" />
+                {t('integrations.providers.preview_send')}
+              </Button>
             </form>
           ) : (
             <div className="panel mt-3">
@@ -294,11 +297,12 @@ export function ExternalIntegrations({
               <div className="actions mt-3">
                 {!draft.attempted ? (
                   <Button type="button" disabled={pending} onClick={commit}>
+                    <Send data-icon="inline-start" aria-hidden="true" />
                     {t('integrations.providers.confirm_send')}
                   </Button>
                 ) : (
                   <Button type="button" variant="outline" disabled={pending} onClick={check}>
-                    <RefreshCw />
+                    <RefreshCw data-icon="inline-start" aria-hidden="true" />
                     {t('integrations.providers.check_status')}
                   </Button>
                 )}
@@ -312,6 +316,7 @@ export function ExternalIntegrations({
                     setError('');
                   }}
                 >
+                  <X data-icon="inline-start" aria-hidden="true" />
                   {t('integrations.providers.close')}
                 </Button>
               </div>

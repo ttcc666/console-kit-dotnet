@@ -2,7 +2,7 @@
 import { Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SecurityStatus } from '@/features/auth';
-import { useTenancyT } from './localization';
+import { useWorkspace } from '@/shared/workspace-context';
 
 /**
  * 展示当前租户概况与可见模块的快捷入口。
@@ -18,7 +18,7 @@ export function TenantOverview({
   security: SecurityStatus;
   pick: (routePath: string) => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const inbox = pages.find((page) => page.componentKey === 'inbox');
   const inboxPath = typeof inbox?.routePath === 'string' ? inbox.routePath : null;
   return (
@@ -28,12 +28,15 @@ export function TenantOverview({
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {(
             [
-              [t('overview.tenant_id'), scope.id],
-              [t('overview.current_role'), scope.owner ? t('role.owner') : t('role.member')],
-              [t('overview.available_pages'), pages.length],
+              [t('tenancy.overview.tenant_id'), scope.id],
               [
-                t('overview.account_security'),
-                security.verified ? t('overview.mfa_verified') : t('overview.password_auth'),
+                t('tenancy.overview.current_role'),
+                scope.owner ? t('tenancy.role.owner') : t('tenancy.role.member'),
+              ],
+              [t('tenancy.overview.available_pages'), pages.length],
+              [
+                t('tenancy.overview.account_security'),
+                security.verified ? t('tenancy.overview.mfa_verified') : t('tenancy.overview.password_auth'),
               ],
             ] as const
           ).map(([label, value]) => (
@@ -46,8 +49,8 @@ export function TenantOverview({
       </div>
       {inboxPath && (
         <Button variant="outline" onClick={() => pick(inboxPath)}>
-          <Inbox className="size-4" />
-          {t('overview.view_inbox')}
+          <Inbox data-icon="inline-start" aria-hidden="true" />
+          {t('tenancy.overview.view_inbox')}
         </Button>
       )}
     </header>

@@ -33,9 +33,9 @@ import { useGeneratedResource } from '@/shared/api/query';
 import { menuNodeLabel, useLocale } from '@/shared/locale';
 import { translateApiError } from '@/shared/i18n';
 import { PageActions } from '@/shared/page-actions';
-import { TranslatorProvider, WorkspaceProvider } from '@/shared/workspace-context';
+import { type Translator, TranslatorProvider, WorkspaceProvider } from '@/shared/workspace-context';
 import { useMatch, useNavigate } from '@tanstack/react-router';
-import { Building2, LogOut, UserRound } from 'lucide-react';
+import { ArrowLeftRight, Building2, LogOut, RefreshCw, UserRound } from 'lucide-react';
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { menuNavigation } from './navigation';
@@ -45,7 +45,7 @@ import { createWorkspaceStore } from './workspace-state';
 
 class PageBoundary extends React.Component<{
   children?: React.ReactNode;
-  t: (key: string) => string;
+  t: Translator;
 }> {
   state = { failed: false };
   /**
@@ -64,6 +64,7 @@ class PageBoundary extends React.Component<{
       <Panel title={this.props.t('shell.page_load_failed.title')}>
         <ErrorAlert>{this.props.t('shell.page_load_failed.description')}</ErrorAlert>
         <Button type="button" variant="outline" onClick={() => location.reload()}>
+          <RefreshCw data-icon="inline-start" aria-hidden="true" />
           {this.props.t('shell.refresh')}
         </Button>
       </Panel>
@@ -92,7 +93,7 @@ function TenantPicker({
   platformPages: ResponseMenuTreeAccessibleItemsItem[];
   choose: (id: string) => void;
   pageLink: (key: string, stay?: boolean) => void;
-  t: (key: string) => string;
+  t: Translator;
 }) {
   return (
     <section className="panel">
@@ -107,7 +108,10 @@ function TenantPicker({
             key={tenantItem.id}
             onClick={() => choose(tenantItem.id)}
           >
-            <strong>{tenantItem.name}</strong>
+            <span className="flex items-center gap-2">
+              <Building2 className="text-primary" aria-hidden="true" />
+              <strong>{tenantItem.name}</strong>
+            </span>
             <span>
               {tenantItem.owner ? t('shell.owner') : t('shell.member')} · {tenantItem.id}
             </span>
@@ -118,11 +122,13 @@ function TenantPicker({
       <div className="actions mt-3">
         {platformPages.some((node) => node.componentKey === 'profile') && (
           <Button type="button" variant="outline" onClick={() => pageLink('profile')}>
+            <UserRound data-icon="inline-start" aria-hidden="true" />
             {t('auth.profile.title')}
           </Button>
         )}
         {platformPages.some((node) => node.componentKey === 'tenants') && (
           <Button type="button" variant="outline" onClick={() => pageLink('tenants')}>
+            <Building2 data-icon="inline-start" aria-hidden="true" />
             {t('shell.platform_tenants')}
           </Button>
         )}
@@ -325,6 +331,7 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
       <Panel title={t('shell.tenant_open_failed')}>
         <FetchState resource={context} />
         <Button type="button" variant="outline" className="mt-3" onClick={() => choose('')}>
+          <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
           {t('shell.switch_tenant')}
         </Button>
       </Panel>
@@ -445,6 +452,7 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
                       location.reload();
                     }}
                   >
+                    <LogOut data-icon="inline-start" aria-hidden="true" />
                     {t('shell.exit_impersonation')}
                   </Button>
                 </div>

@@ -97,7 +97,7 @@ export function FetchState({
           <p>{error.message}</p>
           {!(error instanceof ApiError && [401, 403].includes(error.status)) && (
             <Button type="button" size="sm" className="mt-2" variant="outline" onClick={reload}>
-              <RefreshCw />
+              <RefreshCw data-icon="inline-start" aria-hidden="true" />
               {t('shell.retry')}
             </Button>
           )}

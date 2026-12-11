@@ -1,4 +1,5 @@
 // 展示通知投递批次的状态、详情和重试操作。
+import { Eye, Pencil, RefreshCw, Send } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTenantWorkspace } from '@/shared/workspace-context';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -201,6 +202,7 @@ export function DeliveryCenter({
               setCompose(true);
             }}
           >
+            <Send data-icon="inline-start" aria-hidden="true" />
             {t('integrations.delivery.compose')}
           </Button>
         )
@@ -231,6 +233,7 @@ export function DeliveryCenter({
               />
               <div className="actions mt-4">
                 <Button type="button" disabled={busy} onClick={send}>
+                  <Send data-icon="inline-start" aria-hidden="true" />
                   {t('integrations.delivery.confirm')}
                 </Button>
                 <Button
@@ -239,6 +242,7 @@ export function DeliveryCenter({
                   disabled={busy}
                   onClick={() => setDraft({ ...draft, editing: true })}
                 >
+                  <Pencil data-icon="inline-start" aria-hidden="true" />
                   {t('integrations.delivery.back_edit')}
                 </Button>
               </div>
@@ -296,7 +300,10 @@ export function DeliveryCenter({
                 {t('integrations.content')}
                 <Textarea name="body" required maxLength={2000} defaultValue={draft?.body} />
               </Label>
-              <Button disabled={busy}>{t('integrations.delivery.preview')}</Button>
+              <Button disabled={busy}>
+                <Eye data-icon="inline-start" aria-hidden="true" />
+                {t('integrations.delivery.preview')}
+              </Button>
             </form>
           )}
         </AdminDialog>
@@ -363,6 +370,7 @@ export function DeliveryCenter({
                 </div>
                 {owner && can('retry') && ['failed', 'partial'].includes(current.item.status) && (
                   <Button type="button" className="mt-4" disabled={busy} onClick={retry}>
+                    <RefreshCw data-icon="inline-start" aria-hidden="true" />
                     {t('integrations.delivery.retry')}
                   </Button>
                 )}
@@ -395,6 +403,7 @@ export function DeliveryCenter({
                 setDetail(row.id);
               }}
             >
+              <Eye aria-hidden="true" />
               {t('integrations.view')}
             </DropdownMenuItem>
           </RowActions>,

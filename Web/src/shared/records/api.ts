@@ -161,7 +161,6 @@ export function saveRecord(base: string, key: string, editor: RecordDraft) {
   return update(tenant, id, { ...payload, editVersion });
 }
 
-export const onOff = (value: unknown) => (value ? '启用' : '停用');
 export const showTime = (value: unknown, locale = document.documentElement.lang || 'zh-CN') =>
   value
     ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(

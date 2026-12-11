@@ -12,6 +12,7 @@ import {
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { setApiLocale } from '@/shared/api/client';
+import type { Translator } from '@/shared/workspace-context';
 
 const settingsSchema = z.object({
   locale: z.string(),
@@ -109,21 +110,17 @@ export function useLocale({
 export function menuNodeLabel(
   node: { label: string; labelKey?: string | null; labels?: Record<string, string> | null },
   activeLocale: string,
-  t: (key: string) => string,
+  t: Translator,
 ) {
   const custom = node.labels?.[activeLocale];
   if (custom) return custom;
   return node.labelKey ? t(node.labelKey) : node.label;
 }
 
-export function pageRouteLabel(key: string, t: (key: string) => string) {
+export function pageRouteLabel(key: string, t: Translator) {
   return t(`nav.${key === 'overview' ? 'dashboard' : key}`);
 }
 
-export function pageActionLabel(
-  routeKey: string | null | undefined,
-  actionKey: string,
-  t: (key: string) => string,
-) {
+export function pageActionLabel(routeKey: string | null | undefined, actionKey: string, t: Translator) {
   return routeKey ? t(`pageAction.${routeKey}.${actionKey}`) : actionKey;
 }

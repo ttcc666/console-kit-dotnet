@@ -1,4 +1,5 @@
 // 为成员、角色和部门配置列表及编辑表单。
+import { ArrowLeftRight, Link2, List, ListTree, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import { type ComponentType, useState } from 'react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
@@ -10,7 +11,7 @@ import { AdminDialog, asArray } from '@/shared/admin';
 import { useSchemaForm } from '@/shared/forms/useSchemaForm';
 import { asError } from '@/shared/api/client';
 import { menuNodeLabel } from '@/shared/locale';
-import { useTenantWorkspace, useWorkspace } from '@/shared/workspace-context';
+import { type Translator, useTenantWorkspace, useWorkspace } from '@/shared/workspace-context';
 import { RecordsPage, type RecordFieldsProps } from '@/shared/records/RecordsPage';
 import { recordFields } from '@/shared/records/fields';
 import { splitIds, readGrants, readData, type RecordOptions, type RecordRow } from '@/shared/records/api';
@@ -18,7 +19,6 @@ import { issueInvitation, createInviteSchema, type InviteForm } from './api';
 import { Invitations } from './invitations';
 import { PermissionPreview, OwnershipPanel } from './access';
 import { OrganizationTree, scopeKeys, scopeKeySet } from './OrganizationTree';
-import { useTenancyT } from './localization';
 
 type OptionChoice = { id: string; name: string };
 type MenuNodeChoice = NonNullable<RecordOptions['menuNodes']>[number];
@@ -42,25 +42,29 @@ function positionNames(row: RecordRow) {
 }
 
 function MemberFields({ editor, setEditor, options }: RecordFieldsProps) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const { check, select, multi } = recordFields(editor, setEditor, t);
   return (
     <>
       <p>{String(editor.name ?? '')}</p>
-      {check('active', t('status.enabled'))}
-      {select('department', t('members.department'), options.departments || [])}
-      {multi('positionIds', t('members.positions'), options.positions || [])}
-      {multi('roleIds', t('field.role'), options.roles || [])}
+      {check('active', t('tenancy.status.enabled'))}
+      {select('department', t('tenancy.members.department'), options.departments || [])}
+      {multi('positionIds', t('tenancy.members.positions'), options.positions || [])}
+      {multi('roleIds', t('tenancy.field.role'), options.roles || [])}
     </>
   );
 }
 
-const memberStatus = (row: RecordRow, t: (key: string) => string) =>
-  row.owner ? t('role.owner') : row.active ? t('status.enabled') : t('status.disabled');
+const memberStatus = (row: RecordRow, t: Translator) =>
+  row.owner
+    ? t('tenancy.role.owner')
+    : row.active
+      ? t('tenancy.status.enabled')
+      : t('tenancy.status.disabled');
 
-const memberRecord = (t: (key: string) => string) => ({
+const memberRecord = (t: Translator) => ({
   key: 'members',
-  title: t('records.members.title'),
+  title: t('tenancy.records.members.title'),
   allowCreate: false,
   Fields: MemberFields as ComponentType<RecordFieldsProps>,
   prepare: (row: RecordRow | null) => ({
@@ -72,13 +76,13 @@ const memberRecord = (t: (key: string) => string) => ({
   }),
   columns: [
     {
-      label: t('members.account_status'),
+      label: t('tenancy.members.account_status'),
       cell: (r: RecordRow) => <Badge variant="outline">{memberStatus(r, t)}</Badge>,
     },
-    { label: t('field.department'), cell: (r: RecordRow) => String(r.departmentName ?? '—') },
-    { label: t('members.positions'), cell: (r: RecordRow) => positionNames(r).join('、') },
+    { label: t('tenancy.field.department'), cell: (r: RecordRow) => String(r.departmentName ?? '—') },
+    { label: t('tenancy.members.positions'), cell: (r: RecordRow) => positionNames(r).join('、') },
     {
-      label: t('field.role'),
+      label: t('tenancy.field.role'),
       cell: (r: RecordRow) =>
         asArray<OptionChoice>(r.roles)
           .map((role) => role.name)
@@ -86,11 +90,11 @@ const memberRecord = (t: (key: string) => string) => ({
     },
   ],
   details: (r: RecordRow) => [
-    [t('members.account_status'), memberStatus(r, t)],
-    [t('field.department'), String(r.departmentName ?? '—')],
-    [t('members.positions'), positionNames(r).join('、')],
+    [t('tenancy.members.account_status'), memberStatus(r, t)],
+    [t('tenancy.field.department'), String(r.departmentName ?? '—')],
+    [t('tenancy.members.positions'), positionNames(r).join('、')],
     [
-      t('field.role'),
+      t('tenancy.field.role'),
       asArray<OptionChoice>(r.roles)
         .map((x) => x.name)
         .join('、'),
@@ -107,7 +111,7 @@ function InviteDialog({
   refresh: () => void;
   onClose: () => void;
 }) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
@@ -133,23 +137,26 @@ function InviteDialog({
 
   return (
     <AdminDialog
-      title={t('members.generate_invite')}
-      description={t('members.invite_warning')}
+      title={t('tenancy.members.generate_invite')}
+      description={t('tenancy.members.invite_warning')}
       busy={busy}
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       <form noValidate onSubmit={handleSubmit(submit)}>
         <Label>
-          {t('field.member_email')}
+          {t('tenancy.field.member_email')}
           <Input {...register('email')} type="email" aria-invalid={!!errors.email} />
         </Label>
         {errors.email?.message && <ErrorAlert>{errors.email.message}</ErrorAlert>}
-        <Button disabled={busy}>{t('action.generate')}</Button>
+        <Button disabled={busy}>
+          <Link2 data-icon="inline-start" aria-hidden="true" />
+          {t('tenancy.action.generate')}
+        </Button>
       </form>
       {url && (
         <Label>
-          {t('members.invite_link_expiration')}
+          {t('tenancy.members.invite_link_expiration')}
           <Input readOnly value={url} onFocus={(e) => e.target.select()} />
         </Label>
       )}
@@ -163,7 +170,6 @@ function InviteDialog({
 export function MembersPage() {
   const { base, heading, editable, nav, security, refreshSecurity, t, refreshNavigation } =
     useTenantWorkspace();
-  const local = (key: string, args?: Record<string, unknown>) => t(`tenancy.${key}`, args);
   const [dialog, setDialog] = useState<
     ({ kind: 'invite' | 'owner' | 'invitations' } | { kind: 'preview'; member: RecordRow }) | null
   >(null);
@@ -172,7 +178,7 @@ export function MembersPage() {
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={memberRecord(local)}
+      record={memberRecord(t)}
       hasEditOptions
       onSaved={refreshNavigation}
       toolbar={({ refresh, revision }) => (
@@ -181,16 +187,19 @@ export function MembersPage() {
             <div className="actions">
               {editable && (
                 <Button type="button" onClick={() => setDialog({ kind: 'invite' })}>
-                  {local('members.invite')}
+                  <UserPlus data-icon="inline-start" aria-hidden="true" />
+                  {t('tenancy.members.invite')}
                 </Button>
               )}
               {nav.owner && (
                 <>
                   <Button variant="outline" onClick={() => setDialog({ kind: 'owner' })}>
-                    {local('members.transfer_owner')}
+                    <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.members.transfer_owner')}
                   </Button>
                   <Button variant="outline" onClick={() => setDialog({ kind: 'invitations' })}>
-                    {local('members.manage_invitations')}
+                    <Mail data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.members.manage_invitations')}
                   </Button>
                 </>
               )}
@@ -211,7 +220,8 @@ export function MembersPage() {
       rowActions={(row) =>
         nav.owner && (
           <DropdownMenuItem onSelect={() => setDialog({ kind: 'preview', member: row })}>
-            {local('access.view_effective_permissions')}
+            <ShieldCheck aria-hidden="true" />
+            {t('tenancy.access.view_effective_permissions')}
           </DropdownMenuItem>
         )
       }
@@ -220,8 +230,7 @@ export function MembersPage() {
 }
 
 function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
-  const { locale } = useWorkspace();
-  const t = useTenancyT();
+  const { locale, t } = useWorkspace();
   const { name, multi, set } = recordFields(editor, setEditor, t);
   const nodes = options.menuNodes ?? [];
   const nodeIds = splitIds(editor.nodeIds);
@@ -270,7 +279,7 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
         onChange={(event) => toggle(node, event.target.checked)}
       />
       {choiceLabel(node)}
-      {!node.enabled && t('status.disabled_parenthesized')}
+      {!node.enabled && t('tenancy.status.disabled_parenthesized')}
     </Label>
   );
 
@@ -278,7 +287,7 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
     <>
       {name()}
       <fieldset>
-        <legend>{t('role_fields.menus_buttons')}</legend>
+        <legend>{t('tenancy.role_fields.menus_buttons')}</legend>
         {nodeIds
           .filter((id) => !nodes.some((node) => node.id === id))
           .map((id) => (
@@ -292,7 +301,7 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
                   )
                 }
               />
-              {t('role_fields.invalid_grant', { id: id })}
+              {t('tenancy.role_fields.invalid_grant', { id: id })}
             </Label>
           ))}
         {nodes
@@ -307,11 +316,11 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
       {grants.length > 0 &&
         multi(
           'retainedGrants',
-          t('role_fields.retained_grants'),
+          t('tenancy.role_fields.retained_grants'),
           grants.map((key) => ({ id: key, name: key })),
         )}
       <Label>
-        {t('role_fields.directory_scope')}
+        {t('tenancy.role_fields.directory_scope')}
         <FieldSelect
           value={dataScope}
           onChange={(e) =>
@@ -329,20 +338,20 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
             .filter((key) => key !== 'union')
             .map((key) => (
               <FieldOption key={key} value={key}>
-                {t(`scope.${key}`)}
+                {t(`tenancy.scope.${key}`)}
               </FieldOption>
             ))}
         </FieldSelect>
       </Label>
       {dataScope === 'custom' &&
-        multi('dataDepartmentIds', t('role_fields.visible_departments'), options.departments || [])}
+        multi('dataDepartmentIds', t('tenancy.role_fields.visible_departments'), options.departments || [])}
     </>
   );
 }
 
-const roleRecord = (t: (key: string) => string) => ({
+const roleRecord = (t: Translator) => ({
   key: 'roles',
-  title: t('records.roles.title'),
+  title: t('tenancy.records.roles.title'),
   Fields: RoleFields as ComponentType<RecordFieldsProps>,
   prepare: (r: RecordRow | null) => ({
     name: r?.name ?? '',
@@ -354,27 +363,27 @@ const roleRecord = (t: (key: string) => string) => ({
   }),
   columns: [
     {
-      label: t('role_fields.directory_scope'),
+      label: t('tenancy.role_fields.directory_scope'),
       cell: (r: RecordRow) =>
         scopeKeySet.has(String(r.dataScope ?? ''))
-          ? t(`scope.${String(r.dataScope ?? '')}`)
+          ? t(`tenancy.scope.${String(r.dataScope ?? '')}`)
           : String(r.dataScope ?? '') || '—',
     },
     {
-      label: t('role_fields.visible_departments'),
+      label: t('tenancy.role_fields.visible_departments'),
       cell: (r: RecordRow, o: RecordOptions) => names(o, 'departments', r.dataDepartmentIds),
     },
   ],
   details: (r: RecordRow, o: RecordOptions) => [
     [
-      t('role_fields.directory_scope'),
+      t('tenancy.role_fields.directory_scope'),
       scopeKeySet.has(String(r.dataScope ?? ''))
-        ? t(`scope.${String(r.dataScope ?? '')}`)
+        ? t(`tenancy.scope.${String(r.dataScope ?? '')}`)
         : String(r.dataScope ?? '') || '—',
     ],
-    [t('role_fields.visible_departments'), names(o, 'departments', r.dataDepartmentIds)],
-    [t('role_fields.menus_buttons'), names(o, 'menuNodes', r.nodeIds)],
-    [t('role_fields.retained_grants'), readGrants(r.grants).join('、')],
+    [t('tenancy.role_fields.visible_departments'), names(o, 'departments', r.dataDepartmentIds)],
+    [t('tenancy.role_fields.menus_buttons'), names(o, 'menuNodes', r.nodeIds)],
+    [t('tenancy.role_fields.retained_grants'), readGrants(r.grants).join('、')],
   ],
 });
 
@@ -383,11 +392,10 @@ const roleRecord = (t: (key: string) => string) => ({
  */
 export function RolesPage() {
   const { base, heading, editable, nav, t, refreshNavigation } = useTenantWorkspace();
-  const local = (key: string, args?: Record<string, unknown>) => t(`tenancy.${key}`, args);
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={roleRecord(local)}
+      record={roleRecord(t)}
       onSaved={refreshNavigation}
       grants={nav.grants}
     />
@@ -395,23 +403,23 @@ export function RolesPage() {
 }
 
 function DepartmentFields({ editor, setEditor, options }: RecordFieldsProps) {
-  const t = useTenancyT();
+  const { t } = useWorkspace();
   const { name, select } = recordFields(editor, setEditor, t);
   return (
     <>
       {name()}
       {select(
         'parent',
-        t('departments.parent'),
+        t('tenancy.departments.parent'),
         (options.departments || []).filter((x) => x.id !== editor.id),
       )}
     </>
   );
 }
 
-const departmentRecord = (t: (key: string) => string) => ({
+const departmentRecord = (t: Translator) => ({
   key: 'departments',
-  title: t('records.departments.title'),
+  title: t('tenancy.records.departments.title'),
   Fields: DepartmentFields as ComponentType<RecordFieldsProps>,
   prepare: (r: RecordRow | null) => ({
     name: r?.name ?? '',
@@ -419,13 +427,13 @@ const departmentRecord = (t: (key: string) => string) => ({
   }),
   columns: [
     {
-      label: t('departments.parent'),
+      label: t('tenancy.departments.parent'),
       cell: (r: RecordRow, o: RecordOptions) =>
-        names(o, 'departments', readData(r).parent) || t('departments.top_level'),
+        names(o, 'departments', readData(r).parent) || t('tenancy.departments.top_level'),
     },
   ],
   details: (r: RecordRow, o: RecordOptions) => [
-    [t('departments.parent'), names(o, 'departments', readData(r).parent) || '—'],
+    [t('tenancy.departments.parent'), names(o, 'departments', readData(r).parent) || '—'],
   ],
 });
 
@@ -434,23 +442,27 @@ const departmentRecord = (t: (key: string) => string) => ({
  */
 export function DepartmentsPage() {
   const { base, heading, editable, t } = useTenantWorkspace();
-  const local = (key: string, args?: Record<string, unknown>) => t(`tenancy.${key}`, args);
   const [view, setView] = useState<'tree' | 'list'>('tree');
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={departmentRecord(local)}
+      record={departmentRecord(t)}
       showList={view === 'list'}
       above={({ edit, revision }) => (
         <>
-          <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={local('departments.view_mode')}>
+          <div
+            className="mb-6 flex flex-wrap gap-2"
+            role="group"
+            aria-label={t('tenancy.departments.view_mode')}
+          >
             <Button
               type="button"
               variant={view === 'tree' ? 'default' : 'outline'}
               aria-pressed={view === 'tree'}
               onClick={() => setView('tree')}
             >
-              {local('departments.tree_view')}
+              <ListTree data-icon="inline-start" aria-hidden="true" />
+              {t('tenancy.departments.tree_view')}
             </Button>
             <Button
               type="button"
@@ -458,7 +470,8 @@ export function DepartmentsPage() {
               aria-pressed={view === 'list'}
               onClick={() => setView('list')}
             >
-              {local('departments.list_view')}
+              <List data-icon="inline-start" aria-hidden="true" />
+              {t('tenancy.departments.list_view')}
             </Button>
           </div>
           {view === 'tree' && <OrganizationTree {...{ base, edit, revision }} />}

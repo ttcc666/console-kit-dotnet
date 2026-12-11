@@ -85,7 +85,7 @@ export function OnlineUsers({
       description={t('realtime.online_sessions_description')}
       action={
         <Button type="button" size="sm" variant="outline" onClick={resource.reload}>
-          <RefreshCw />
+          <RefreshCw data-icon="inline-start" aria-hidden="true" />
           {t('realtime.refresh')}
         </Button>
       }
@@ -148,7 +148,7 @@ export function OnlineUsers({
                       setRemove(row);
                     }}
                   >
-                    <LogOut />
+                    <LogOut aria-hidden="true" />
                     {t('realtime.force_sign_out')}
                   </DropdownMenuItem>
                 </RowActions>

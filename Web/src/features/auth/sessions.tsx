@@ -1,3 +1,4 @@
+import { LogOut } from 'lucide-react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
   RowActions,
@@ -15,6 +16,7 @@ import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { useState } from 'react';
 import { ErrorAlert, StatusAlert } from '@/components/console-fields';
+import type { Translator } from '@/shared/workspace-context';
 import { fetchSessions, revokeUserSession, type SessionItem } from './api';
 
 /**
@@ -23,13 +25,7 @@ import { fetchSessions, revokeUserSession, type SessionItem } from './api';
  * @param props.onSignedOut - 撤销当前会话后清理本地身份的回调。
  * @returns 传给 React 渲染的界面内容。
  */
-export function Sessions({
-  onSignedOut,
-  t,
-}: {
-  onSignedOut: () => Promise<void>;
-  t: (key: string) => string;
-}) {
+export function Sessions({ onSignedOut, t }: { onSignedOut: () => Promise<void>; t: Translator }) {
   const [confirm, setConfirm] = useState<string | null>(null),
     [pending, setPending] = useState(false),
     [info, setInfo] = useState('');
@@ -101,6 +97,7 @@ export function Sessions({
           ) : (
             <RowActions name={row.client || t('auth.sessions.current')}>
               <DropdownMenuItem disabled={pending} onSelect={() => setConfirm(row.id)}>
+                <LogOut aria-hidden="true" />
                 {row.current ? t('auth.sessions.logout_current') : t('auth.sessions.revoke')}
               </DropdownMenuItem>
             </RowActions>

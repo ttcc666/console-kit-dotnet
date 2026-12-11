@@ -1,4 +1,5 @@
 // 根据会话加载结果决定显示认证页面还是已登录工作区。
+import { ArrowLeft, Check, LogOut, Rocket, X } from 'lucide-react';
 import { useRouter } from '@tanstack/react-router';
 import { useState, type ReactNode, type FormEvent } from 'react';
 import { AuthLayout } from './auth-layout';
@@ -132,6 +133,7 @@ export function SessionGate({
           <b>{t('auth.save_recovery_codes')}</b>
           <pre className="secret">{session.recoveryCodes.join('\n')}</pre>
           <Button type="button" onClick={() => setRecoveryCodes(null)}>
+            <Check data-icon="inline-start" aria-hidden="true" />
             {t('auth.recovery_codes_saved')}
           </Button>
         </section>
@@ -159,8 +161,12 @@ export function SessionGate({
           </Label>
         )}
         <div className="flex flex-wrap gap-3">
-          <Button disabled={pending}>{t('auth.invitation.accept')}</Button>
+          <Button disabled={pending}>
+            <Check data-icon="inline-start" aria-hidden="true" />
+            {t('auth.invitation.accept')}
+          </Button>
           <Button variant="outline" type="button" onClick={clearTokens}>
+            <X data-icon="inline-start" aria-hidden="true" />
             {t('auth.invitation.cancel')}
           </Button>
         </div>
@@ -204,6 +210,7 @@ export function SessionGate({
               }}
               disabled={pending}
             >
+              <LogOut data-icon="inline-start" aria-hidden="true" />
               {t('auth.logout')}
             </Button>
           )}
@@ -228,7 +235,10 @@ export function SessionGate({
           {authScreen && !invite && !onboarding && !resetToken && intent.path.startsWith('/auth/') && (
             <section>
               <ErrorAlert>{t('auth.missing_token')}</ErrorAlert>
-              <Button onClick={clearTokens}>{t('auth.back')}</Button>
+              <Button onClick={clearTokens}>
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                {t('auth.back')}
+              </Button>
             </section>
           )}
           {invitation}
@@ -251,7 +261,10 @@ export function SessionGate({
                       />
                     </Label>
                   )}
-                  <Button disabled={pending}>{t('auth.onboarding.claim')}</Button>
+                  <Button disabled={pending}>
+                    <Check data-icon="inline-start" aria-hidden="true" />
+                    {t('auth.onboarding.claim')}
+                  </Button>
                 </form>
               ) : (
                 <>
@@ -269,6 +282,7 @@ export function SessionGate({
                     disabled={pending || !security?.enrolled || !security?.recent}
                     onClick={finish}
                   >
+                    <Rocket data-icon="inline-start" aria-hidden="true" />
                     {t('auth.onboarding.activate')}
                   </Button>
                 </>
@@ -280,6 +294,7 @@ export function SessionGate({
                 disabled={pending}
                 onClick={clearTokens}
               >
+                <X data-icon="inline-start" aria-hidden="true" />
                 {t('auth.onboarding.close')}
               </Button>
             </section>

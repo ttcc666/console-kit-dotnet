@@ -21,7 +21,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useTenantWorkspace } from '@/shared/workspace-context';
 import { fetchAnnouncements, removeAnnouncement, saveAnnouncement, type Announcement } from './api';
 
@@ -99,7 +99,7 @@ export function Announcements({
               setEditing({});
             }}
           >
-            <Plus />
+            <Plus data-icon="inline-start" aria-hidden="true" />
             {t('realtime.publish_announcement')}
           </Button>
         )
@@ -138,8 +138,16 @@ export function Announcements({
               <Textarea required name="body" rows={6} maxLength={5000} defaultValue={editing.body} />
             </Label>
             <div className="actions">
-              <Button disabled={pending}>{editing.id ? t('realtime.save') : t('realtime.publish')}</Button>
+              <Button disabled={pending}>
+                {editing.id ? (
+                  <Save data-icon="inline-start" aria-hidden="true" />
+                ) : (
+                  <Send data-icon="inline-start" aria-hidden="true" />
+                )}
+                {editing.id ? t('realtime.save') : t('realtime.publish')}
+              </Button>
               <Button type="button" variant="outline" onClick={() => setEditing(null)} disabled={pending}>
+                <X data-icon="inline-start" aria-hidden="true" />
                 {t('realtime.cancel')}
               </Button>
             </div>
@@ -165,7 +173,10 @@ export function Announcements({
           row.title,
           timestamp(row.at),
           <RowActions name={row.title}>
-            <DropdownMenuItem onSelect={() => setDetail(row)}>{t('realtime.view')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetail(row)}>
+              <Eye aria-hidden="true" />
+              {t('realtime.view')}
+            </DropdownMenuItem>
             {editable && can('edit') && (
               <DropdownMenuItem
                 onSelect={() => {
@@ -175,6 +186,7 @@ export function Announcements({
                 }}
                 aria-label={t('realtime.edit_announcement', { title: row.title })}
               >
+                <Pencil aria-hidden="true" />
                 {t('realtime.edit')}
               </DropdownMenuItem>
             )}
@@ -187,7 +199,7 @@ export function Announcements({
                 }}
                 aria-label={t('realtime.delete_announcement', { title: row.title })}
               >
-                <Trash2 />
+                <Trash2 aria-hidden="true" />
                 {t('realtime.delete')}
               </DropdownMenuItem>
             )}

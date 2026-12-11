@@ -1,4 +1,5 @@
 // 展示租户受限成员目录和平台用户全局目录。
+import { RotateCcw, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -64,7 +65,10 @@ export function Directory({ base }: { base: string }) {
           </Label>
         )}
         <div className="actions">
-          <Button>{t('tenancy.action.filter')}</Button>
+          <Button>
+            <Search data-icon="inline-start" aria-hidden="true" />
+            {t('tenancy.action.filter')}
+          </Button>
           <Button
             type="reset"
             variant="outline"
@@ -73,6 +77,7 @@ export function Directory({ base }: { base: string }) {
               setPage(1);
             }}
           >
+            <RotateCcw data-icon="inline-start" aria-hidden="true" />
             {t('tenancy.action.clear')}
           </Button>
         </div>

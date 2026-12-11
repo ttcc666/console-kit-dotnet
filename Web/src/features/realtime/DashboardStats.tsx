@@ -4,7 +4,7 @@ import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
-import { RefreshCw } from 'lucide-react';
+import { Mail, Megaphone, RefreshCw, Shield, Users, Wifi } from 'lucide-react';
 import { fetchDashboardStats } from './api';
 import { useTenantWorkspace } from '@/shared/workspace-context';
 
@@ -18,11 +18,11 @@ export function DashboardStats({ base, revision }: { base: string; revision: num
   );
   const info = resource.data;
   const cards = [
-    [t('realtime.members'), 'members'],
-    [t('realtime.roles'), 'roles'],
-    [t('realtime.online'), 'online'],
-    [t('realtime.announcements'), 'announcements'],
-    [t('realtime.unread'), 'unread'],
+    [t('realtime.members'), 'members', Users],
+    [t('realtime.roles'), 'roles', Shield],
+    [t('realtime.online'), 'online', Wifi],
+    [t('realtime.announcements'), 'announcements', Megaphone],
+    [t('realtime.unread'), 'unread', Mail],
   ] as const;
   const visibleCards = cards.filter(([, key]) => info?.[key] != null);
   const days = info?.days ?? [];
@@ -32,7 +32,7 @@ export function DashboardStats({ base, revision }: { base: string; revision: num
       title={info?.title || t('realtime.dashboard.title')}
       action={
         <Button type="button" variant="outline" size="sm" onClick={resource.reload}>
-          <RefreshCw />
+          <RefreshCw data-icon="inline-start" aria-hidden="true" />
           {t('realtime.refresh')}
         </Button>
       }
@@ -40,10 +40,13 @@ export function DashboardStats({ base, revision }: { base: string; revision: num
       <FetchState resource={resource}>
         {visibleCards.length > 0 ? (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
-            {visibleCards.map(([label, key]) => (
+            {visibleCards.map(([label, key, Icon]) => (
               <Card key={key} className="gap-3 py-4">
                 <CardHeader className="px-4">
-                  <CardDescription>{label}</CardDescription>
+                  <CardDescription className="flex items-center gap-1.5">
+                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                    {label}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="px-4 text-2xl font-semibold tabular-nums">
                   {new Intl.NumberFormat(locale.activeLocale).format(Number(info?.[key]))}

@@ -1,4 +1,5 @@
 // 分页展示配置版本，并处理选择历史版本后的回滚操作。
+import { Eye, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert, StatusAlert } from '@/components/console-fields';
@@ -148,6 +149,7 @@ export function ConfigHistory({
                 if (data) setSelected({ item, expected: data.currentVersion });
               }}
             >
+              <Eye aria-hidden="true" />
               {t('configuration.common.viewVersion')}
             </DropdownMenuItem>
           </RowActions>,
@@ -184,6 +186,7 @@ export function ConfigHistory({
             />
           ) : (
             <Button type="button" variant="outline" onClick={() => setSelected(null)}>
+              <X data-icon="inline-start" aria-hidden="true" />
               {t('configuration.common.close')}
             </Button>
           )}

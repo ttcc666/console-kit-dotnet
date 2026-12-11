@@ -1,6 +1,6 @@
 // 提供浅色、深色及跟随系统主题的切换入口。
 import { useEffect } from 'react'
-import { Check, Moon, Sun } from 'lucide-react'
+import { Check, Monitor, Moon, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTheme } from '@/context/theme-provider'
 import { Button } from '@/components/ui/button'
@@ -38,6 +38,7 @@ export function ThemeSwitch({ t }: { t: WorkspaceValue['t'] }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
         <DropdownMenuItem onClick={() => setTheme('light')}>
+          <Sun aria-hidden="true" />
           {t('shell.theme_light')}{' '}
           <Check
             size={14}
@@ -45,6 +46,7 @@ export function ThemeSwitch({ t }: { t: WorkspaceValue['t'] }) {
           />
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme('dark')}>
+          <Moon aria-hidden="true" />
           {t('shell.theme_dark')}
           <Check
             size={14}
@@ -52,6 +54,7 @@ export function ThemeSwitch({ t }: { t: WorkspaceValue['t'] }) {
           />
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme('system')}>
+          <Monitor aria-hidden="true" />
           {t('shell.theme_system')}
           <Check
             size={14}

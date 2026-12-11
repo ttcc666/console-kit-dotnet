@@ -1,3 +1,4 @@
+import { Building2, CheckCheck, Link2, Pencil, Plus, Save, Trash2, Unlink, X } from 'lucide-react';
 import { useState } from 'react';
 import {
   AdminDialog,
@@ -28,7 +29,6 @@ import {
   unbindPackageTenants,
   type TenantPackageItem,
 } from './api';
-import { useTenancyT } from './localization';
 import { menuNodeLabel } from '@/shared/locale';
 import { useWorkspace } from '@/shared/workspace-context';
 
@@ -46,8 +46,7 @@ type PackageDraft = {
 };
 
 export default function TenantPackagesPage() {
-  const { locale } = useWorkspace();
-  const t = useTenancyT();
+  const { locale, t } = useWorkspace();
   const [page, setPage] = useState(1);
   const search = usePageSearch(page, setPage);
   const [editor, setEditor] = useState<PackageDraft | null>(null);
@@ -82,7 +81,7 @@ export default function TenantPackagesPage() {
       setNotice(msg);
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('error.operation_failed'));
+      setError(e instanceof Error ? e.message : t('tenancy.error.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -115,8 +114,8 @@ export default function TenantPackagesPage() {
 
   return (
     <Panel
-      title={t('packages.title')}
-      description={t('packages.description')}
+      title={t('tenancy.packages.title')}
+      description={t('tenancy.packages.description')}
       action={
         <Button
           type="button"
@@ -135,7 +134,8 @@ export default function TenantPackagesPage() {
             });
           }}
         >
-          {t('packages.create')}
+          <Plus data-icon="inline-start" aria-hidden="true" />
+          {t('tenancy.packages.create')}
         </Button>
       }
     >
@@ -143,27 +143,29 @@ export default function TenantPackagesPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
 
       <RecordsTable
-        toolbar={<PageSearch search={search} label={t('packages.search')} />}
+        toolbar={<PageSearch search={search} label={t('tenancy.packages.search')} />}
         resource={resource}
-        name={t('packages.title')}
-        emptyText={t('packages.empty')}
+        name={t('tenancy.packages.title')}
+        emptyText={t('tenancy.packages.empty')}
         headers={[
-          t('field.name'),
-          t('packages.code'),
-          t('lifecycle.member_limit_short'),
-          t('packages.menu_count'),
-          t('packages.tenant_count'),
-          t('field.status'),
-          t('field.actions'),
+          t('tenancy.field.name'),
+          t('tenancy.packages.code'),
+          t('tenancy.lifecycle.member_limit_short'),
+          t('tenancy.packages.menu_count'),
+          t('tenancy.packages.tenant_count'),
+          t('tenancy.field.status'),
+          t('tenancy.field.actions'),
         ]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           row.name,
           row.code,
-          row.maxMembers ?? t('value.unlimited'),
+          row.maxMembers ?? t('tenancy.value.unlimited'),
           row.menuNodeIds.length,
           row.tenantIds.length,
-          <Badge variant="outline">{row.enabled ? t('status.enabled') : t('status.disabled')}</Badge>,
+          <Badge variant="outline">
+            {row.enabled ? t('tenancy.status.enabled') : t('tenancy.status.disabled')}
+          </Badge>,
           <RowActions name={row.name}>
             <DropdownMenuItem
               onSelect={() => {
@@ -177,7 +179,8 @@ export default function TenantPackagesPage() {
                 });
               }}
             >
-              {t('packages.edit_menu_permissions')}
+              <Pencil aria-hidden="true" />
+              {t('tenancy.packages.edit_menu_permissions')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
@@ -186,7 +189,8 @@ export default function TenantPackagesPage() {
                 setSelectedTenants(row.tenantIds);
               }}
             >
-              {t('packages.manage_tenants')}
+              <Building2 aria-hidden="true" />
+              {t('tenancy.packages.manage_tenants')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
@@ -194,7 +198,8 @@ export default function TenantPackagesPage() {
                 setRemoving(row);
               }}
             >
-              {t('packages.delete')}
+              <Trash2 aria-hidden="true" />
+              {t('tenancy.packages.delete')}
             </DropdownMenuItem>
           </RowActions>,
         ]}
@@ -203,7 +208,7 @@ export default function TenantPackagesPage() {
 
       {editor && (
         <AdminDialog
-          title={editor.isNew ? t('packages.create_title') : t('packages.edit_title')}
+          title={editor.isNew ? t('tenancy.packages.create_title') : t('tenancy.packages.edit_title')}
           wide
           busy={busy}
           onClose={() => setEditor(null)}
@@ -227,13 +232,13 @@ export default function TenantPackagesPage() {
                   await saveTenantPackage(editor.isNew ? null : (editor.id ?? null), body);
                   setEditor(null);
                 },
-                editor.isNew ? t('packages.created') : t('packages.updated'),
+                editor.isNew ? t('tenancy.packages.created') : t('tenancy.packages.updated'),
               );
             }}
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Label>
-                {t('packages.code')}
+                {t('tenancy.packages.code')}
                 <Input
                   required
                   maxLength={40}
@@ -242,7 +247,7 @@ export default function TenantPackagesPage() {
                 />
               </Label>
               <Label>
-                {t('field.tenant_name')}
+                {t('tenancy.field.tenant_name')}
                 <Input
                   required
                   maxLength={100}
@@ -251,7 +256,7 @@ export default function TenantPackagesPage() {
                 />
               </Label>
               <Label>
-                {t('lifecycle.member_limit')}
+                {t('tenancy.lifecycle.member_limit')}
                 <Input
                   type="number"
                   min={1}
@@ -261,7 +266,7 @@ export default function TenantPackagesPage() {
                 />
               </Label>
               <Label>
-                {t('field.description')}
+                {t('tenancy.field.description')}
                 <Input
                   maxLength={240}
                   value={editor.description ?? ''}
@@ -272,7 +277,7 @@ export default function TenantPackagesPage() {
             <div>
               <div className="mb-1 flex items-center justify-between text-sm font-medium">
                 <span>
-                  {t('packages.menu_permissions_count', { count: String(editor.menuNodeIds.length) })}
+                  {t('tenancy.packages.menu_permissions_count', { count: String(editor.menuNodeIds.length) })}
                 </span>
                 <div className="flex gap-1">
                   <Button
@@ -281,7 +286,8 @@ export default function TenantPackagesPage() {
                     variant="outline"
                     onClick={() => setEditor({ ...editor, menuNodeIds: menuTreeNodes.map((n) => n.id) })}
                   >
-                    {t('action.select_all')}
+                    <CheckCheck data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.action.select_all')}
                   </Button>
                   <Button
                     type="button"
@@ -289,7 +295,8 @@ export default function TenantPackagesPage() {
                     variant="outline"
                     onClick={() => setEditor({ ...editor, menuNodeIds: [] })}
                   >
-                    {t('action.clear')}
+                    <X data-icon="inline-start" aria-hidden="true" />
+                    {t('tenancy.action.clear')}
                   </Button>
                 </div>
               </div>
@@ -314,10 +321,10 @@ export default function TenantPackagesPage() {
                     <span>{menuNodeLabel(node, locale.activeLocale, t)}</span>
                     <Badge variant="outline" className="text-[10px]">
                       {node.kind === 'directory'
-                        ? t('field.directory')
+                        ? t('tenancy.field.directory')
                         : node.kind === 'button'
-                          ? t('field.button')
-                          : t('field.menu')}
+                          ? t('tenancy.field.button')
+                          : t('tenancy.field.menu')}
                     </Badge>
                   </Label>
                 ))}
@@ -330,7 +337,7 @@ export default function TenantPackagesPage() {
                     checked={editor.enabled}
                     onChange={(e) => setEditor({ ...editor, enabled: e.target.checked })}
                   />
-                  {t('status.enabled')}
+                  {t('tenancy.status.enabled')}
                 </Label>
                 {!editor.isNew && editor.tenantIds.length > 0 && (
                   <Label className="check relative">
@@ -338,12 +345,13 @@ export default function TenantPackagesPage() {
                       checked={editor.syncBoundMaxMembers}
                       onChange={(e) => setEditor({ ...editor, syncBoundMaxMembers: e.target.checked })}
                     />
-                    {t('packages.sync_bound_limit', { count: String(editor.tenantIds.length) })}
+                    {t('tenancy.packages.sync_bound_limit', { count: String(editor.tenantIds.length) })}
                   </Label>
                 )}
               </div>
               <Button type="submit" disabled={busy}>
-                {t('action.save')}
+                <Save data-icon="inline-start" aria-hidden="true" />
+                {t('tenancy.action.save')}
               </Button>
             </div>
           </form>
@@ -352,7 +360,7 @@ export default function TenantPackagesPage() {
 
       {bindPkg && (
         <AdminDialog
-          title={t('packages.manage_tenants_title', { name: bindPkg.name })}
+          title={t('tenancy.packages.manage_tenants_title', { name: bindPkg.name })}
           busy={busy}
           onClose={() => setBindPkg(null)}
         >
@@ -382,10 +390,11 @@ export default function TenantPackagesPage() {
                 act(async () => {
                   await bindPackageTenants(bindPkg.id, selectedTenants);
                   setBindPkg(null);
-                }, t('packages.tenants_added'))
+                }, t('tenancy.packages.tenants_added'))
               }
             >
-              {t('packages.bind_selected')}
+              <Link2 data-icon="inline-start" aria-hidden="true" />
+              {t('tenancy.packages.bind_selected')}
             </Button>
             <Button
               type="button"
@@ -395,10 +404,11 @@ export default function TenantPackagesPage() {
                 act(async () => {
                   await unbindPackageTenants(bindPkg.id, selectedTenants);
                   setBindPkg(null);
-                }, t('packages.tenants_removed'))
+                }, t('tenancy.packages.tenants_removed'))
               }
             >
-              {t('packages.unbind_selected')}
+              <Unlink data-icon="inline-start" aria-hidden="true" />
+              {t('tenancy.packages.unbind_selected')}
             </Button>
           </div>
         </AdminDialog>
@@ -406,8 +416,8 @@ export default function TenantPackagesPage() {
 
       {removing && (
         <ConfirmDialog
-          title={t('packages.delete_title', { name: removing.name })}
-          description={t('packages.delete_description')}
+          title={t('tenancy.packages.delete_title', { name: removing.name })}
+          description={t('tenancy.packages.delete_description')}
           busy={busy}
           error={error}
           onClose={() => setRemoving(null)}
@@ -415,7 +425,7 @@ export default function TenantPackagesPage() {
             act(async () => {
               await removeTenantPackage(removing.id);
               setRemoving(null);
-            }, t('packages.deleted'))
+            }, t('tenancy.packages.deleted'))
           }
         />
       )}
