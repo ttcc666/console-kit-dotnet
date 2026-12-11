@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import * as api from './api';
 import { ApiError, asError } from '@/shared/api/client';
+import { translateApiError } from '@/shared/i18n';
 import { resetApiQueries } from '@/shared/api/query';
 
 /**
@@ -15,7 +16,7 @@ export function useSession() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null),
     [landingTenant, setLandingTenant] = useState('');
   const [error, setError] = useState(
-    new URLSearchParams(location.search).has('authError') ? '单点登录未完成。请确认身份已绑定。' : '',
+    new URLSearchParams(location.search).has('authError') ? translateApiError('sso_incomplete', 0) : '',
   );
   const [info, setInfo] = useState(''),
     [pending, setPending] = useState(false);
@@ -82,7 +83,7 @@ export function useSession() {
      */
     function ended(e: Event) {
       clear();
-      setError((e as CustomEvent<string>).detail || '登录会话已过期，请重新登录。');
+      setError((e as CustomEvent<string>).detail || translateApiError('session_expired', 401));
       api.sessionOptions().catch(() => {});
     }
     /**

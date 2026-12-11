@@ -1,5 +1,6 @@
 // 展示通知投递批次的状态、详情和重试操作。
 import { type FormEvent, useState } from 'react';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { usePageActions } from '@/shared/page-actions';
 import {
@@ -33,21 +34,6 @@ import {
 
 type AudienceKind = 'user' | 'role' | 'department' | 'all';
 
-const audienceNames: Record<AudienceKind, string> = {
-  user: '单个成员',
-  role: '角色成员',
-  department: '组织成员',
-  all: '全租户',
-};
-
-const statusNames: Record<string, string> = {
-  queued: '排队中',
-  sending: '发送中',
-  complete: '已写入收件箱',
-  partial: '部分失败',
-  failed: '失败',
-};
-
 const failure = (error: string) => (error ? <ErrorAlert>{error}</ErrorAlert> : null);
 
 type DeliveryDraft = {
@@ -72,6 +58,7 @@ export function DeliveryCenter({
   owner: boolean;
   onChanged?: () => void;
 }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const [page, setPage] = useState(1);
   const [recipientPage, setRecipientPage] = useState(1);
@@ -117,9 +104,29 @@ export function DeliveryCenter({
       : audience === 'role'
         ? (options?.roles ?? [])
         : (options?.departments ?? []);
+  const audienceName = (key: AudienceKind) => {
+    const labels: Record<AudienceKind, string> = {
+      user: 'integrations.audience.user',
+      role: 'integrations.audience.role',
+      department: 'integrations.audience.department',
+      all: 'integrations.audience.all',
+    };
+    return t(labels[key]);
+  };
+  const statusName = (status: string) => {
+    const labels: Record<string, string> = {
+      queued: 'integrations.delivery.status.queued',
+      sending: 'integrations.delivery.status.sending',
+      complete: 'integrations.delivery.status.complete',
+      partial: 'integrations.delivery.status.partial',
+      failed: 'integrations.delivery.status.failed',
+    };
+    const key = labels[status];
+    return key ? t(key) : status;
+  };
   const allowedAudiences: [AudienceKind, string][] = owner
-    ? (Object.entries(audienceNames) as [AudienceKind, string][])
-    : [['user', audienceNames.user]];
+    ? (['user', 'role', 'department', 'all'] as AudienceKind[]).map((key) => [key, audienceName(key)])
+    : [['user', audienceName('user')]];
   const current = record.data;
 
   function close() {
@@ -162,7 +169,7 @@ export function DeliveryCenter({
       if (!draft) return;
       const queued = await sendTenantDelivery(base, draft);
       close();
-      setInfo('通知已进入队列；可查看投递进度和已读人数。');
+      setInfo(t('integrations.delivery.queued_info'));
       setDetail(queued.id);
       setPage(1);
       list.reload();
@@ -181,8 +188,8 @@ export function DeliveryCenter({
 
   return (
     <Panel
-      title="站内消息投递"
-      description="可追踪每批投递进度和已读人数。站内投递不发送邮件或短信。"
+      title={t('integrations.delivery.title')}
+      description={t('integrations.delivery.description')}
       action={
         can('send') && (
           <Button
@@ -194,17 +201,17 @@ export function DeliveryCenter({
               setCompose(true);
             }}
           >
-            撰写通知
+            {t('integrations.delivery.compose')}
           </Button>
         )
       }
     >
       {info && <StatusAlert>{info}</StatusAlert>}
-      <PageSearch search={search} label="通知标题" />
+      <PageSearch search={search} label={t('integrations.delivery.search')} />
       {compose && can('send') && (
         <AdminDialog
-          title={draft ? '核对通知内容' : '撰写通知'}
-          description="只有确认后，通知才会进入投递队列。"
+          title={draft ? t('integrations.delivery.review') : t('integrations.delivery.compose')}
+          description={t('integrations.delivery.review_description')}
           busy={busy}
           onClose={close}
         >
@@ -213,15 +220,18 @@ export function DeliveryCenter({
             <>
               <Details
                 items={[
-                  ['标题', draft.title],
-                  ['收件范围', audienceNames[draft.audience]],
-                  ['选择对象', targets.find((t) => t.id === draft.target)?.name],
-                  ['正文', draft.body],
+                  [t('integrations.title'), draft.title],
+                  [t('integrations.delivery.audience'), audienceName(draft.audience)],
+                  [
+                    t('integrations.delivery.target'),
+                    targets.find((target) => target.id === draft.target)?.name,
+                  ],
+                  [t('integrations.content'), draft.body],
                 ]}
               />
               <div className="actions mt-4">
                 <Button type="button" disabled={busy} onClick={send}>
-                  确认投递
+                  {t('integrations.delivery.confirm')}
                 </Button>
                 <Button
                   type="button"
@@ -229,7 +239,7 @@ export function DeliveryCenter({
                   disabled={busy}
                   onClick={() => setDraft({ ...draft, editing: true })}
                 >
-                  返回编辑
+                  {t('integrations.delivery.back_edit')}
                 </Button>
               </div>
             </>
@@ -237,7 +247,7 @@ export function DeliveryCenter({
           {(!draft || draft.editing) && (
             <form onSubmit={stage} className={draft?.editing ? 'mt-4' : ''}>
               <Label>
-                收件范围
+                {t('integrations.delivery.audience')}
                 <FieldSelect value={audience} onChange={(e) => setAudience(e.target.value as AudienceKind)}>
                   {allowedAudiences.map(([key, label]) => (
                     <FieldOption key={key} value={key}>
@@ -248,14 +258,14 @@ export function DeliveryCenter({
               </Label>
               {audience !== 'all' && (
                 <Label>
-                  收件对象
+                  {t('integrations.delivery.target')}
                   <FieldSelect
                     required
                     key={audience}
                     name="target"
                     defaultValue={draft?.audience === audience ? draft.target || '' : ''}
                   >
-                    <FieldOption value="">请选择</FieldOption>
+                    <FieldOption value="">{t('integrations.select')}</FieldOption>
                     {targets.map((row) => (
                       <FieldOption key={row.id} value={row.id}>
                         {row.name}
@@ -266,14 +276,14 @@ export function DeliveryCenter({
               )}
               {audience !== 'all' && deliveryOptions.error && failure(deliveryOptions.error.message)}
               <Label>
-                标题
+                {t('integrations.title')}
                 <Input name="title" required maxLength={120} defaultValue={draft?.title} />
               </Label>
               {flatCategories.length > 0 && (
                 <Label>
-                  消息分类（可选）
+                  {t('integrations.delivery.category_optional')}
                   <FieldSelect name="categoryId" defaultValue={draft?.categoryId || ''}>
-                    <FieldOption value="">未分类</FieldOption>
+                    <FieldOption value="">{t('integrations.delivery.uncategorized')}</FieldOption>
                     {flatCategories.map((cat) => (
                       <FieldOption key={cat.id} value={cat.id}>
                         {cat.label}
@@ -283,17 +293,17 @@ export function DeliveryCenter({
                 </Label>
               )}
               <Label>
-                内容
+                {t('integrations.content')}
                 <Textarea name="body" required maxLength={2000} defaultValue={draft?.body} />
               </Label>
-              <Button disabled={busy}>预览投递</Button>
+              <Button disabled={busy}>{t('integrations.delivery.preview')}</Button>
             </form>
           )}
         </AdminDialog>
       )}
       {detail && (
         <AdminDialog
-          title="查看投递批次"
+          title={t('integrations.delivery.view_batch')}
           busy={busy}
           onClose={() => {
             setDetail(null);
@@ -306,27 +316,40 @@ export function DeliveryCenter({
               <>
                 <Details
                   items={[
-                    ['标题', current.item.title],
-                    ['分类', current.categoryName || '未分类'],
-                    ['范围', audienceNames[current.item.audience as AudienceKind] ?? current.item.audience],
-                    ['状态', statusNames[current.item.status] || current.item.status],
-                    ['已投递', current.item.receiptCount],
-                    ['失败', current.item.failedCount],
-                    ['已读', current.readCount],
-                    ['内容', current.body],
+                    [t('integrations.title'), current.item.title],
+                    [
+                      t('integrations.delivery.category'),
+                      current.categoryName || t('integrations.delivery.uncategorized'),
+                    ],
+                    [
+                      t('integrations.delivery.audience'),
+                      audienceName(current.item.audience as AudienceKind),
+                    ],
+                    [t('integrations.status'), statusName(current.item.status)],
+                    [t('integrations.delivery.delivered'), current.item.receiptCount],
+                    [t('integrations.delivery.failed'), current.item.failedCount],
+                    [t('integrations.delivery.read'), current.readCount],
+                    [t('integrations.content'), current.body],
                   ]}
                 />
                 <div className="mt-4">
-                  <h3 className="mb-2 text-sm font-medium">收件人已读明细</h3>
+                  <h3 className="mb-2 text-sm font-medium">
+                    {t('integrations.delivery.recipient_receipts')}
+                  </h3>
                   <RecordsTable
                     resource={recipientsResource}
-                    name="收件人明细"
-                    emptyText="暂无收件人回执。"
-                    headers={['收件人', '状态', '送达时间', '已读时间']}
+                    name={t('integrations.delivery.recipient_details')}
+                    emptyText={t('integrations.delivery.no_receipts')}
+                    headers={[
+                      t('integrations.recipient'),
+                      t('integrations.status'),
+                      t('integrations.delivery.delivered_at'),
+                      t('integrations.delivery.read_at'),
+                    ]}
                     rows={recipientsResource.data?.items ?? []}
                     render={(r) => [
                       r.email,
-                      r.seen ? '已读' : '未读',
+                      r.seen ? t('integrations.delivery.read') : t('integrations.delivery.unread'),
                       timestamp(r.deliveredAt),
                       r.readAt ? timestamp(r.readAt) : '—',
                     ]}
@@ -340,7 +363,7 @@ export function DeliveryCenter({
                 </div>
                 {owner && can('retry') && ['failed', 'partial'].includes(current.item.status) && (
                   <Button type="button" className="mt-4" disabled={busy} onClick={retry}>
-                    重试投递
+                    {t('integrations.delivery.retry')}
                   </Button>
                 )}
               </>
@@ -350,13 +373,19 @@ export function DeliveryCenter({
       )}
       <RecordsTable
         resource={list}
-        name="通知投递"
-        headers={['标题', '范围', '状态', '创建时间', '操作']}
+        name={t('integrations.delivery.records')}
+        headers={[
+          t('integrations.title'),
+          t('integrations.delivery.audience'),
+          t('integrations.status'),
+          t('integrations.created_at'),
+          t('integrations.actions'),
+        ]}
         rows={list.data?.items ?? []}
         render={(row) => [
           row.title,
-          audienceNames[row.audience as AudienceKind] ?? row.audience,
-          statusNames[row.status] || row.status,
+          audienceName(row.audience as AudienceKind),
+          statusName(row.status),
           timestamp(row.createdAt),
           <RowActions name={row.title}>
             <DropdownMenuItem
@@ -366,7 +395,7 @@ export function DeliveryCenter({
                 setDetail(row.id);
               }}
             >
-              查看
+              {t('integrations.view')}
             </DropdownMenuItem>
           </RowActions>,
         ]}

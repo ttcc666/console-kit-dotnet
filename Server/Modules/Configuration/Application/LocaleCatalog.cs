@@ -4,13 +4,11 @@ internal sealed record LocaleChoice(string Key, string Label);
 
 internal static class LocaleCatalog
 {
-    internal const string DefaultLocale = "zh-CN";
+    internal const string DefaultLocale = SharedResource.DefaultLocale;
 
-    private sealed record LanguagePack(string Label, Dictionary<string, string> Messages);
-
-    private static readonly Dictionary<string, LanguagePack> Languages = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Dictionary<string, string>> Languages = new(StringComparer.Ordinal)
     {
-        ["zh-CN"] = new("简体中文", new(StringComparer.Ordinal)
+        ["zh-CN"] = new(StringComparer.Ordinal)
         {
             ["app.title"] = "管理控制台",
             ["nav.dashboard"] = "工作台",
@@ -36,7 +34,25 @@ internal static class LocaleCatalog
             ["nav.localization"] = "多语言",
             ["nav.workspace"] = "工作区",
             ["nav.platform"] = "平台管理",
+            ["nav.tools"] = "工具",
+            ["nav.tenant-picker"] = "选择租户",
+            ["nav.platform-menus"] = "平台菜单管理",
+            ["nav.tenants"] = "平台租户管理",
+            ["nav.tenant-packages"] = "租户套餐",
+            ["nav.users"] = "平台用户目录",
+            ["nav.regions"] = "地区管理",
+            ["nav.api-endpoints"] = "接口管理",
+            ["nav.cache"] = "缓存管理",
+            ["nav.monitor"] = "服务监控",
+            ["nav.access"] = "平台访问日志",
             ["nav.integrations"] = "第三方集成",
+            ["nav.docs"] = "API文档",
+            ["nav.profile"] = "个人资料与会话",
+            ["nav.member-center"] = "用户高级管理",
+            ["nav.role-groups"] = "角色分组与成员",
+            ["nav.permissions"] = "权限目录",
+            ["nav.message-categories"] = "消息分类",
+            ["nav.config-history"] = "配置历史",
             ["nav.maintenance"] = "系统维护",
             ["action.save"] = "保存",
             ["action.cancel"] = "取消",
@@ -53,8 +69,8 @@ internal static class LocaleCatalog
             ["auth.login"] = "登录",
             ["auth.email"] = "邮箱",
             ["auth.password"] = "密码",
-        }),
-        ["en-US"] = new("English", new(StringComparer.Ordinal)
+        },
+        ["en-US"] = new(StringComparer.Ordinal)
         {
             ["app.title"] = "Admin Console",
             ["nav.dashboard"] = "Dashboard",
@@ -80,7 +96,25 @@ internal static class LocaleCatalog
             ["nav.localization"] = "Localization",
             ["nav.workspace"] = "Workspace",
             ["nav.platform"] = "Platform",
+            ["nav.tools"] = "Tools",
+            ["nav.tenant-picker"] = "Choose a tenant",
+            ["nav.platform-menus"] = "Platform menus",
+            ["nav.tenants"] = "Platform tenants",
+            ["nav.tenant-packages"] = "Tenant plans",
+            ["nav.users"] = "Platform users",
+            ["nav.regions"] = "Region management",
+            ["nav.api-endpoints"] = "API endpoints",
+            ["nav.cache"] = "Cache management",
+            ["nav.monitor"] = "Service monitor",
+            ["nav.access"] = "Platform access log",
             ["nav.integrations"] = "Integrations",
+            ["nav.docs"] = "API docs",
+            ["nav.profile"] = "Profile and sessions",
+            ["nav.member-center"] = "Advanced users",
+            ["nav.role-groups"] = "Role groups",
+            ["nav.permissions"] = "Permissions",
+            ["nav.message-categories"] = "Message categories",
+            ["nav.config-history"] = "Configuration history",
             ["nav.maintenance"] = "Maintenance",
             ["action.save"] = "Save",
             ["action.cancel"] = "Cancel",
@@ -97,21 +131,22 @@ internal static class LocaleCatalog
             ["auth.login"] = "Sign in",
             ["auth.email"] = "Email",
             ["auth.password"] = "Password",
-        }),
+        },
     };
 
-    private static readonly LocaleChoice[] LocaleChoices = Languages
-        .Select(pair => new LocaleChoice(pair.Key, pair.Value.Label))
+    private static readonly LocaleChoice[] LocaleChoices = SharedResource.SupportedLocales
+        .Select(item => new LocaleChoice(item.Key, item.Label))
         .ToArray();
 
     internal static LocaleChoice[] Locales => LocaleChoices;
 
-    internal static bool Contains(string? locale) => locale is not null && Languages.ContainsKey(locale);
+    internal static bool Contains(string? locale) => SharedResource.IsSupported(locale);
 
     internal static Dictionary<string, string> Messages(string locale)
     {
-        var messages = new Dictionary<string, string>(Languages[DefaultLocale].Messages, StringComparer.Ordinal);
-        foreach (var (key, value) in Languages[locale].Messages) messages[key] = value;
+        var messages = new Dictionary<string, string>(Languages[DefaultLocale], StringComparer.Ordinal);
+        if (Languages.TryGetValue(locale, out var overrides))
+            foreach (var (key, value) in overrides) messages[key] = value;
         return messages;
     }
 }

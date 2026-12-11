@@ -35,6 +35,7 @@ import {
   type LifecycleActionKind,
   type LifecycleActionState,
 } from './TenantLifecycleDialogs';
+import { useTenancyT } from './localization';
 
 /**
  * 管理租户入驻、套餐和生命周期操作，并在开户成功时展示认领链接。
@@ -48,6 +49,7 @@ export function TenantLifecyclePanel({
   refresh: () => Promise<void> | void;
   onClose: () => void;
 }) {
+  const t = useTenancyT();
   const [page, setPage] = useState(1);
   const [view, setView] = useState<TenantRow | null>(null);
   const [action, setAction] = useState<LifecycleActionState | null>(null);
@@ -142,18 +144,18 @@ export function TenantLifecyclePanel({
 
   return (
     <Panel
-      title="平台租户管理"
-      description="租户入驻、套餐与归档独立管理。归档不会删除租户记录。"
+      title={t('lifecycle.platform_title')}
+      description={t('lifecycle.platform_description')}
       action={
         <div className="actions">
           <Button type="button" onClick={() => begin('invite')}>
-            发起入驻
+            {t('lifecycle.start_onboarding')}
           </Button>
           <Button type="button" variant="outline" onClick={() => begin('direct')}>
-            直接创建
+            {t('lifecycle.create_direct')}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>
-            返回
+            {t('action.back')}
           </Button>
         </div>
       }
@@ -175,19 +177,30 @@ export function TenantLifecyclePanel({
         />
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="租户名称或标识" />}
+        toolbar={<PageSearch search={search} label={t('lifecycle.search_tenants')} />}
         resource={list}
-        name="平台租户"
-        headers={['名称', '租户标识', '状态', '启用成员', '已占席位 / 上限', '操作']}
+        name={t('lifecycle.tenants')}
+        headers={[
+          t('field.name'),
+          t('field.tenant_id'),
+          t('field.status'),
+          t('lifecycle.enabled_members'),
+          t('lifecycle.seats_limit'),
+          t('field.actions'),
+        ]}
         rows={list.data?.items ?? []}
         render={(row) => [
           row.name,
           row.id,
-          lifecycleStates[row.state] || (row.active ? '正常' : '停用'),
+          lifecycleStates[row.state]
+            ? t(`lifecycle.state.${lifecycleStates[row.state]}`)
+            : row.active
+              ? t('lifecycle.state.active')
+              : t('status.disabled'),
           String(row.member_count),
-          `${row.occupied_seats} / ${row.max_members ?? '不限'}`,
+          `${row.occupied_seats} / ${row.max_members ?? t('value.unlimited')}`,
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setView(row)}>查看</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setView(row)}>{t('action.view')}</DropdownMenuItem>
             {row.state === 'active' && (
               <DropdownMenuItem
                 disabled={busy}
@@ -196,11 +209,11 @@ export function TenantLifecyclePanel({
                     await impersonateTenantOwner(row.id);
                     location.reload();
                   } catch (e: unknown) {
-                    setError(e instanceof Error ? e.message : '代登失败，请先完成近期双因素验证。');
+                    setError(e instanceof Error ? e.message : t('lifecycle.impersonation_failed'));
                   }
                 }}
               >
-                一键登录租户管理员
+                {t('lifecycle.impersonate_owner')}
               </DropdownMenuItem>
             )}
           </RowActions>,

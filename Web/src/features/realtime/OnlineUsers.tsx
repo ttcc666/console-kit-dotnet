@@ -22,6 +22,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LogOut, RefreshCw } from 'lucide-react';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 import { fetchOnlineUsers, verifyAndDisconnectOnlineUser, type OnlineUserItem } from './api';
 
 export function OnlineUsers({
@@ -35,6 +36,7 @@ export function OnlineUsers({
   security: WorkspaceSecurity;
   refreshSecurity: (reload?: boolean) => Promise<void>;
 }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const tenant = tenantFromBase(base);
   const [page, setPage] = useState(1);
@@ -57,7 +59,7 @@ export function OnlineUsers({
     setBusy(true);
     try {
       if (needsCode && !code.trim()) {
-        setError('请输入当前验证器验证码。');
+        setError(t('realtime.mfa_code_required'));
         return;
       }
       await verifyAndDisconnectOnlineUser(base, remove.id, needsCode ? code.trim() : undefined);
@@ -70,7 +72,7 @@ export function OnlineUsers({
       changed?.();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'mfa_recent_required') setNeedsCode(true);
-      setError(err instanceof Error ? err.message : '操作失败。');
+      setError(err instanceof Error ? err.message : t('realtime.operation_failed'));
     } finally {
       setBusy(false);
       setCode('');
@@ -79,12 +81,12 @@ export function OnlineUsers({
 
   return (
     <Panel
-      title="在线会话"
-      description="仅显示当前租户的实时连接。可强制指定浏览器会话退出。"
+      title={t('realtime.online_sessions')}
+      description={t('realtime.online_sessions_description')}
       action={
         <Button type="button" size="sm" variant="outline" onClick={resource.reload}>
           <RefreshCw />
-          刷新
+          {t('realtime.refresh')}
         </Button>
       }
     >
@@ -92,7 +94,7 @@ export function OnlineUsers({
       {remove && can('disconnect') && (
         <>
           <ConfirmBar
-            title={`让 ${remove.email} 的这个会话退出？`}
+            title={t('realtime.disconnect_title', { email: remove.email })}
             busy={busy}
             confirm={disconnect}
             close={() => {
@@ -100,36 +102,41 @@ export function OnlineUsers({
               setCode('');
             }}
           >
-            此操作不会删除账号。
+            {t('realtime.disconnect_description')}
           </ConfirmBar>
           {needsCode && (
             <Label>
-              当前验证器验证码
+              {t('realtime.current_mfa_code')}
               <Input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
             </Label>
           )}
         </>
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="在线账号" />}
-        emptyText="没有在线会话。"
+        toolbar={<PageSearch search={search} label={t('realtime.search_online_accounts')} />}
+        emptyText={t('realtime.no_online_sessions')}
         resource={resource}
-        name="在线会话"
-        headers={['邮箱', '连接时间', '最近活动', '操作']}
+        name={t('realtime.online_sessions')}
+        headers={[
+          t('realtime.email'),
+          t('realtime.connected_at'),
+          t('realtime.last_activity'),
+          t('realtime.actions'),
+        ]}
         rows={items}
         render={(row) => [
           <span>
             {row.email}
             {row.current && (
               <Badge variant="secondary" className="ms-2">
-                当前会话
+                {t('realtime.current_session')}
               </Badge>
             )}
           </span>,
           timestamp(row.connectedAt),
           timestamp(row.lastSeenAt),
           row.current
-            ? '请在个人会话管理中退出'
+            ? t('realtime.sign_out_from_profile')
             : can('disconnect') && (
                 <RowActions name={row.email}>
                   <DropdownMenuItem
@@ -142,7 +149,7 @@ export function OnlineUsers({
                     }}
                   >
                     <LogOut />
-                    强制退出
+                    {t('realtime.force_sign_out')}
                   </DropdownMenuItem>
                 </RowActions>
               ),

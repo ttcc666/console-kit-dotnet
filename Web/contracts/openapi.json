@@ -504,6 +504,13 @@
           "label": {
             "type": "string"
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "object"
+          },
           "newActions": {
             "items": {
               "$ref": "#/components/schemas/MenuActionInput"
@@ -1131,6 +1138,9 @@
       },
       "ResponseApiProblem": {
         "properties": {
+          "args": {
+            "type": "object"
+          },
           "code": {
             "type": "string"
           },
@@ -1175,7 +1185,8 @@
           "traceId",
           "errors",
           "details",
-          "currentVersion"
+          "currentVersion",
+          "args"
         ],
         "type": "object"
       },
@@ -2361,6 +2372,13 @@
             "nullable": true,
             "type": "string"
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "object"
+          },
           "order": {
             "format": "int32",
             "type": "integer"
@@ -2443,6 +2461,13 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "labels": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "object"
+                },
                 "order": {
                   "format": "int32",
                   "type": "integer"
@@ -2524,6 +2549,13 @@
                 "labelKey": {
                   "nullable": true,
                   "type": "string"
+                },
+                "labels": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "object"
                 },
                 "order": {
                   "format": "int32",
@@ -5053,6 +5085,9 @@
       },
       "ResponsePreferences": {
         "properties": {
+          "isExplicit": {
+            "type": "boolean"
+          },
           "locale": {
             "type": "string"
           },
@@ -5077,7 +5112,8 @@
         },
         "required": [
           "locale",
-          "locales"
+          "locales",
+          "isExplicit"
         ],
         "type": "object"
       },
@@ -5561,6 +5597,32 @@
                       "type": "string"
                     },
                     "kind": {
+                      "type": "string"
+                    },
+                    "labelKey": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "labels": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "nullable": true,
+                      "type": "object"
+                    },
+                    "menuLabelKey": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "menuLabels": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "nullable": true,
+                      "type": "object"
+                    },
+                    "menuName": {
+                      "nullable": true,
                       "type": "string"
                     },
                     "menuRequirement": {
@@ -10083,6 +10145,13 @@
                   "label": {
                     "type": "string"
                   },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "nullable": true,
+                    "type": "object"
+                  },
                   "newActions": {
                     "items": {
                       "properties": {
@@ -11470,6 +11539,13 @@
                   },
                   "label": {
                     "type": "string"
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "nullable": true,
+                    "type": "object"
                   },
                   "newActions": {
                     "items": {
@@ -32192,6 +32268,13 @@
                   },
                   "label": {
                     "type": "string"
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "nullable": true,
+                    "type": "object"
                   },
                   "newActions": {
                     "items": {

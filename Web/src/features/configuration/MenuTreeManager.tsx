@@ -10,16 +10,19 @@ import { asError } from '@/shared/api/client';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { menuIcons } from '@/shared/menu-icons';
+import { menuNodeLabel, pageRouteLabel } from '@/shared/locale';
 import { usePageActions } from '@/shared/page-actions';
+import { useWorkspace } from '@/shared/workspace-context';
 import { normalizeTree, type TreeBranch } from '@/shared/tree';
 import { fetchMenuTree, type MenuTreeItem, removeMenuTreeNode, saveMenuTreeNode } from './api';
-import { MENU_KIND_LABELS, type MenuDraft, MenuNodeFormDialog } from './MenuNodeFormDialog';
+import { type MenuDraft, MenuNodeFormDialog } from './MenuNodeFormDialog';
 
 type MenuNodeEntry = TreeBranch<MenuTreeItem>;
 
 const NEW_MENU_NODE: MenuDraft = {
   id: 'new',
   label: '',
+  labels: {},
   kind: 'directory',
   parentId: '',
   routeKey: '',
@@ -44,6 +47,7 @@ export function ManageMenuTree({
   changed?: () => void;
   template?: boolean;
 }) {
+  const { t, locale } = useWorkspace();
   const [editor, setEditor] = useState<MenuDraft | null>(null);
   const [remove, setRemove] = useState<MenuNodeEntry | null>(null);
   const [pending, setPending] = useState(false);
@@ -70,7 +74,7 @@ export function ManageMenuTree({
   const roles = resource.data?.roles ?? [];
 
   function start(data: Partial<MenuDraft>) {
-    setEditor({ ...NEW_MENU_NODE, ...data });
+    setEditor({ ...NEW_MENU_NODE, ...data, labels: { ...(data.labels ?? {}) } });
     setRemove(null);
     setError('');
   }
@@ -98,6 +102,7 @@ export function ManageMenuTree({
       saveMenuTreeNode(base, template, editor.id, {
         kind: editor.kind,
         label: editor.label,
+        labels: editor.labels,
         icon: editor.icon || null,
         order: Number(editor.order) || 0,
         visible: !!editor.visible,
@@ -139,6 +144,7 @@ export function ManageMenuTree({
             : '/platform/' + (node.routePath ?? '')
           : '/workspace/' + (template ? '{tenant}' : tenantFromBase(base)) + '/' + (node.routePath ?? '');
 
+    const displayLabel = menuNodeLabel(node, locale.activeLocale, t);
     return [
       <div className="flex items-center gap-2" style={{ paddingInlineStart: depth * 16 }}>
         {node.children.length > 0 ? (
@@ -147,7 +153,9 @@ export function ManageMenuTree({
             variant="ghost"
             className="size-6"
             aria-expanded={open}
-            aria-label={(open ? '收起' : '展开') + node.label}
+            aria-label={
+              (open ? t('configuration.menu.collapse') : t('configuration.menu.expand')) + ` ${displayLabel}`
+            }
             onClick={() =>
               setCollapsed((previous) => {
                 const next = new Set(previous);
@@ -164,18 +172,18 @@ export function ManageMenuTree({
         )}
         <Icon className="size-4" />
         <Button size="sm" variant="ghost" onClick={() => setDetail(node)}>
-          {node.label}
+          {displayLabel}
         </Button>
-        {!node.visible && <Badge variant="outline">隐藏</Badge>}
-        {!node.enabled && <Badge variant="outline">停用</Badge>}
+        {!node.visible && <Badge variant="outline">{t('configuration.common.hidden')}</Badge>}
+        {!node.enabled && <Badge variant="outline">{t('configuration.common.disabled')}</Badge>}
       </div>,
       <code>{path}</code>,
       node.kind === 'menu' ? node.routeKey : '—',
       node.permission || '—',
       node.order,
-      <Badge variant="secondary">{MENU_KIND_LABELS[node.kind] ?? node.kind}</Badge>,
+      <Badge variant="secondary">{t(`configuration.menu.kind.${node.kind}`)}</Badge>,
       (canSave || canDelete) && (
-        <RowActions name={node.label}>
+        <RowActions name={displayLabel}>
           {canSave &&
             (node.kind === 'directory' || (node.kind === 'menu' && actionsFor(node.routeKey).length > 0)) && (
               <DropdownMenuItem
@@ -187,10 +195,12 @@ export function ManageMenuTree({
                   })
                 }
               >
-                新增子项
+                {t('configuration.menu.addChild')}
               </DropdownMenuItem>
             )}
-          {canSave && <DropdownMenuItem onSelect={() => start(node)}>编辑</DropdownMenuItem>}
+          {canSave && (
+            <DropdownMenuItem onSelect={() => start(node)}>{t('configuration.common.edit')}</DropdownMenuItem>
+          )}
           {canDelete && !(node.kind === 'menu' && node.routeKey === protectedKey) && (
             <DropdownMenuItem
               onSelect={() => {
@@ -198,7 +208,7 @@ export function ManageMenuTree({
                 setRemove(node);
               }}
             >
-              删除
+              {t('configuration.common.delete')}
             </DropdownMenuItem>
           )}
         </RowActions>
@@ -208,35 +218,56 @@ export function ManageMenuTree({
 
   return (
     <Panel
-      title={template ? '租户默认菜单' : platform ? '平台菜单管理' : '租户菜单管理'}
+      title={
+        template
+          ? t('configuration.menu.tenantDefault')
+          : platform
+            ? t('configuration.menu.platformTitle')
+            : t('configuration.menu.tenantTitle')
+      }
       description={
         template
-          ? '保存到草稿后，预览各租户的变化并发布。'
+          ? t('configuration.menu.templateDescription')
           : platform
-            ? '管理所有账号共用的导航，入口按账号权限显示。'
-            : '管理当前租户的导航目录、页面和按钮权限。'
+            ? t('configuration.menu.platformDescription')
+            : t('configuration.menu.tenantDescription')
       }
       action={
         canSave && (
           <Button type="button" size="sm" onClick={() => start(NEW_MENU_NODE)}>
             <Plus />
-            新建节点
+            {t('configuration.menu.newNode')}
           </Button>
         )
       }
     >
       {error && !editor && <ErrorAlert>{error}</ErrorAlert>}
       {detail && (
-        <AdminDialog title="查看菜单节点" onClose={() => setDetail(null)}>
+        <AdminDialog title={t('configuration.menu.viewNode')} onClose={() => setDetail(null)}>
           <Details
             items={[
-              ['名称', detail.label],
-              ['类型', MENU_KIND_LABELS[detail.kind] ?? detail.kind],
-              ['上级节点', rows.find((row) => row.id === String(detail.parentId ?? ''))?.label],
-              ['对应页面', routes.find((row) => row.key === detail.routeKey)?.label],
-              ['入口权限', detail.permission],
-              ['排序', detail.order],
-              ['可见性', detail.visible ? '显示' : '隐藏'],
+              [t('configuration.menu.name'), menuNodeLabel(detail, locale.activeLocale, t)],
+              [t('configuration.menu.type'), t(`configuration.menu.kind.${detail.kind}`)],
+              [
+                t('configuration.menu.parentNode'),
+                (() => {
+                  const parentRow = rows.find((row) => row.id === String(detail.parentId ?? ''));
+                  return parentRow ? menuNodeLabel(parentRow, locale.activeLocale, t) : undefined;
+                })(),
+              ],
+              [
+                t('configuration.menu.page'),
+                (() => {
+                  const route = routes.find((row) => row.key === detail.routeKey);
+                  return route ? pageRouteLabel(route.key, t) : undefined;
+                })(),
+              ],
+              [t('configuration.menu.permission'), detail.permission],
+              [t('configuration.common.sortOrder'), detail.order],
+              [
+                t('configuration.menu.visibility'),
+                detail.visible ? t('configuration.common.visible') : t('configuration.common.hidden'),
+              ],
             ]}
           />
         </AdminDialog>
@@ -259,17 +290,25 @@ export function ManageMenuTree({
       )}
       {remove && (
         <ConfirmBar
-          title={`删除「${remove.label}」？`}
+          title={`${t('configuration.menu.deleteNode')} “${menuNodeLabel(remove, locale.activeLocale, t)}”?`}
           confirm={() => void commit(() => removeMenuTreeNode(base, template, remove.id, remove.version))}
           close={() => setRemove(null)}
           busy={pending}
         />
       )}
       <RecordsTable
-        emptyText="还没有菜单节点。"
+        emptyText={t('configuration.menu.noNodes')}
         resource={resource}
-        name={platform ? '平台菜单管理' : '租户菜单管理'}
-        headers={['菜单名称', '路由路径', '绑定页面', '权限标识', '排序', '类型', '操作']}
+        name={platform ? t('configuration.menu.platformTitle') : t('configuration.menu.tenantTitle')}
+        headers={[
+          t('configuration.menu.menuName'),
+          t('configuration.menu.routePath'),
+          t('configuration.menu.boundPage'),
+          t('configuration.menu.permissionKey'),
+          t('configuration.common.sortOrder'),
+          t('configuration.menu.type'),
+          t('configuration.common.actions'),
+        ]}
         rows={visibleRows(roots, 0)}
         render={renderRow}
       />

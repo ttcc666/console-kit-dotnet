@@ -18,6 +18,7 @@ internal interface IConfigurationExchangeService
     void ImportOverrides(DbConnection c, DbTransaction tx, string tenant,
         IEnumerable<(string[] cells, string? existing)> rows, SnowflakeId ids, CancellationToken stop);
     string? Preference(DbConnection c, DbTransaction? tx, string tenant, string name);
+    string ResolveLocale(DbConnection c, DbTransaction? tx, string tenant, string? accountId);
 }
 
 // 向导入导出与租户生命周期模块暴露字典、配置键与语言覆盖契约。
@@ -52,6 +53,7 @@ internal static class ConfigurationExchange
     internal static void ImportOverrides(DbConnection c, DbTransaction tx, string tenant,
         IEnumerable<(string[] cells, string? existing)> rows, SnowflakeId ids, CancellationToken stop) => Service.ImportOverrides(c, tx, tenant, rows, ids, stop);
     internal static string? Preference(DbConnection c, DbTransaction? tx, string tenant, string name) => Service.Preference(c, tx, tenant, name);
+    internal static string ResolveLocale(DbConnection c, DbTransaction? tx, string tenant, string? accountId) => Service.ResolveLocale(c, tx, tenant, accountId);
 
     internal static bool ValidDictionaryGroup(string? group) => group is { Length: > 0 and <= 50 } && !group.Any(char.IsControl);
     internal static bool ValidDictionaryLabel(string? label) => label is { Length: > 0 and <= 120 } && !label.Any(char.IsControl);

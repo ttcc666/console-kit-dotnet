@@ -103,10 +103,19 @@ static class FieldAudit
     /// <summary>生成含 UTF-8 BOM 的审计 CSV，对导出内容做表格文本保护。</summary>
     /// <param name="rows">按调用顺序传入的数据行。</param>
     /// <returns>带 UTF-8 BOM 的 CSV 字节。</returns>
-    public static byte[] Csv(IEnumerable<Dictionary<string, object?>> rows)
+    public static byte[] Csv(IEnumerable<Dictionary<string, object?>> rows, Microsoft.Extensions.Localization.IStringLocalizer<ConsoleKit.Infrastructure.Foundation.SharedResource>? text = null)
     {
         var output = new StringBuilder();
-        Add(output, ["id", "UTC 时间", "模块", "动作", "结果", "操作者", "目标", "字段变更"]);
+        Add(output, [
+            text?["audit.csv.id"].Value ?? "id",
+            text?["audit.csv.utc_time"].Value ?? "UTC 时间",
+            text?["audit.csv.module"].Value ?? "模块",
+            text?["audit.csv.action"].Value ?? "动作",
+            text?["audit.csv.outcome"].Value ?? "结果",
+            text?["audit.csv.actor"].Value ?? "操作者",
+            text?["audit.csv.target"].Value ?? "目标",
+            text?["audit.csv.changes"].Value ?? "字段变更",
+        ]);
         foreach (var row in rows)
         {
             var at = Convert.ToInt64(row["at"] ?? 0);

@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Globalization;
+using Microsoft.Extensions.Localization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Testcontainers.PostgreSql;
@@ -61,13 +63,28 @@ public sealed class HttpContractTests
             using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
             Assert.Equal("ok", (await client.GetFromJsonAsync<JsonElement>("/healthz/live")).GetProperty("status").GetString());
             Assert.Equal("ok", (await client.GetFromJsonAsync<JsonElement>("/healthz/ready")).GetProperty("status").GetString());
+            var originalCulture = CultureInfo.CurrentUICulture;
+            try
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+                var localizer = factory.Services.GetRequiredService<IStringLocalizer<SharedResource>>();
+                Assert.Equal("Data dictionary", localizer["pdf.dictionary.title"].Value);
+            }
+            finally { CultureInfo.CurrentUICulture = originalCulture; }
             using var rejected = await client.GetAsync("/api/t/other/delivery");
             Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
             var error = await rejected.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("unauthenticated", error.GetProperty("code").GetString());
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr-FR;q=1,en-US;q=0.8");
             using var unknown = await client.GetAsync("/api/does-not-exist");
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
             Assert.Equal("not_found", (await unknown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+            Assert.Equal("en-US", unknown.Content.Headers.ContentLanguage.Single());
+            Assert.Contains("Accept-Language", unknown.Headers.Vary);
+            client.DefaultRequestHeaders.AcceptLanguage.Clear();
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr-FR");
+            using var unsupportedLocale = await client.GetAsync("/api/does-not-exist");
+            Assert.Equal("zh-CN", unsupportedLocale.Content.Headers.ContentLanguage.Single());
             var store = factory.Services.GetRequiredService<Store>();
             using var orm = store.CreateOrmClient();
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

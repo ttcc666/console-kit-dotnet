@@ -75,16 +75,16 @@ static partial class PlatformSecurity
     /// <returns>成功返回 secret 和 otpauth URI；已绑定、密码错误或尝试过多时返回对应错误。</returns>
     static IResult StartEnrollment(HttpContext h, Store db, SetupInput input, IDataProtectionProvider provider)
     {
-        if (input.Password is null || input.Password.Length < 1 || input.Password.Length > PasswordMax(db.Settings)) return Bad("请先确认当前密码。");
+        if (input.Password is null || input.Password.Length < 1 || input.Password.Length > PasswordMax(db.Settings)) return Bad("请先确认当前密码。", "identity.confirm_current_password");
         string uid = UserId(h);
         using var c = db.Open(); using var tx = c.BeginTransaction();
         Store.Lock(c, tx, "account:" + uid);
-        if (Enrolled(c, tx, uid)) return ApiContract.Error(409, "此账号已开启双因素验证。");
+        if (Enrolled(c, tx, uid)) return ApiContract.Error(409, "此账号已开启双因素验证。", "identity.mfa_already_enabled");
         if (!TakeAttempt(c, tx, uid, db.Settings)) return TooMany(tx);
         var a = By(c, tx, uid);
         if (a is null || Hasher.VerifyHashedPassword(a.Email, a.Hash, input.Password) == PasswordVerificationResult.Failed)
         {
-            tx.Commit(); return Bad("当前密码不正确。");
+            tx.Commit(); return Bad("当前密码不正确。", "identity.current_password_incorrect");
         }
         var secret = EncodeBase32(RandomNumberGenerator.GetBytes(20));
         var browserToken = Token();
@@ -129,20 +129,20 @@ static partial class PlatformSecurity
         using (var c = db.Open()) using (var tx = c.BeginTransaction())
         {
             Store.Lock(c, tx, "account:" + uid);
-            if (Enrolled(c, tx, uid)) return ApiContract.Error(409, "此账号已开启双因素验证。");
+            if (Enrolled(c, tx, uid)) return ApiContract.Error(409, "此账号已开启双因素验证。", "identity.mfa_already_enabled");
             if (!TakeAttempt(c, tx, uid, db.Settings)) return TooMany(tx);
             h.Request.Cookies.TryGetValue(EnrollmentCookie, out var cookie);
-            if (cookie is not { Length: 64 }) { tx.Commit(); return Bad("设置已失效，请重新开始。"); }
+            if (cookie is not { Length: 64 }) { tx.Commit(); return Bad("设置已失效，请重新开始。", "identity.mfa_setup_expired"); }
             var sql = Orm(c, tx);
             var digest = Digest(cookie);
             long now = Now();
             var row = sql.Queryable<MfaPendingRow>()
                 .Where(m => m.UserId == uid && m.SessionDigest == digest && m.Expires > now)
                 .Take(1).ToList().SingleOrDefault();
-            if (row is null) { tx.Commit(); return Bad("设置已失效，请重新开始。"); }
+            if (row is null) { tx.Commit(); return Bad("设置已失效，请重新开始。", "identity.mfa_setup_expired"); }
             string encrypted = row.Secret;
             long step = MatchStep(Secret(provider, uid, encrypted), input.Code, -1);
-            if (step < 0) { tx.Commit(); return Bad("验证码不正确，请确认设备时间。"); }
+            if (step < 0) { tx.Commit(); return Bad("验证码不正确，请确认设备时间。", "identity.mfa_invalid_code_time"); }
             sql.Insertable(new MfaFactorRow { UserId = uid, Secret = encrypted, LastStep = step }).ExecuteCommand();
             sql.Deleteable<MfaPendingRow>().Where(m => m.UserId == uid).ExecuteCommand();
             sql.Deleteable<MfaAttemptRow>().Where(m => m.UserId == uid).ExecuteCommand();
@@ -190,7 +190,7 @@ static partial class PlatformSecurity
                     valid = sql.Deleteable<MfaRecoveryRow>().Where(m => m.UserId == uid && m.Digest == digest).ExecuteCommand() == 1;
                 }
             }
-            if (!valid) { Audit(c, tx, null, uid, "auth.mfa_failed"); tx.Commit(); return Bad("验证码无效或已使用。"); }
+            if (!valid) { Audit(c, tx, null, uid, "auth.mfa_failed"); tx.Commit(); return Bad("验证码无效或已使用。", "identity.mfa_invalid_code"); }
             sql.Deleteable<MfaAttemptRow>().Where(m => m.UserId == uid).ExecuteCommand();
             recovery = rotate ? GenerateRecovery(c, tx, uid) : null;
             Audit(c, tx, null, uid, rotate ? "auth.mfa_recovery_rotated" : "auth.mfa_verified");
@@ -242,7 +242,7 @@ static partial class PlatformSecurity
     /// <summary>提交尝试计数事务并返回 HTTP 429。</summary>
     /// <param name="tx">调用方已开启的事务，数据操作在同一事务内执行。</param>
     /// <returns>429 问题响应；计数事务已提交。</returns>
-    static IResult TooMany(DbTransaction tx) { tx.Commit(); return ApiContract.Error(429, "尝试次数过多，请稍后重试。"); }
+    static IResult TooMany(DbTransaction tx) { tx.Commit(); return ApiContract.Error(429, "尝试次数过多，请稍后重试。", "identity.rate_limited"); }
     /// <summary>创建专用于此版本 TOTP 密钥的保护器。</summary>
     /// <param name="p">创建指定用途保护器的 ASP.NET Core 数据保护服务。</param>
     /// <returns>用应用指定用途隔离的密钥保护器。</returns>
@@ -384,7 +384,7 @@ static partial class PlatformSecurity
     /// <summary>将安全输入错误转换为标准 HTTP 400 响应。</summary>
     /// <param name="error">操作失败原因或对外错误说明。</param>
     /// <returns>含调用方可读原因的 HTTP 400 问题响应。</returns>
-    static IResult Bad(string error) => ApiContract.Error(400, error);
+    static IResult Bad(string error, string? code = null) => ApiContract.Error(400, error, code);
     /// <summary>携带启动 MFA 绑定时用于确认当前身份的密码。</summary>
     /// <param name="Password">用于本次登录、校验或重置的密码明文。</param>
     record SetupInput(string? Password);

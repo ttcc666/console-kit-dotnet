@@ -2,6 +2,7 @@
 import { Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SecurityStatus } from '@/features/auth';
+import { useTenancyT } from './localization';
 
 /**
  * 展示当前租户概况与可见模块的快捷入口。
@@ -17,6 +18,7 @@ export function TenantOverview({
   security: SecurityStatus;
   pick: (routePath: string) => void;
 }) {
+  const t = useTenancyT();
   const inbox = pages.find((page) => page.componentKey === 'inbox');
   const inboxPath = typeof inbox?.routePath === 'string' ? inbox.routePath : null;
   return (
@@ -26,10 +28,13 @@ export function TenantOverview({
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {(
             [
-              ['租户标识', scope.id],
-              ['当前身份', scope.owner ? '所有者' : '成员'],
-              ['可访问页面', pages.length],
-              ['账号安全', security.verified ? '已通过 MFA' : '账号密码'],
+              [t('overview.tenant_id'), scope.id],
+              [t('overview.current_role'), scope.owner ? t('role.owner') : t('role.member')],
+              [t('overview.available_pages'), pages.length],
+              [
+                t('overview.account_security'),
+                security.verified ? t('overview.mfa_verified') : t('overview.password_auth'),
+              ],
             ] as const
           ).map(([label, value]) => (
             <div key={label} className="flex min-w-0 items-baseline gap-1.5">
@@ -42,7 +47,7 @@ export function TenantOverview({
       {inboxPath && (
         <Button variant="outline" onClick={() => pick(inboxPath)}>
           <Inbox className="size-4" />
-          查看我的通知
+          {t('overview.view_inbox')}
         </Button>
       )}
     </header>

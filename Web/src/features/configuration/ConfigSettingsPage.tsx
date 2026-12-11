@@ -12,23 +12,17 @@ import { ConfigHistory } from './history';
  * 渲染系统配置名称和值的编辑字段。
  */
 function ConfigurationFields({ editor, setEditor }: RecordFieldsProps) {
-  const { name, input } = recordFields(editor, setEditor);
+  const { t } = useTenantWorkspace();
+  const { name, input } = recordFields(editor, setEditor, t);
   return (
     <>
-      {name('配置键')}
-      {input('value', '非机密配置值', { maxLength: 300 })}
+      {name(t('configuration.settings.key'))}
+      {input('value', t('configuration.settings.publicValue'), {
+        maxLength: 300,
+      })}
     </>
   );
 }
-
-const configRecord = {
-  key: 'config',
-  title: '配置项',
-  Fields: ConfigurationFields,
-  prepare: (r: RecordRow | null) => ({ name: r?.name ?? '', value: String(readData(r).value ?? '') }),
-  columns: [{ label: '配置值', cell: (r: RecordRow) => String(readData(r).value ?? '') }],
-  details: (r: RecordRow) => [['非机密配置值', String(readData(r).value ?? '')]],
-};
 
 /**
  * 接入系统配置记录列表、编辑和版本查看操作。
@@ -44,6 +38,19 @@ export function ConfigPage({
   const editable = readOnly ? false : workspaceEditable;
   const can = usePageActions();
   const [row, setRow] = useState<RecordRow | null>(null);
+  const configRecord = {
+    key: 'config',
+    title: t('configuration.settings.title'),
+    Fields: ConfigurationFields,
+    prepare: (r: RecordRow | null) => ({ name: r?.name ?? '', value: String(readData(r).value ?? '') }),
+    columns: [
+      {
+        label: t('configuration.settings.value'),
+        cell: (r: RecordRow) => String(readData(r).value ?? ''),
+      },
+    ],
+    details: (r: RecordRow) => [[t('configuration.settings.publicValue'), String(readData(r).value ?? '')]],
+  };
   return (
     <RecordsPage
       base={base}
@@ -66,7 +73,9 @@ export function ConfigPage({
       }
       rowActions={(r) =>
         (historyPage || can('history') || can('rollback')) && (
-          <DropdownMenuItem onSelect={() => setRow(r)}>版本历史</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setRow(r)}>
+            {t('configuration.common.versionHistory')}
+          </DropdownMenuItem>
         )
       }
     />

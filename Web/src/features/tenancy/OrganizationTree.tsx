@@ -10,15 +10,10 @@ import type { RecordRow } from '@/shared/records/api';
 import { normalizeTree, type MenuTreeNode } from '@/shared/tree';
 import { TreeNodes } from '@/shared/TreeNodes';
 import { fetchOrganizationTree } from './api';
+import { useWorkspace } from '@/shared/workspace-context';
 
-export const scopeLabels: Record<string, string> = {
-  all: '全部成员',
-  own: '仅本人',
-  department: '本人所在部门',
-  subtree: '所在部门及下级',
-  custom: '指定部门',
-  union: '有效角色范围的并集',
-};
+export const scopeKeys = ['all', 'own', 'department', 'subtree', 'custom', 'union'] as const;
+export const scopeKeySet = new Set<string>(scopeKeys);
 
 type EditOrgNode = (row: RecordRow) => void;
 
@@ -78,6 +73,7 @@ export function OrganizationTree({
   edit: EditOrgNode;
   revision: number;
 }) {
+  const { t } = useWorkspace();
   const can = usePageActions();
   const [viewMode, setViewMode] = useState<'tree' | 'chart'>('tree');
   const tenant = tenantFromBase(base);
@@ -89,8 +85,8 @@ export function OrganizationTree({
   const { roots } = normalizeTree(resource.data?.items);
   return (
     <Panel
-      title="组织架构树"
-      description="支持树形列表与图形化组织架构展示。"
+      title={t('tenancy.organization.title')}
+      description={t('tenancy.organization.description')}
       action={
         <div className="flex gap-1">
           <Button
@@ -99,7 +95,7 @@ export function OrganizationTree({
             variant={viewMode === 'tree' ? 'default' : 'outline'}
             onClick={() => setViewMode('tree')}
           >
-            树形列表
+            {t('tenancy.organization.tree_view')}
           </Button>
           <Button
             type="button"
@@ -107,12 +103,12 @@ export function OrganizationTree({
             variant={viewMode === 'chart' ? 'default' : 'outline'}
             onClick={() => setViewMode('chart')}
           >
-            图形展示
+            {t('tenancy.organization.chart_view')}
           </Button>
         </div>
       }
     >
-      <FetchState resource={resource} empty={!roots.length} emptyText="尚未建立组织。">
+      <FetchState resource={resource} empty={!roots.length} emptyText={t('tenancy.organization.empty')}>
         {viewMode === 'chart' ? (
           <div className="overflow-x-auto py-4">
             <div className="flex min-w-max justify-center gap-8">
@@ -142,7 +138,7 @@ export function OrganizationTree({
                     }}
                   >
                     <Pencil />
-                    编辑
+                    {t('tenancy.action.edit')}
                   </Button>
                 )}
               </>

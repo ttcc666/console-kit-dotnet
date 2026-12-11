@@ -6,6 +6,7 @@ import type { NavGroup, NavItem, NavLink } from './layout/types'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog'
 import { Input } from './ui/input'
+import type { WorkspaceValue } from '@/shared/workspace-context'
 
 /**
  * 按分组收集导航及主题命令，支持搜索、快捷键打开、键盘选中和关闭后恢复焦点。
@@ -13,7 +14,7 @@ import { Input } from './ui/input'
  * @param props.groups - 可在命令菜单或侧栏中展示的导航分组。
  * @returns 以 Dialog 为根的界面节点。
  */
-export function CommandMenu({ groups }: { groups: NavGroup[] }) {
+export function CommandMenu({ groups, t }: { groups: NavGroup[]; t: WorkspaceValue['t'] }) {
   const { setTheme } = useTheme()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -22,18 +23,18 @@ export function CommandMenu({ groups }: { groups: NavGroup[] }) {
   const shortcutFocus = useRef<HTMLElement | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
-  const themeGroup: NavGroup = { title: '主题', items: [
-    { title: '跟随系统', url: 'system', icon: Monitor,
+  const themeGroup: NavGroup = { title: t('shell.theme'), items: [
+    { title: t('shell.theme_system'), url: 'system', icon: Monitor,
     /**
      * 选择跟随系统主题模式并保存偏好。
      */
     onSelect: () => setTheme('system') },
-    { title: '浅色', url: 'light', icon: Sun,
+    { title: t('shell.theme_light'), url: 'light', icon: Sun,
     /**
      * 选择浅色主题模式并保存偏好。
      */
     onSelect: () => setTheme('light') },
-    { title: '深色', url: 'dark', icon: Moon,
+    { title: t('shell.theme_dark'), url: 'dark', icon: Moon,
     /**
      * 选择深色主题模式并保存偏好。
      */
@@ -88,8 +89,8 @@ export function CommandMenu({ groups }: { groups: NavGroup[] }) {
   return (
     <Dialog open={open} onOpenChange={toggle}>
       <DialogTrigger asChild>
-        <Button variant="outline" aria-label="搜索页面和命令" className="size-9 justify-start text-muted-foreground md:h-9 md:w-40">
-          <Search /><span className="hidden md:inline">搜索</span>
+        <Button variant="outline" aria-label={t('shell.command_search')} className="size-9 justify-start text-muted-foreground md:h-9 md:w-40">
+          <Search /><span className="hidden md:inline">{t('shell.search')}</span>
           <kbd className="ms-auto hidden rounded border px-1 text-xs md:inline">{shortcut}</kbd>
         </Button>
       </DialogTrigger>
@@ -102,12 +103,12 @@ export function CommandMenu({ groups }: { groups: NavGroup[] }) {
         if (previous?.isConnected && previous !== document.body) { event.preventDefault(); previous.focus() }
         shortcutFocus.current = null
       }}>
-        <DialogTitle className="sr-only">搜索页面和命令</DialogTitle>
-        <DialogDescription className="sr-only">输入关键字筛选，使用上下方向键选择，按回车执行。</DialogDescription>
+        <DialogTitle className="sr-only">{t('shell.command_search')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('shell.command_search_help')}</DialogDescription>
         <div className="flex items-center gap-2 border-b ps-4 pe-12 py-2">
           <Search className="size-4 shrink-0 text-muted-foreground" />
-          <Input ref={input} role="combobox" aria-label="搜索页面和命令" aria-expanded={open} aria-autocomplete="list"
-            aria-controls={listId} aria-activedescendant={activeId} placeholder="搜索页面和命令…" value={query}
+          <Input ref={input} role="combobox" aria-label={t('shell.command_search')} aria-expanded={open} aria-autocomplete="list"
+            aria-controls={listId} aria-activedescendant={activeId} placeholder={t('shell.command_search_placeholder')} value={query}
             className="border-0 px-1 shadow-none focus-visible:ring-0" onChange={e => { /* 更新搜索词并从第一个匹配项重新选择。 */ setQuery(e.target.value); setIndex(0) }}
             onKeyDown={e => {
               // 排除输入法组合事件，用上下键循环选择命令、回车执行。
@@ -118,7 +119,7 @@ export function CommandMenu({ groups }: { groups: NavGroup[] }) {
               } else if (e.key === 'Enter') { e.preventDefault(); execute(active) }
             }} />
         </div>
-        <div id={listId} role="listbox" aria-label="搜索结果" className="min-h-0 max-h-80 overflow-y-auto p-2">
+        <div id={listId} role="listbox" aria-label={t('shell.search_results')} className="min-h-0 max-h-80 overflow-y-auto p-2">
           {matches.map(({ item, group }, i) => (
             <div key={group + ':' + item.url}>
               {matches[i - 1]?.group !== group && <div aria-hidden="true" className="px-2 pt-2 pb-1 text-xs text-muted-foreground">{group}</div>}
@@ -129,7 +130,7 @@ export function CommandMenu({ groups }: { groups: NavGroup[] }) {
             </div>
           ))}
         </div>
-        {!matches.length && <p role="status" className="p-4 text-center text-sm text-muted-foreground">没有匹配的结果</p>}
+        {!matches.length && <p role="status" className="p-4 text-center text-sm text-muted-foreground">{t('shell.no_search_results')}</p>}
       </DialogContent>
     </Dialog>
   )

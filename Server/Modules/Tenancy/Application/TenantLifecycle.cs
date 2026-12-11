@@ -101,11 +101,11 @@ internal static partial class TenantLifecycle
         Lock(c, tx, "tenant:" + tenant);
         var row = Find(c, tx, tenant);
         if (row is null) return Results.NotFound();
-        if (S(row, "state") == "archived") return Conflict("归档租户恢复后才可修改套餐。");
+        if (S(row, "state") == "archived") return Conflict("归档租户恢复后才可修改套餐。", "tenancy.archived_tenant_plan_locked");
         var (plan, planError) = ResolvePlan(c, tx, input.Plan, input.MaxMembers, input.ExpiresAt);
         if (planError is not null) return planError;
         if (plan!.MaxMembers is int cap && N(row, "member_count") > cap)
-            return Conflict("套餐上限不得低于现有成员数（含已停用成员）。");
+            return Conflict("套餐上限不得低于现有成员数（含已停用成员）。", "tenancy.plan_below_member_count");
         var now = Now();
         var db = Orm(c, tx);
         db.Updateable<TenantLifecycleRecord>().SetColumns(l => new TenantLifecycleRecord
@@ -331,7 +331,7 @@ internal static partial class TenantLifecycle
         var pkg = TenantPackageRepository.FindByCode(c, tx, trimmed);
         if (pkg is not null)
         {
-            if (pkg.Enabled == 0) return (null, Fail("该租户套餐已停用，无法分配。"));
+            if (pkg.Enabled == 0) return (null, Fail("该租户套餐已停用，无法分配。", "tenancy.package_disabled"));
             if (pkg.Code.Length > 40) return (null, InvalidPlan());
             var effectiveCap = cap ?? (defaultPackageMaxOnCreate ? pkg.MaxMembers : null);
             if (effectiveCap is < 1 or > 100000) return (null, InvalidPlan());
@@ -353,15 +353,16 @@ internal static partial class TenantLifecycle
     }
     /// <summary>返回套餐标识、成员上限或到期时间无效的请求错误。</summary>
     /// <returns>含调用方可读原因的 HTTP 400 问题响应。</returns>
-    static IResult InvalidPlan() => Fail("套餐标识、成员上限或到期时间不符合格式。");
+    static IResult InvalidPlan() => Fail("套餐标识、成员上限或到期时间不符合格式。", "tenancy.invalid_plan_fields");
     /// <summary>将租户生命周期输入错误转换为 400 响应。</summary>
     /// <param name="message">供调用者或最终用户阅读的错误说明。</param>
     /// <returns>含调用方可读原因的 HTTP 400 问题响应。</returns>
-    static IResult Fail(string message) => ApiContract.Error(400, message);
+    static IResult Fail(string message, string? code = null, IDictionary<string, object?>? args = null)
+        => ApiContract.Error(400, message, code, args: args);
     /// <summary>将租户当前状态冲突转换为 409 响应。</summary>
     /// <param name="message">供调用者或最终用户阅读的错误说明。</param>
     /// <returns>与业务状态对应的错误响应。</returns>
-    static IResult Conflict(string message) => ApiContract.Error(409, message);
+    static IResult Conflict(string message, string? code = null) => ApiContract.Error(409, message, code);
     /// <summary>描述校验后的套餐。</summary>
     /// <param name="Name">对外显示名称或本次定位的键名。</param>
     /// <param name="MaxMembers">租户允许的成员容量；可空时表示未设置上限。</param>

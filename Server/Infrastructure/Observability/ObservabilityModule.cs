@@ -78,7 +78,7 @@ static class ObservabilityModule
     static IResult List(FailureLogRepository logs, string? tenant, PageQuery query, string? category)
     {
         if (ApiContract.ValidatePage(query) is { } invalid) return invalid;
-        if ((category?.Length ?? 0) > 40) return ApiContract.Error(400, "日志筛选参数无效。");
+        if ((category?.Length ?? 0) > 40) return ApiContract.Error(400, "日志筛选参数无效。", "operations.invalid_log_filter");
         var found = logs.List(tenant, query, string.IsNullOrWhiteSpace(category) ? null : category);
         return ApiContract.Page(found.Select(e => new { e.Id, e.At, e.Level, e.Category, e.Event, e.TraceId, e.Path, e.Status }),
             query);

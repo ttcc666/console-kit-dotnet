@@ -22,7 +22,7 @@ internal static class ProfileLocaleEndpoints
             var account = request.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
             return locales.TrySet(account, input.Locale)
                 ? Results.Ok(new { locale = input.Locale })
-                : Bad("不支持此语言。");
+                : Bad("不支持此语言。", "locale_unsupported");
         }).WithMetadata(ConfigurationSpecs.SetProfileLocale);
     }
 }

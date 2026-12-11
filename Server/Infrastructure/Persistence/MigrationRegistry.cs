@@ -105,7 +105,7 @@ internal static partial class MigrationRegistry
         new("member_positions","t:text,u:text,p:text","t,u,p"),
         new("role_data_scopes","t:text,r:text,scope:text","t,r"),
         new("role_scope_departments","t:text,r:text,department:text","t,r,department"),
-        new("menu_nodes","t:text,id:text,kind:text,label:text,parent_id:text,route_key:text,permission:text,sort_order:int,visible:int","t,id"),
+        new("menu_nodes","t:text,id:text,kind:text,label:text,labels_json:text,parent_id:text,route_key:text,permission:text,sort_order:int,visible:int","t,id"),
         new("integration_deliveries","t:text,channel:text,request_id:text,actor:text,payload_hash:text,status:text,created:int,finished:int","t,channel,request_id"),
         new("wechat_pay_intents","order_id:text,app_id:text,merchant_id:text,total:int,currency:text,intent_hash:text,status:text,prepay_id:text,provider_id:text,created:int,confirmed:int","order_id"),
         new("wechat_pay_callbacks","event_id:text,order_id:text,provider_id:text,received:int","event_id")

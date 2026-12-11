@@ -11,6 +11,7 @@ export const problemSchema = z.object({
   errors: z.record(z.string(), z.array(z.string())).nullable().optional(),
   details: z.unknown().optional(),
   currentVersion: z.number().nullable().optional(),
+  args: z.record(z.string(), z.unknown()).optional(),
 });
 export type ApiProblem = z.infer<typeof problemSchema>;
 export type PageParams = { page: number; pageSize: number; q?: string; from?: number; to?: number };

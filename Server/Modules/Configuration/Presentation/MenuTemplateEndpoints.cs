@@ -23,8 +23,8 @@ internal static class MenuTemplateEndpoints
         group.MapPost("/publish",(HttpContext h,PublishInput input)=>
             WithPlatformWrite(h,(c,tx,uid)=>{
                 var preview=MenuTemplates.Prepare(c,tx);
-                if(preview.Version!=input.Version)return ApiContract.Error(409,"模板或租户已发生变化，请重新预览。");
-                if(preview.Tenants.Any(t=>t.Conflicts.Length>0))return ApiContract.Error(409,"请先解决预览中的冲突。");
+                if(preview.Version!=input.Version)return ApiContract.Error(409,"模板或租户已发生变化，请重新预览。","configuration.template_preview_stale");
+                if(preview.Tenants.Any(t=>t.Conflicts.Length>0))return ApiContract.Error(409,"请先解决预览中的冲突。","configuration.template_preview_conflicts");
                 MenuTemplates.Prepare(c,tx,uid);
                 AuditContract.Track(c,tx,null,uid,"tenant_menu_template.publish",preview.Version,null,preview.Tenants);
                 return TypedResults.Ok(preview);

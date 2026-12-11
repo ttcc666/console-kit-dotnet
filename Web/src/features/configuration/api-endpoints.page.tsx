@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { useWorkspace } from '@/shared/workspace-context';
 import {
   fetchApiEndpoints,
   saveApiEndpointLogConfig,
@@ -15,6 +16,7 @@ import {
 } from './api';
 
 export default function ApiEndpointsPage() {
+  const { t } = useWorkspace();
   const [q, setQ] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -34,10 +36,12 @@ export default function ApiEndpointsPage() {
     setNotice('');
     try {
       const res = await syncBackendApiEndpoints();
-      setNotice(`已从后端路由表同步 ${res.updated} 个接口。`);
+      setNotice(
+        `${t('configuration.apiEndpoints.syncedPrefix')} ${res.updated} ${t('configuration.apiEndpoints.syncedSuffix')}`,
+      );
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '同步接口失败。');
+      setError(e instanceof Error ? e.message : t('configuration.apiEndpoints.syncFailed'));
     } finally {
       setBusy(false);
     }
@@ -50,7 +54,7 @@ export default function ApiEndpointsPage() {
       await saveApiEndpointLogConfig(id, patch);
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '更新接口日志配置失败。');
+      setError(e instanceof Error ? e.message : t('configuration.apiEndpoints.updateLogFailed'));
     } finally {
       setBusy(false);
     }
@@ -58,11 +62,11 @@ export default function ApiEndpointsPage() {
 
   return (
     <Panel
-      title="接口管理"
-      description="从服务端路由表一键同步全部接口，按模块树形展示，支持配置操作日志开关及请求/响应参数记录。"
+      title={t('configuration.apiEndpoints.title')}
+      description={t('configuration.apiEndpoints.description')}
       action={
         <Button type="button" disabled={busy} onClick={syncApis}>
-          同步后端接口
+          {t('configuration.apiEndpoints.sync')}
         </Button>
       }
     >
@@ -70,7 +74,7 @@ export default function ApiEndpointsPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
       <div className="mb-4 max-w-sm">
         <Input
-          placeholder="搜索路径、分组或 operationId..."
+          placeholder={t('configuration.apiEndpoints.search')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -78,7 +82,7 @@ export default function ApiEndpointsPage() {
       <FetchState
         resource={resource}
         empty={!groups.length}
-        emptyText="尚未同步接口，请点击右上角「同步后端接口」。"
+        emptyText={t('configuration.apiEndpoints.empty')}
       >
         <div className="space-y-3">
           {groups.map((g) => {
@@ -95,7 +99,9 @@ export default function ApiEndpointsPage() {
                     {isClosed ? '▸ ' : '▾ '}
                     {g.groupName}
                   </span>
-                  <Badge variant="outline">{g.items.length} 个接口</Badge>
+                  <Badge variant="outline">
+                    {g.items.length} {t('configuration.apiEndpoints.endpointCount')}
+                  </Badge>
                 </Button>
                 {!isClosed && (
                   <div className="divide-y">
@@ -118,7 +124,7 @@ export default function ApiEndpointsPage() {
                               disabled={busy}
                               onChange={(e) => toggleFlag(item.id, { logEnabled: e.target.checked })}
                             />
-                            操作日志
+                            {t('configuration.apiEndpoints.operationLog')}
                           </Label>
                           <Label className="check flex items-center gap-1">
                             <FieldCheckbox
@@ -126,7 +132,7 @@ export default function ApiEndpointsPage() {
                               disabled={busy}
                               onChange={(e) => toggleFlag(item.id, { logRequest: e.target.checked })}
                             />
-                            记录请求参数
+                            {t('configuration.apiEndpoints.logRequest')}
                           </Label>
                           <Label className="check flex items-center gap-1">
                             <FieldCheckbox
@@ -134,7 +140,7 @@ export default function ApiEndpointsPage() {
                               disabled={busy}
                               onChange={(e) => toggleFlag(item.id, { logResponse: e.target.checked })}
                             />
-                            记录响应结果
+                            {t('configuration.apiEndpoints.logResponse')}
                           </Label>
                         </div>
                       </div>

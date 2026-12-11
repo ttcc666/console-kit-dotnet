@@ -134,7 +134,12 @@ export type {
   TransferDepartmentInput,
 };
 
-export const inviteSchema = z.object({ email: z.email('请输入有效的成员邮箱。') });
+export function createInviteSchema(t: (key: string) => string = (key) => key) {
+  return z.object({
+    email: z.email(t('invitations.validation_email')),
+  });
+}
+export const inviteSchema = createInviteSchema();
 export type InviteForm = z.infer<typeof inviteSchema>;
 /**
  * 从租户路径解析目标，创建邀请并校验返回链接具有预期的令牌片段格式。

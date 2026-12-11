@@ -27,8 +27,10 @@ import {
   setRoleGroupAssignment,
   type IdNameItem,
 } from './api';
+import { useTenancyT } from './localization';
 
 export default function RoleGroupsPage() {
+  const t = useTenancyT();
   const { base, editable, nav } = useTenantWorkspace();
   const can = usePageActions();
   const canWrite = Boolean(editable || nav.owner || can('write'));
@@ -76,7 +78,7 @@ export default function RoleGroupsPage() {
       groupsRes.reload();
       roleMembersRes.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '操作失败。');
+      setError(e instanceof Error ? e.message : t('error.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -88,11 +90,11 @@ export default function RoleGroupsPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5 space-y-4">
-          <Panel title="角色分组" description="维护角色分组并按角色联动查看成员。">
+          <Panel title={t('role_groups.title')} description={t('role_groups.description')}>
             {canWrite && (
               <div className="mb-3 flex gap-2">
                 <Input
-                  placeholder="新角色分组名称"
+                  placeholder={t('role_groups.new_name')}
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                 />
@@ -104,10 +106,10 @@ export default function RoleGroupsPage() {
                     act(async () => {
                       await addRoleGroup(base, { name: groupName.trim() });
                       setGroupName('');
-                    }, '角色分组已创建。')
+                    }, t('role_groups.created'))
                   }
                 >
-                  新增分组
+                  {t('role_groups.add_group')}
                 </Button>
               </div>
             )}
@@ -121,9 +123,9 @@ export default function RoleGroupsPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => act(() => removeRoleGroup(base, g.id), '角色分组已删除。')}
+                        onClick={() => act(() => removeRoleGroup(base, g.id), t('role_groups.deleted'))}
                       >
-                        删除
+                        {t('action.delete')}
                       </Button>
                     )}
                   </div>
@@ -150,7 +152,7 @@ export default function RoleGroupsPage() {
                 </div>
               ))}
               <div className="rounded border p-2">
-                <div className="mb-1 text-xs text-muted-foreground">全部角色</div>
+                <div className="mb-1 text-xs text-muted-foreground">{t('role_groups.all_roles')}</div>
                 <div className="flex flex-wrap gap-1">
                   {roles.map((r) => (
                     <Button
@@ -175,8 +177,12 @@ export default function RoleGroupsPage() {
 
         <div className="lg:col-span-7">
           <Panel
-            title={selectedRole ? `角色成员联动 · ${selectedRole.name}` : '角色成员联动'}
-            description="选择左侧角色后可批量添加或移除员工，并调整角色所属分组。"
+            title={
+              selectedRole
+                ? t('role_groups.members_title', { name: selectedRole.name })
+                : t('role_groups.members_title_empty')
+            }
+            description={t('role_groups.members_description')}
             action={
               selectedRole &&
               canWrite && (
@@ -189,7 +195,7 @@ export default function RoleGroupsPage() {
                       setAddOpen(true);
                     }}
                   >
-                    批量添加员工
+                    {t('role_groups.add_members')}
                   </Button>
                   {removeUserIds.length > 0 && (
                     <Button
@@ -201,10 +207,10 @@ export default function RoleGroupsPage() {
                         act(async () => {
                           await removeMembersFromRole(base, selectedRole.id, { userIds: removeUserIds });
                           setRemoveUserIds([]);
-                        }, '已批量移除角色成员。')
+                        }, t('role_groups.members_removed'))
                       }
                     >
-                      批量移除 ({removeUserIds.length})
+                      {t('role_groups.remove_members_count', { count: String(removeUserIds.length) })}
                     </Button>
                   )}
                 </div>
@@ -216,9 +222,9 @@ export default function RoleGroupsPage() {
                 {canWrite && (
                   <div className="mb-3 flex items-end gap-2">
                     <Label className="flex-1">
-                      所属角色分组
+                      {t('role_groups.group_label')}
                       <FieldSelect value={assignGroupId} onChange={(e) => setAssignGroupId(e.target.value)}>
-                        <FieldOption value="">未分组</FieldOption>
+                        <FieldOption value="">{t('role_groups.ungrouped')}</FieldOption>
                         {groups.map((g) => (
                           <FieldOption key={g.id} value={g.id}>
                             {g.name}
@@ -237,19 +243,24 @@ export default function RoleGroupsPage() {
                             setRoleGroupAssignment(base, selectedRole.id, {
                               groupId: assignGroupId || null,
                             }),
-                          '角色分组已更新。',
+                          t('role_groups.updated'),
                         )
                       }
                     >
-                      保存分组
+                      {t('role_groups.save_group')}
                     </Button>
                   </div>
                 )}
                 <RecordsTable
                   resource={roleMembersRes}
-                  name="角色成员"
-                  emptyText="该角色下暂无成员。"
-                  headers={['选', '邮箱', '部门', '状态']}
+                  name={t('role_groups.members')}
+                  emptyText={t('role_groups.no_members')}
+                  headers={[
+                    t('role_groups.select'),
+                    t('field.email'),
+                    t('field.department'),
+                    t('field.status'),
+                  ]}
                   rows={roleMembersRes.data?.items ?? []}
                   render={(row) => [
                     <FieldCheckbox
@@ -262,7 +273,9 @@ export default function RoleGroupsPage() {
                     />,
                     row.email,
                     row.departmentName || '—',
-                    <Badge variant="outline">{row.active ? '启用' : '停用'}</Badge>,
+                    <Badge variant="outline">
+                      {row.active ? t('status.enabled') : t('status.disabled')}
+                    </Badge>,
                   ]}
                 />
                 {roleMembersRes.data && (
@@ -275,7 +288,7 @@ export default function RoleGroupsPage() {
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">请在左侧点击一个角色以查看和管理其关联员工。</p>
+              <p className="text-sm text-muted-foreground">{t('role_groups.select_role_hint')}</p>
             )}
           </Panel>
         </div>
@@ -283,7 +296,7 @@ export default function RoleGroupsPage() {
 
       {addOpen && selectedRole && (
         <AdminDialog
-          title={`批量添加员工到「${selectedRole.name}」`}
+          title={t('role_groups.add_to_role_title', { name: selectedRole.name })}
           busy={busy}
           onClose={() => setAddOpen(false)}
         >
@@ -311,10 +324,10 @@ export default function RoleGroupsPage() {
                 await addMembersToRole(base, selectedRole.id, { userIds: addUserIds });
                 setAddOpen(false);
                 setAddUserIds([]);
-              }, '已批量添加成员到角色。')
+              }, t('role_groups.members_added'))
             }
           >
-            确认添加 ({addUserIds.length})
+            {t('role_groups.confirm_add_count', { count: String(addUserIds.length) })}
           </Button>
         </AdminDialog>
       )}

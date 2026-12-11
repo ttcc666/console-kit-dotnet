@@ -20,6 +20,7 @@ import { useGeneratedResource } from '@/shared/api/query';
 import { Label } from '@/components/ui/label';
 import { FieldCheckbox, FieldSelect, FieldOption, ErrorAlert } from '@/components/console-fields';
 import { Button } from '@/components/ui/button';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 import { Input } from '@/components/ui/input';
 import {
   cancelTransferBatch,
@@ -32,14 +33,6 @@ import {
 } from './api';
 
 const alert = (error: string) => (error ? <ErrorAlert>{error}</ErrorAlert> : null);
-const batchStatuses: Record<string, string> = {
-  ready: '等待提交',
-  invalid: '存在错误',
-  committed: '已导入',
-  cancelled: '已取消',
-  expired: '已过期，请重新预检',
-};
-
 /**
  * 按数据类型展示导入导出、历史批次和预检结果；提交前单独展示所选批次。
  */
@@ -50,6 +43,7 @@ export function TransferCenter({
   base: string;
   onCommitted?: (provider: string) => void;
 }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const [page, setPage] = useState(1);
   const [batch, setBatch] = useState<string | null>(null);
@@ -70,6 +64,16 @@ export function TransferCenter({
 
   const providers = resource.data?.providers ?? [];
   const active = providers.find((item) => item.key === provider) || providers[0];
+  const batchStatus = (status: string) => {
+    const keys: Record<string, string> = {
+      ready: 'files.batch.ready',
+      invalid: 'files.batch.invalid',
+      committed: 'files.batch.committed',
+      cancelled: 'files.batch.cancelled',
+      expired: 'files.batch.expired',
+    };
+    return keys[status] ? t(keys[status]) : status;
+  };
 
   async function act(fn: () => Promise<unknown>) {
     setError('');
@@ -91,11 +95,11 @@ export function TransferCenter({
     const literalQuotes = body.has('literalQuotes') ? 'on' : undefined;
     const file = body.get('file');
     if (!(file instanceof File) || !file.size) {
-      setError('请选择数据文件。');
+      setError(t('files.select_data_file'));
       return;
     }
     if (resource.data?.maxFileBytes && file.size > resource.data.maxFileBytes) {
-      setError('文件超过服务器允许的大小。');
+      setError(t('files.file_too_large_server'));
       return;
     }
     await act(async () => {
@@ -131,12 +135,12 @@ export function TransferCenter({
 
   const item = sub.data;
   return (
-    <Panel title="数据转移" description="先预检数据并保存批次；核对后再提交，不会在预检时覆盖记录。">
+    <Panel title={t('files.transfer_title')} description={t('files.transfer_description')}>
       {!upload && !batch && alert(error)}
       {active && (
         <>
           <Label>
-            数据类型
+            {t('files.data_type')}
             <FieldSelect value={active.key} onChange={(e) => setProvider(e.target.value)}>
               {providers.map((entry) => (
                 <FieldOption key={entry.key} value={entry.key}>
@@ -149,10 +153,10 @@ export function TransferCenter({
             {can('export') && (
               <>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => exportFile('csv')}>
-                  导出 CSV
+                  {t('files.export_csv')}
                 </Button>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => exportFile('xlsx')}>
-                  导出 Excel
+                  {t('files.export_excel')}
                 </Button>
               </>
             )}
@@ -164,38 +168,44 @@ export function TransferCenter({
                   setUpload(true);
                 }}
               >
-                预检新文件
+                {t('files.preview_new_file')}
               </Button>
             )}
           </div>
         </>
       )}
       {upload && active && (
-        <AdminDialog title={'预检 · ' + active.label} busy={busy} onClose={() => setUpload(false)}>
+        <AdminDialog
+          title={t('files.transfer_preview_title', { name: active.label })}
+          busy={busy}
+          onClose={() => setUpload(false)}
+        >
           {alert(error)}
           <p className="text-sm text-muted-foreground">
-            字段：{active.columns.join('、')}。建议先导出样例核对格式。
+            {t('files.preview_columns', {
+              columns: active.columns.join('、'),
+            })}
           </p>
           <form onSubmit={preview}>
             <Label>
-              CSV / XLSX 文件
+              {t('files.csv_xlsx_file')}
               <Input type="file" accept=".csv,.xlsx" required name="file" />
             </Label>
             <Label className="check">
               <FieldCheckbox name="replace" />
-              允许更新已存在的条目
+              {t('files.allow_update_existing')}
             </Label>
             <Label className="check">
               <FieldCheckbox name="literalQuotes" value="on" />
-              旧版或外部 CSV：保留单元格原始前导单引号
+              {t('files.preserve_csv_quotes')}
             </Label>
-            <Button disabled={busy}>开始预检</Button>
+            <Button disabled={busy}>{t('files.start_preview')}</Button>
           </form>
         </AdminDialog>
       )}
       {batch && (
         <AdminDialog
-          title="查看导入批次"
+          title={t('files.view_batch')}
           busy={busy}
           wide
           onClose={() => {
@@ -209,19 +219,19 @@ export function TransferCenter({
               <>
                 <Details
                   items={[
-                    ['文件', item.filename],
-                    ['状态', batchStatuses[item.status] ?? item.status],
-                    ['总行数', item.rows],
-                    ['新增', item.create],
-                    ['更新', item.update],
-                    ['错误行', item.errorCount],
+                    [t('files.file'), item.filename],
+                    [t('files.status'), batchStatus(item.status)],
+                    [t('files.total_rows'), item.rows],
+                    [t('files.created_rows'), item.create],
+                    [t('files.updated_rows'), item.update],
+                    [t('files.error_rows'), item.errorCount],
                   ]}
                 />
                 {item.errors.length > 0 && (
                   <>
                     <RecordsTable
-                      name="预检错误"
-                      headers={['行号', '错误']}
+                      name={t('files.preview_errors')}
+                      headers={[t('files.row_number'), t('files.error')]}
                       rows={item.errors}
                       render={(err) => [err.row, err.error]}
                     />
@@ -232,7 +242,7 @@ export function TransferCenter({
                         disabled={busy}
                         onClick={() => act(() => downloadTransferBatchErrors(base, batch))}
                       >
-                        下载错误报告
+                        {t('files.download_error_report')}
                       </Button>
                     )}
                   </>
@@ -241,7 +251,7 @@ export function TransferCenter({
                   <div className="actions mt-3">
                     {can('commit') && (
                       <Button type="button" disabled={busy} onClick={() => update('commit')}>
-                        确认提交导入
+                        {t('files.commit_import')}
                       </Button>
                     )}
                     {can('cancel') && (
@@ -251,7 +261,7 @@ export function TransferCenter({
                         disabled={busy}
                         onClick={() => update('cancel')}
                       >
-                        取消该批次
+                        {t('files.cancel_batch')}
                       </Button>
                     )}
                   </div>
@@ -262,14 +272,14 @@ export function TransferCenter({
         </AdminDialog>
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="文件、来源或状态" />}
+        toolbar={<PageSearch search={search} label={t('files.search_batch')} />}
         resource={resource}
-        name="导入批次"
-        headers={['文件', '状态', '时间', '操作']}
+        name={t('files.transfer_batches')}
+        headers={[t('files.file'), t('files.status'), t('files.time'), t('files.actions')]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           row.filename,
-          batchStatuses[row.status] ?? row.status,
+          batchStatus(row.status),
           timestamp(row.at),
           <RowActions name={row.filename}>
             <DropdownMenuItem
@@ -278,7 +288,7 @@ export function TransferCenter({
                 setBatch(row.id);
               }}
             >
-              查看
+              {t('files.view')}
             </DropdownMenuItem>
           </RowActions>,
         ]}

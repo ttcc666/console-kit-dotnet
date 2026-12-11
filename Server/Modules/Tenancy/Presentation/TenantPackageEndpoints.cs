@@ -32,12 +32,12 @@ static class TenantPackageEndpoints
         {
             var code = (input.Code ?? "").Trim();
             var name = (input.Name ?? "").Trim();
-            if (code.Length is < 1 or > 40) return Bad("套餐编码应为 1–40 个字符。");
-            if (name.Length is < 1 or > 100) return Bad("套餐名称应为 1–100 个字符。");
-            if (input.MaxMembers is < 1 or > 100000) return Bad("成员上限应为 1–100000。");
+            if (code.Length is < 1 or > 40) return Bad("套餐编码应为 1–40 个字符。", "tenancy.invalid_package_code");
+            if (name.Length is < 1 or > 100) return Bad("套餐名称应为 1–100 个字符。", "tenancy.invalid_package_name");
+            if (input.MaxMembers is < 1 or > 100000) return Bad("成员上限应为 1–100000。", "tenancy.invalid_package_max_members");
             return WithPlatformWrite(h, (c, tx, uid) =>
             {
-                if (TenantPackageRepository.CodeExists(c, tx, code)) return ApiContract.Error(409, "套餐编码已存在。");
+                if (TenantPackageRepository.CodeExists(c, tx, code)) return ApiContract.Error(409, "套餐编码已存在。", "tenancy.package_code_exists");
                 var row = new TenantPackageRow
                 {
                     Id = Key(),
@@ -59,18 +59,18 @@ static class TenantPackageEndpoints
         {
             var code = (input.Code ?? "").Trim();
             var name = (input.Name ?? "").Trim();
-            if (code.Length is < 1 or > 40) return Bad("套餐编码应为 1–40 个字符。");
-            if (name.Length is < 1 or > 100) return Bad("套餐名称应为 1–100 个字符。");
-            if (input.MaxMembers is < 1 or > 100000) return Bad("成员上限应为 1–100000。");
+            if (code.Length is < 1 or > 40) return Bad("套餐编码应为 1–40 个字符。", "tenancy.invalid_package_code");
+            if (name.Length is < 1 or > 100) return Bad("套餐名称应为 1–100 个字符。", "tenancy.invalid_package_name");
+            if (input.MaxMembers is < 1 or > 100000) return Bad("成员上限应为 1–100000。", "tenancy.invalid_package_max_members");
             return WithPlatformWrite(h, (c, tx, uid) =>
             {
                 var existing = TenantPackageRepository.Find(c, tx, id);
                 if (existing is null) return Results.NotFound();
-                if (TenantPackageRepository.CodeExists(c, tx, code, id)) return ApiContract.Error(409, "套餐编码已存在。");
+                if (TenantPackageRepository.CodeExists(c, tx, code, id)) return ApiContract.Error(409, "套餐编码已存在。", "tenancy.package_code_exists");
                 var syncMax = input.SyncBoundMaxMembers == true;
                 if ((existing.Code != code || syncMax) &&
                     TenantPackageRepository.SyncBoundTenants(c, tx, id, code, input.MaxMembers, syncMax, Now()) is { } conflict)
-                    return ApiContract.Error(409, conflict);
+                    return ApiContract.Error(409, conflict, "tenancy.package_sync_exceeds_member_count");
                 existing.Code = code;
                 existing.Name = name;
                 existing.Description = input.Description?.Trim();
@@ -95,7 +95,7 @@ static class TenantPackageEndpoints
         group.MapPost("/{id}/tenants/batch-add", (HttpContext h, string id, BatchTenantsInput input) =>
         {
             var tenants = (input.TenantIds ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-            if (tenants.Length == 0) return Bad("请至少选择一个租户企业。");
+            if (tenants.Length == 0) return Bad("请至少选择一个租户企业。", "tenancy.select_at_least_one_tenant");
             return WithPlatformWrite(h, (c, tx, uid) =>
             {
                 var pkg = TenantPackageRepository.Find(c, tx, id);
@@ -109,7 +109,7 @@ static class TenantPackageEndpoints
         group.MapPost("/{id}/tenants/batch-remove", (HttpContext h, string id, BatchTenantsInput input) =>
         {
             var tenants = (input.TenantIds ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-            if (tenants.Length == 0) return Bad("请至少选择一个租户企业。");
+            if (tenants.Length == 0) return Bad("请至少选择一个租户企业。", "tenancy.select_at_least_one_tenant");
             return WithPlatformWrite(h, (c, tx, uid) =>
             {
                 var count = TenantPackageRepository.BatchUnbindTenants(c, tx, id, tenants);

@@ -21,6 +21,7 @@ import {
   fetchPermissionInspection,
   transferTenantOwnership,
 } from './api';
+import { useTenancyT } from './localization';
 
 type InspectedScope = {
   allowed?: boolean;
@@ -41,6 +42,7 @@ export function PermissionPreview({
   member: { id: string; name: string };
   onClose: () => void;
 }) {
+  const t = useTenancyT();
   const tenant = tenantFromBase(base);
   const resource = useGeneratedResource(
     operationPath('inspectPermissions', { tenant, memberId: member.id }),
@@ -51,27 +53,27 @@ export function PermissionPreview({
   );
   const data = resource.data;
   const scopeLabels: Record<string, string> = {
-    all: '全部',
-    own: '本人',
-    department: '本部门',
-    subtree: '本部门及下级',
-    custom: '指定部门',
-    union: '有效角色范围的并集',
-    none: '无',
+    all: t('scope.all_short'),
+    own: t('scope.own'),
+    department: t('scope.department'),
+    subtree: t('scope.subtree'),
+    custom: t('scope.custom'),
+    union: t('scope.union'),
+    none: t('scope.none'),
   };
 
   function formatScope(s: InspectedScope | null | undefined) {
-    if (!s?.allowed) return '无权限';
+    if (!s?.allowed) return t('permission.none');
     const labels = new Map((org.data?.flatItems ?? []).map((row) => [row.id, row.name]));
     const groups = s.departments ?? [];
     const names = groups.map((id) => labels.get(id)).filter((v): v is string => Boolean(v));
     return [
       (s.mode && scopeLabels[s.mode]) || s.mode || '—',
-      s.includesSelf ? '包含本人' : null,
+      s.includesSelf ? t('scope.includes_self') : null,
       groups.length
         ? names.length === groups.length
-          ? '部门：' + names.join('、')
-          : `${groups.length} 个部门`
+          ? t('scope.departments_prefix') + names.join('、')
+          : t('scope.departments_count', { count: String(groups.length) })
         : null,
     ]
       .filter(Boolean)
@@ -80,37 +82,47 @@ export function PermissionPreview({
 
   return (
     <AdminDialog
-      title={'有效权限 · ' + member.name}
+      title={t('access.effective_permissions_title', { name: member.name })}
       wide
-      description="只读预览，不会切换成该用户。"
+      description={t('access.preview_description')}
       onClose={onClose}
     >
       <FetchState resource={resource}>
         {data && (
           <>
             <p className="muted">
-              {data.tenant} · {data.user.active ? (data.user.owner ? '所有者' : '已启用') : '已停用'}
+              {data.tenant} ·{' '}
+              {data.user.active
+                ? data.user.owner
+                  ? t('role.owner')
+                  : t('status.enabled')
+                : t('status.disabled')}
             </p>
             <RecordsTable
-              name="有效权限"
-              headers={['模块', '读取来源', '写入来源', '菜单']}
+              name={t('access.effective_permissions')}
+              headers={[
+                t('field.module'),
+                t('access.read_source'),
+                t('access.write_source'),
+                t('field.menu'),
+              ]}
               rows={data.modules}
               searchable={(m) => [m.label, m.key]}
               render={(m) => [
                 m.label,
-                m.read ? m.readSources.join('、') || '允许' : '无',
-                m.write ? m.writeSources.join('、') || '允许' : '无',
-                m.menuVisible ? '显示' : '隐藏',
+                m.read ? m.readSources.join('、') || t('permission.allowed') : t('permission.none'),
+                m.write ? m.writeSources.join('、') || t('permission.allowed') : t('permission.none'),
+                m.menuVisible ? t('access.visible') : t('access.hidden'),
               ]}
             />
             {data.dataScopes && (
               <>
-                <h3>数据授权范围</h3>
+                <h3>{t('access.data_scopes')}</h3>
                 <Details
                   items={[
-                    ['成员目录：读取', formatScope(data.dataScopes.directory?.read)],
-                    ['文件：读取', formatScope(data.dataScopes.files?.read)],
-                    ['文件：写入', formatScope(data.dataScopes.files?.write)],
+                    [t('access.directory_read'), formatScope(data.dataScopes.directory?.read)],
+                    [t('access.files_read'), formatScope(data.dataScopes.files?.read)],
+                    [t('access.files_write'), formatScope(data.dataScopes.files?.write)],
                   ]}
                 />
               </>
@@ -136,6 +148,7 @@ export function OwnershipPanel({
   refresh: (force?: boolean) => Promise<void> | void;
   onClose: () => void;
 }) {
+  const t = useTenancyT();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
@@ -172,15 +185,15 @@ export function OwnershipPanel({
 
   return (
     <AdminDialog
-      title="租户所有者交接"
-      description="只能选择已启用双重验证的成员。"
+      title={t('access.transfer_owner_title')}
+      description={t('access.transfer_owner_description')}
       busy={pending}
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {!done && (
         <Label>
-          搜索成员邮箱
+          {t('access.search_member_email')}
           <Input
             type="search"
             maxLength={120}
@@ -193,17 +206,17 @@ export function OwnershipPanel({
         </Label>
       )}
       {done ? (
-        <StatusAlert>已交接。原所有者现在是普通成员。</StatusAlert>
+        <StatusAlert>{t('access.transfer_completed')}</StatusAlert>
       ) : (
         <FetchState resource={resource}>
           {data && (
             <form onSubmit={submit}>
-              <p>此操作会移交当前租户的所有者权限。</p>
+              <p>{t('access.transfer_warning')}</p>
               <Pager page={page} result={data} select={setPage} busy={resource.busy} />
               <Label>
-                新所有者
+                {t('access.new_owner')}
                 <FieldSelect name="memberId" required>
-                  <FieldOption value="">请选择</FieldOption>
+                  <FieldOption value="">{t('action.select')}</FieldOption>
                   {data.items
                     .filter((x) => x.enrolled)
                     .map((x) => (
@@ -215,15 +228,17 @@ export function OwnershipPanel({
               </Label>
               {!status.recent && (
                 <Label>
-                  当前验证器验证码
+                  {t('access.current_authenticator_code')}
                   <Input name="code" required autoComplete="one-time-code" />
                 </Label>
               )}
               <Label className="check">
                 <FieldCheckbox required />
-                确认移交所有者权限
+                {t('access.confirm_transfer')}
               </Label>
-              <Button disabled={pending || !data.items.some((x) => x.enrolled)}>确认交接</Button>
+              <Button disabled={pending || !data.items.some((x) => x.enrolled)}>
+                {t('access.transfer')}
+              </Button>
             </form>
           )}
         </FetchState>

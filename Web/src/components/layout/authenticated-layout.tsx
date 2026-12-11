@@ -24,7 +24,7 @@ export function AuthenticatedLayout({ children, sidebar }: AuthenticatedLayoutPr
   return (
       <LayoutProvider>
         <SidebarProvider defaultOpen={defaultOpen}>
-          <SkipToMain />
+          <SkipToMain t={sidebar.t} />
           <AppSidebar {...sidebar} />
           <SidebarInset
             className={cn(

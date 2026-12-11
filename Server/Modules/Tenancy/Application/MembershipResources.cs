@@ -33,20 +33,20 @@ static class MembershipResources
         }
         if (kind == "members")
         {
-            if (fresh) return Bad("请使用邀请创建成员。");
+            if (fresh) return Bad("请使用邀请创建成员。", "tenancy.use_invitation_to_create_member");
             var member = TenantAccessRepository.FindMember(db, t, id);
             if (member is null) return Results.NotFound();
             if (member.Owner == 1) return Results.StatusCode(403);
             var department = Text(data, "department");
             if (!string.IsNullOrEmpty(department) && !MembershipRepository.HasDepartment(db, t, department))
-                return Bad("组织不属于当前租户。");
+                return Bad("组织不属于当前租户。", "tenancy.department_not_in_tenant");
             var roleIds = Strings(data, "roleIds");
             if (roleIds is null || MembershipRepository.CountRoles(db, t, roleIds) != roleIds.Length)
-                return Bad("角色无效或不属于当前租户。");
+                return Bad("角色无效或不属于当前租户。", "tenancy.role_not_in_tenant");
             if (OrganizationDirectory.SaveMemberPositions(c, tx, t, id, data) is { } error) return error;
             if (data.TryGetProperty("active", out var active))
             {
-                if (active.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return Bad("active 必须是布尔值。");
+                if (active.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return Bad("active 必须是布尔值。", "tenancy.invalid_active_flag");
                 member.Active = active.GetBoolean() ? 1 : 0;
             }
             member.Department = department;
@@ -61,14 +61,14 @@ static class MembershipResources
         {
             var previous = fresh ? [] : JsonSerializer.Deserialize<string[]>(db.Queryable<TnRole>().Where(r => r.Tenant == t && r.Id == id).Select(r => r.Grants).First()!)!;
             permissions = data.TryGetProperty("retainedGrants", out _) ? Strings(data, "retainedGrants", previous.Length) : previous;
-            if (permissions is null || permissions.Except(previous).Any()) return Bad("仅可保留该角色已有的历史授权。");
+            if (permissions is null || permissions.Except(previous).Any()) return Bad("仅可保留该角色已有的历史授权。", "tenancy.retained_grants_only");
             selected = Strings(data, "nodeIds", 550);
-            if (selected is null) return Bad("菜单及按钮标识必须为数组。");
+            if (selected is null) return Bad("菜单及按钮标识必须为数组。", "tenancy.menu_nodes_array_required");
         }
         else
         {
             var legacy = Strings(data, "grants");
-            if (legacy is null || legacy.Except(Grantable).Any()) return Bad("存在未知权限。");
+            if (legacy is null || legacy.Except(Grantable).Any()) return Bad("存在未知权限。", "tenancy.unknown_permission");
             (permissions, selected) = TenantNodeGrants.MapLegacy(t, legacy, choices);
         }
         var encoded = JsonSerializer.Serialize(permissions);
@@ -88,9 +88,9 @@ static class MembershipResources
         var visited = new HashSet<string> { id };
         for (var p = parent; !string.IsNullOrEmpty(p);)
         {
-            if (!visited.Add(p)) return Bad("组织结构不能循环。");
+            if (!visited.Add(p)) return Bad("组织结构不能循环。", "tenancy.department_cycle");
             var row = MembershipRepository.Department(db, t, p);
-            if (row is null) return Bad("上级组织不属于当前租户。");
+            if (row is null) return Bad("上级组织不属于当前租户。", "tenancy.parent_department_not_in_tenant");
             p = row.ParentId;
         }
         return null;

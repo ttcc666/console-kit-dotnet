@@ -18,6 +18,7 @@ import { queryParams } from '@/shared/api/contracts';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { usePageActions } from '@/shared/page-actions';
+import { useWorkspace } from '@/shared/workspace-context';
 import {
   fetchTemplateVersions,
   rollbackContentTemplate,
@@ -25,22 +26,24 @@ import {
   type TemplateRevisionItem,
 } from './api';
 
-export const TEMPLATE_CHANNELS: Record<string, string> = {
-  text: '站内文本',
-  mail: '邮件',
-  sms: '短信',
-};
+type Translate = (key: string) => string;
+export const templateChannels = (t: Translate): Record<string, string> => ({
+  text: t('configuration.templates.channelText'),
+  mail: t('configuration.templates.channelMail'),
+  sms: t('configuration.templates.channelSms'),
+});
 
 /**
  * 提取内容模板名称、版本、渠道、主题和正文的只读详情条目。
  */
-export function templateDetailItems(row: TemplateItem) {
+export function templateDetailItems(row: TemplateItem, t: Translate) {
+  const channels = templateChannels(t);
   return [
-    ['名称', row.name],
-    ['版本', row.version],
-    ['渠道', TEMPLATE_CHANNELS[row.channel] ?? row.channel],
-    ['主题', row.subject],
-    ['正文', row.body],
+    [t('configuration.common.name'), row.name],
+    [t('configuration.common.version'), row.version],
+    [t('configuration.templates.channel'), channels[row.channel] ?? row.channel],
+    [t('configuration.templates.subject'), row.subject],
+    [t('configuration.templates.body'), row.body],
   ] as const;
 }
 
@@ -58,6 +61,7 @@ export function TemplateHistoryDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const { t } = useWorkspace();
   const can = usePageActions();
   const [page, setPage] = useState(1);
   const [selection, setSelection] = useState<{ row: TemplateRevisionItem; current: number } | null>(null);
@@ -98,18 +102,22 @@ export function TemplateHistoryDialog({
 
   return (
     <AdminDialog
-      title={'模板版本 · ' + row.name}
-      description="回滚会写入新版本，不会删除历史记录。"
+      title={`${t('configuration.templates.versionTitle')} · ${row.name}`}
+      description={t('configuration.templates.rollbackDescription')}
       busy={busy}
       wide
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="模板名称或渠道" />}
+        toolbar={<PageSearch search={search} label={t('configuration.templates.nameOrChannel')} />}
         resource={resource}
-        name="模板版本"
-        headers={['版本', '时间', '操作']}
+        name={t('configuration.templates.versionTitle')}
+        headers={[
+          t('configuration.common.version'),
+          t('configuration.common.time'),
+          t('configuration.common.actions'),
+        ]}
         rows={resource.data?.items ?? []}
         render={(item) => [
           item.version,
@@ -120,7 +128,7 @@ export function TemplateHistoryDialog({
                 if (resource.data) setSelection({ row: item, current: resource.data.currentVersion });
               }}
             >
-              查看版本
+              {t('configuration.common.viewVersion')}
             </DropdownMenuItem>
           </RowActions>,
         ]}
@@ -136,11 +144,11 @@ export function TemplateHistoryDialog({
       />
       {selection && (
         <div className="mt-4">
-          <Details items={templateDetailItems(selection.row)} />
+          <Details items={templateDetailItems(selection.row, t)} />
           {can('rollback') && resource.data?.canWrite && selection.row.version !== selection.current && (
-            <Disclosure className="mt-3" label="回滚到此版本">
+            <Disclosure className="mt-3" label={t('configuration.templates.rollbackToVersion')}>
               <Button type="button" variant="destructive" disabled={busy} onClick={rollback}>
-                确认回滚模板
+                {t('configuration.templates.confirmRollback')}
               </Button>
             </Disclosure>
           )}

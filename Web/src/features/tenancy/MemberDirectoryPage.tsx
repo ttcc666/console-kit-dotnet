@@ -9,12 +9,14 @@ import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { normalizeTree } from '@/shared/tree';
 import { fetchDirectoryMembers, fetchOrganizationTree, fetchPlatformUsers } from './api';
-import { scopeLabels } from './OrganizationTree';
+import { scopeKeySet } from './OrganizationTree';
+import { useWorkspace } from '@/shared/workspace-context';
 
 /**
  * 按部门和关键字搜索租户可见的成员，并分页呈现结果。
  */
 export function Directory({ base }: { base: string }) {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<{ q?: string; department?: string }>({});
   const tenant = tenantFromBase(base);
@@ -42,17 +44,17 @@ export function Directory({ base }: { base: string }) {
   }
 
   return (
-    <Panel title="成员目录" description="仅显示你的角色数据范围允许访问的启用成员。">
+    <Panel title={t('tenancy.directory.title')} description={t('tenancy.directory.description')}>
       <form className="filter-grid" onSubmit={search}>
         <Label>
-          搜索成员邮箱
+          {t('tenancy.directory.search_email')}
           <Input name="q" maxLength={120} />
         </Label>
         {departments.length > 0 && (
           <Label>
-            部门
+            {t('tenancy.field.department')}
             <FieldSelect name="department">
-              <FieldOption value="">所有可见部门</FieldOption>
+              <FieldOption value="">{t('tenancy.directory.all_visible_departments')}</FieldOption>
               {departments.map((item) => (
                 <FieldOption key={item.id} value={item.id}>
                   {item.name}
@@ -62,7 +64,7 @@ export function Directory({ base }: { base: string }) {
           </Label>
         )}
         <div className="actions">
-          <Button>筛选</Button>
+          <Button>{t('tenancy.action.filter')}</Button>
           <Button
             type="reset"
             variant="outline"
@@ -71,22 +73,29 @@ export function Directory({ base }: { base: string }) {
               setPage(1);
             }}
           >
-            清除
+            {t('tenancy.action.clear')}
           </Button>
         </div>
       </form>
       {resource.data?.scope && (
         <p className="my-2 text-sm text-muted-foreground">
-          当前范围：{scopeLabels[resource.data.scope] || resource.data.scope}
+          {t('tenancy.directory.current_scope')}
+          {scopeKeySet.has(resource.data.scope)
+            ? t(`tenancy.scope.${resource.data.scope}`)
+            : resource.data.scope}
         </p>
       )}
       <RecordsTable
-        emptyText="暂无记录。"
+        emptyText={t('tenancy.empty.records')}
         resource={resource}
-        name="成员目录"
-        headers={['成员', '邮箱', '部门']}
+        name={t('tenancy.directory.title')}
+        headers={[t('tenancy.field.member'), t('tenancy.field.email'), t('tenancy.field.department')]}
         rows={items}
-        render={(row) => [row.name, row.email, row.departmentName || '未分配部门']}
+        render={(row) => [
+          row.name,
+          row.email,
+          row.departmentName || t('tenancy.directory.unassigned_department'),
+        ]}
       />
       {resource.data && <Pager page={page} result={resource.data} select={setPage} />}
     </Panel>
@@ -97,6 +106,7 @@ export function Directory({ base }: { base: string }) {
  * 分页读取平台用户信息并呈现搜索结果。
  */
 export function PlatformUsers() {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const search = usePageSearch(page, setPage);
   const resource = useGeneratedResource(
@@ -105,15 +115,25 @@ export function PlatformUsers() {
   );
   const items = resource.data?.items ?? [];
   return (
-    <Panel title="平台用户目录" description="跨租户查看账户摘要；不会授予登录或操作他人租户的权限。">
+    <Panel title={t('tenancy.platform_users.title')} description={t('tenancy.platform_users.description')}>
       <RecordsTable
-        toolbar={<PageSearch search={search} label="邮箱" />}
-        emptyText="暂无记录。"
+        toolbar={<PageSearch search={search} label={t('tenancy.field.email')} />}
+        emptyText={t('tenancy.empty.records')}
         resource={resource}
-        name="平台用户"
-        headers={['邮箱', '租户数', '平台权限']}
+        name={t('tenancy.platform_users.name')}
+        headers={[
+          t('tenancy.field.email'),
+          t('tenancy.platform_users.tenant_count'),
+          t('tenancy.platform_users.platform_role'),
+        ]}
         rows={items}
-        render={(row) => [row.email, row.tenantCount, row.isPlatformAdmin ? '平台管理员' : '普通账户']}
+        render={(row) => [
+          row.email,
+          row.tenantCount,
+          row.isPlatformAdmin
+            ? t('tenancy.role.platform_admin')
+            : t('tenancy.platform_users.regular_account'),
+        ]}
       />
       {resource.data && <Pager page={page} result={resource.data} select={setPage} />}
     </Panel>

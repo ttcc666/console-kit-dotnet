@@ -22,6 +22,7 @@ import { queryParams } from '@/shared/api/contracts';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { usePageActions } from '@/shared/page-actions';
+import { useWorkspace } from '@/shared/workspace-context';
 import {
   createContentTemplate,
   fetchTemplateDetail,
@@ -31,7 +32,7 @@ import {
   type TemplateItem,
   updateContentTemplate,
 } from './api';
-import { TEMPLATE_CHANNELS, TemplateHistoryDialog, templateDetailItems } from './TemplateHistoryDialog';
+import { templateChannels, TemplateHistoryDialog, templateDetailItems } from './TemplateHistoryDialog';
 
 type TemplateDraft = {
   id?: string;
@@ -46,13 +47,13 @@ type TemplateDraft = {
 /**
  * 解析逐行「键=值」变量文本；格式不合法时抛出中文错误提示。
  */
-function parsePreviewVariables(raw: string): Record<string, string> {
+function parsePreviewVariables(raw: string, formatError: string): Record<string, string> {
   const entries = raw
     .split(/\r?\n/)
     .filter((line) => line.trim())
     .map((line): [string, string] => {
       const eq = line.indexOf('=');
-      if (eq < 1) throw new Error('请按「名称=内容」填写变量，每行一项。');
+      if (eq < 1) throw new Error(formatError);
       return [line.slice(0, eq).trim(), line.slice(eq + 1)];
     });
   return Object.fromEntries(entries);
@@ -62,6 +63,8 @@ function parsePreviewVariables(raw: string): Record<string, string> {
  * 管理租户内容模板列表、预览渲染与版本回滚入口。
  */
 export function ContentTemplates({ base }: { base: string }) {
+  const { t } = useWorkspace();
+  const channels = templateChannels(t);
   const can = usePageActions();
   const tenant = tenantFromBase(base);
   const [page, setPage] = useState(1);
@@ -113,7 +116,7 @@ export function ContentTemplates({ base }: { base: string }) {
             channel,
             subject,
             body,
-            values: parsePreviewVariables(variables),
+            values: parsePreviewVariables(variables, t('configuration.templates.variableFormatError')),
           }),
         );
         return;
@@ -140,34 +143,38 @@ export function ContentTemplates({ base }: { base: string }) {
 
   return (
     <Panel
-      title="内容模板"
-      description="模板预览不发送消息。保存会保留现有版本。"
+      title={t('configuration.templates.title')}
+      description={t('configuration.templates.description')}
       action={
         can('create') &&
         resource.data?.canWrite && (
           <Button type="button" onClick={() => edit()}>
-            新建模板
+            {t('configuration.templates.new')}
           </Button>
         )
       }
     >
       {detailId && (
         <AdminDialog
-          title="查看模板"
-          description="只读查看。模板内容以纯文本显示。"
+          title={t('configuration.templates.view')}
+          description={t('configuration.templates.viewDescription')}
           onClose={() => setDetailId(null)}
         >
           <FetchState resource={readable}>
-            {readable.data && <Details items={templateDetailItems(readable.data)} />}
+            {readable.data && <Details items={templateDetailItems(readable.data, t)} />}
           </FetchState>
         </AdminDialog>
       )}
       {editor && (
-        <AdminDialog title={editor.id ? '编辑模板' : '新建模板'} busy={busy} onClose={close}>
+        <AdminDialog
+          title={editor.id ? t('configuration.templates.edit') : t('configuration.templates.new')}
+          busy={busy}
+          onClose={close}
+        >
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <form onSubmit={submit}>
             <Label>
-              模板键
+              {t('configuration.templates.key')}
               <Input
                 name="key"
                 readOnly={!!editor.id}
@@ -177,13 +184,13 @@ export function ContentTemplates({ base }: { base: string }) {
               />
             </Label>
             <Label>
-              模板名称
+              {t('configuration.templates.name')}
               <Input name="name" required maxLength={120} defaultValue={editor.name} />
             </Label>
             <Label>
-              渠道
+              {t('configuration.templates.channel')}
               <FieldSelect name="channel" defaultValue={editor.channel || 'text'}>
-                {Object.entries(TEMPLATE_CHANNELS).map(([key, label]) => (
+                {Object.entries(channels).map(([key, label]) => (
                   <FieldOption value={key} key={key}>
                     {label}
                   </FieldOption>
@@ -191,32 +198,32 @@ export function ContentTemplates({ base }: { base: string }) {
               </FieldSelect>
             </Label>
             <Label>
-              主题
+              {t('configuration.templates.subject')}
               <Input name="subject" maxLength={120} defaultValue={editor.subject} />
             </Label>
             <Label>
-              正文
+              {t('configuration.templates.body')}
               <Textarea
                 name="body"
                 required
                 maxLength={5000}
                 defaultValue={editor.body}
-                placeholder="可以使用 {{name}} 作为变量"
+                placeholder={t('configuration.templates.bodyPlaceholder')}
               />
             </Label>
             <Label>
-              预览变量
-              <Textarea name="variables" maxLength={4096} placeholder="name=示例名字" />
+              {t('configuration.templates.previewVariables')}
+              <Textarea name="variables" maxLength={4096} placeholder="name=Example" />
             </Label>
             <div className="actions">
               {can(editor.id ? 'edit' : 'create') && (
                 <Button type="submit" value="save" disabled={busy}>
-                  保存
+                  {t('configuration.common.save')}
                 </Button>
               )}
               {can('preview') && (
                 <Button type="submit" value="preview" variant="outline" disabled={busy}>
-                  预览
+                  {t('configuration.common.preview')}
                 </Button>
               )}
             </div>
@@ -225,9 +232,9 @@ export function ContentTemplates({ base }: { base: string }) {
             <div className="mt-4" role="status">
               <Details
                 items={[
-                  ['预览主题', preview.subject],
-                  ['预览正文', preview.body],
-                  ['未提供的变量', preview.missing.join('、')],
+                  [t('configuration.templates.previewSubject'), preview.subject],
+                  [t('configuration.templates.previewBody'), preview.body],
+                  [t('configuration.templates.missingVariables'), preview.missing.join(', ')],
                 ]}
               />
             </div>
@@ -243,26 +250,38 @@ export function ContentTemplates({ base }: { base: string }) {
         />
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="模板名称或键" />}
+        toolbar={<PageSearch search={search} label={t('configuration.templates.search')} />}
         resource={resource}
-        name="内容模板"
-        headers={['名称', '键', '渠道', '版本', '操作']}
+        name={t('configuration.templates.title')}
+        headers={[
+          t('configuration.common.name'),
+          t('configuration.templates.key'),
+          t('configuration.templates.channel'),
+          t('configuration.common.version'),
+          t('configuration.common.actions'),
+        ]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           row.name,
           row.key,
-          TEMPLATE_CHANNELS[row.channel] ?? row.channel,
+          channels[row.channel] ?? row.channel,
           row.version,
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setDetailId(row.id)}>查看</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetailId(row.id)}>
+              {t('configuration.common.view')}
+            </DropdownMenuItem>
             {can('preview') && !can('edit') && (
-              <DropdownMenuItem onSelect={() => edit(row)}>预览</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => edit(row)}>
+                {t('configuration.common.preview')}
+              </DropdownMenuItem>
             )}
             {(can('history') || can('rollback')) && (
-              <DropdownMenuItem onSelect={() => setHistory(row)}>版本</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setHistory(row)}>
+                {t('configuration.common.versionHistory')}
+              </DropdownMenuItem>
             )}
             {can('edit') && resource.data?.canWrite && (
-              <DropdownMenuItem onSelect={() => edit(row)}>编辑</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => edit(row)}>{t('configuration.common.edit')}</DropdownMenuItem>
             )}
           </RowActions>,
         ]}

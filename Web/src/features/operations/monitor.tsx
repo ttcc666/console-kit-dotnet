@@ -11,10 +11,12 @@ import {
   usePageSearch,
 } from '@/shared/admin';
 import { useGeneratedResource } from '@/shared/api/query';
+import { useWorkspace } from '@/shared/workspace-context';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { Label } from '@/components/ui/label';
 import { Activity, Cpu, Network, RefreshCw, Server } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DateTimeRangePicker } from '@/components/console-fields';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,22 +25,27 @@ import {
   fetchAccessLogs,
   fetchServerMonitor,
   fetchTenantFailures,
+  formatIpLocation,
   type ListTenantFailuresParams,
 } from './api';
 
-const percent = (x: number | null | undefined) =>
-  x == null || !Number.isFinite(x) ? '—' : x.toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%';
+const percent = (x: number | null | undefined, locale: string) =>
+  x == null || !Number.isFinite(x)
+    ? '—'
+    : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(x) + '%';
 
 const display = (x: string | number | null | undefined) => (x == null ? '—' : String(x));
-const rate = (value: number | null | undefined) => (value == null ? '—' : bytes(value) + '/秒');
-const second = (value: number | null | undefined) =>
-  value == null ? '—' : value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' 秒';
-const unknown = (x: string | null | undefined) => (x == null ? '此平台未提供' : x);
+const rate = (value: number | null | undefined, locale: string, unit: string) =>
+  value == null ? '—' : bytes(value, locale) + unit;
+const second = (value: number | null | undefined, locale: string) =>
+  value == null ? '—' : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value) + ' s';
 
 /**
  * 每五秒重新读取监控快照，区分主机、进程和网络指标及不可用值。
  */
 export function ServerMonitor() {
+  const { t, locale } = useWorkspace();
+  const lang = locale.activeLocale;
   const resource = useGeneratedResource(operationPath('getMonitor'), (signal) => fetchServerMonitor(signal), {
     poll: 5000,
   });
@@ -52,50 +59,56 @@ export function ServerMonitor() {
     fields: Array<[string, string | number | null | undefined]>;
   }> = [
     {
-      title: '应用进程',
+      title: t('operations.monitor.process'),
       icon: Activity,
       fields: [
-        ['进程 ID', proc?.pid],
-        ['运行时间', second(proc?.uptimeSeconds)],
-        ['CPU', percent(proc?.cpuPercent)],
-        ['工作集内存', bytes(proc?.workingSetBytes)],
-        ['私有内存', bytes(proc?.privateBytes)],
-        ['GC 堆', bytes(proc?.gcHeapBytes)],
-        ['托管内存', bytes(proc?.managedBytes)],
-        ['线程数', proc?.threadCount],
+        [t('operations.monitor.process_id'), proc?.pid],
+        [t('operations.monitor.uptime'), second(proc?.uptimeSeconds, lang)],
+        ['CPU', percent(proc?.cpuPercent, lang)],
+        [t('operations.monitor.working_set'), bytes(proc?.workingSetBytes, lang)],
+        [t('operations.monitor.private_memory'), bytes(proc?.privateBytes, lang)],
+        [t('operations.monitor.gc_heap'), bytes(proc?.gcHeapBytes, lang)],
+        [t('operations.monitor.managed_memory'), bytes(proc?.managedBytes, lang)],
+        [t('operations.monitor.threads'), proc?.threadCount],
       ],
     },
     {
-      title: '主机资源',
+      title: t('operations.monitor.host_resources'),
       icon: Cpu,
       fields: [
-        ['逻辑核心', host?.logicalProcessors],
-        ['CPU', percent(host?.cpuPercent)],
-        ['总内存', bytes(host?.totalMemoryBytes)],
-        ['可用内存', bytes(host?.availableMemoryBytes)],
-        ['负载 1 / 5 / 15 分钟', [host?.load1m, host?.load5m, host?.load15m].map(display).join(' / ')],
+        [t('operations.monitor.logical_processors'), host?.logicalProcessors],
+        ['CPU', percent(host?.cpuPercent, lang)],
+        [t('operations.monitor.total_memory'), bytes(host?.totalMemoryBytes, lang)],
+        [t('operations.monitor.available_memory'), bytes(host?.availableMemoryBytes, lang)],
+        [t('operations.monitor.load'), [host?.load1m, host?.load5m, host?.load15m].map(display).join(' / ')],
       ],
     },
     {
-      title: '网络流量',
+      title: t('operations.monitor.network_traffic'),
       icon: Network,
       fields: [
-        ['累计接收', bytes(network?.receivedBytes)],
-        ['累计发送', bytes(network?.sentBytes)],
-        ['接收速度', rate(network?.receiveBytesPerSecond)],
-        ['发送速度', rate(network?.sendBytesPerSecond)],
+        [t('operations.monitor.received_total'), bytes(network?.receivedBytes, lang)],
+        [t('operations.monitor.sent_total'), bytes(network?.sentBytes, lang)],
+        [
+          t('operations.monitor.receive_rate'),
+          rate(network?.receiveBytesPerSecond, lang, t('operations.monitor.per_second')),
+        ],
+        [
+          t('operations.monitor.send_rate'),
+          rate(network?.sendBytesPerSecond, lang, t('operations.monitor.per_second')),
+        ],
       ],
     },
   ];
   const interfaces = network?.interfaces ?? [];
   return (
     <Panel
-      title="服务监控"
-      description="实时读取应用进程、主机和网络采样。当前平台不可取得的指标显示为 —。"
+      title={t('operations.monitor.title')}
+      description={t('operations.monitor.description')}
       action={
         <Button type="button" size="sm" variant="outline" onClick={resource.reload}>
           <RefreshCw />
-          刷新
+          {t('operations.refresh')}
         </Button>
       }
     >
@@ -103,9 +116,12 @@ export function ServerMonitor() {
         <>
           <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <Server className="size-4" />
-            {unknown(data?.os)}
-            {data?.machine ? ' · ' + data.machine : ''} · 采样 {timestamp(data?.sampledAt)}
-            {data?.sampleSeconds != null ? ' · 窗口 ' + second(data.sampleSeconds) : ''}
+            {data?.os ?? t('operations.platform_unavailable')}
+            {data?.machine ? ' · ' + data.machine : ''} · {t('operations.monitor.sampled')}{' '}
+            {timestamp(data?.sampledAt)}
+            {data?.sampleSeconds != null
+              ? ' · ' + t('operations.monitor.window') + ' ' + second(data.sampleSeconds, lang)
+              : ''}
           </p>
           <div className="grid gap-4 lg:grid-cols-3">
             {sections.map(({ title, icon: Icon, fields }) => (
@@ -131,35 +147,44 @@ export function ServerMonitor() {
           </div>
           {interfaces.length > 0 && (
             <div className="mt-5">
-              <h2>网络接口</h2>
+              <h2>{t('operations.monitor.interfaces')}</h2>
               <RecordsTable
-                name="网络接口"
-                headers={['名称', '接收量', '发送量', '接收速度', '发送速度']}
+                name={t('operations.monitor.interfaces')}
+                headers={[
+                  t('operations.name'),
+                  t('operations.monitor.received_total'),
+                  t('operations.monitor.sent_total'),
+                  t('operations.monitor.receive_rate'),
+                  t('operations.monitor.send_rate'),
+                ]}
                 rows={interfaces}
                 render={(row) => [
                   row.name,
-                  bytes(row.receivedBytes),
-                  bytes(row.sentBytes),
-                  rate(row.receiveBytesPerSecond),
-                  rate(row.sendBytesPerSecond),
+                  bytes(row.receivedBytes, lang),
+                  bytes(row.sentBytes, lang),
+                  rate(row.receiveBytesPerSecond, lang, t('operations.monitor.per_second')),
+                  rate(row.sendBytesPerSecond, lang, t('operations.monitor.per_second')),
                 ]}
               />
             </div>
           )}
           {data?.scheduler && (
             <div className="mt-5 rounded-lg border border-border p-4 text-sm">
-              <h2>任务调度 · {data.scheduler.engine}</h2>
+              <h2>
+                {t('operations.monitor.scheduler')} · {data.scheduler.engine}
+              </h2>
               <p>
-                {data.scheduler.enabled ? '已启用' : '已停用'} · 轮询间隔 {second(data.scheduler.pollSeconds)}
+                {data.scheduler.enabled ? t('operations.enabled') : t('operations.disabled')} ·{' '}
+                {t('operations.monitor.poll_interval')} {second(data.scheduler.pollSeconds, lang)}
               </p>
               <p className="text-muted-foreground">
-                开始 {timestamp(data.scheduler.lastStartedAt)} · 完成{' '}
-                {timestamp(data.scheduler.lastCompletedAt)}
+                {t('operations.monitor.started')} {timestamp(data.scheduler.lastStartedAt)} ·{' '}
+                {t('operations.monitor.completed')} {timestamp(data.scheduler.lastCompletedAt)}
                 {data.scheduler.lastCompletedSuccessfully == null
                   ? ''
                   : data.scheduler.lastCompletedSuccessfully
-                    ? ' · 轮询成功'
-                    : ' · 轮询失败'}
+                    ? ' · ' + t('operations.monitor.poll_succeeded')
+                    : ' · ' + t('operations.monitor.poll_failed')}
               </p>
             </div>
           )}
@@ -169,26 +194,27 @@ export function ServerMonitor() {
   );
 }
 
-const events: Record<string, string> = {
-  login: '登录',
-  logout: '退出',
-  'login.success': '登录成功',
-  'login.failed': '登录失败',
-  'auth.login': '登录',
-  'auth.logout': '退出',
-  'auth.failed': '登录失败',
-  'auth.oidc': '单点登录',
-  'auth.session_revoked': '注销指定会话',
-  'auth.revoke': '注销所有会话',
-  'workspace.enter': '进入租户工作空间',
-  'workspace.exit': '离开租户工作空间',
-  'workspace.session_revoked': '管理员强制下线',
+const eventKeys: Record<string, string> = {
+  login: 'operations.event.login',
+  logout: 'operations.event.logout',
+  'login.success': 'operations.event.login_success',
+  'login.failed': 'operations.event.login_failed',
+  'auth.login': 'operations.event.login',
+  'auth.logout': 'operations.event.logout',
+  'auth.failed': 'operations.event.login_failed',
+  'auth.oidc': 'operations.event.oidc',
+  'auth.session_revoked': 'operations.event.session_revoked',
+  'auth.revoke': 'operations.event.sessions_revoked',
+  'workspace.enter': 'operations.event.workspace_enter',
+  'workspace.exit': 'operations.event.workspace_exit',
+  'workspace.session_revoked': 'operations.event.forced_signout',
 };
 
 /**
  * 按指定平台或租户范围分页读取访问日志，支持筛选与重新加载。
  */
 export function AccessLogs({ base }: { base?: string }) {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const search = usePageSearch(page, setPage);
   const path = base
@@ -198,26 +224,32 @@ export function AccessLogs({ base }: { base?: string }) {
   const items = resource.data?.items ?? [];
   return (
     <Panel
-      title="访问日志"
+      title={t('operations.access.title')}
       description={
         resource.data?.scope === 'tenant'
-          ? '查看当前租户工作空间的进入、退出和强制下线。'
-          : '查看平台级登录、退出和会话活动。'
+          ? t('operations.access.tenant_description')
+          : t('operations.access.platform_description')
       }
     >
       <RecordsTable
-        toolbar={<PageSearch search={search} label="账户或事件" />}
-        emptyText="暂无记录。"
+        toolbar={<PageSearch search={search} label={t('operations.access.search')} />}
+        emptyText={t('operations.no_records')}
         resource={resource}
-        name="访问日志"
-        headers={['时间', '账户', '事件', 'IP', 'IP 归属地']}
+        name={t('operations.access.title')}
+        headers={[
+          t('operations.time'),
+          t('operations.account'),
+          t('operations.event'),
+          'IP',
+          t('operations.ip_location'),
+        ]}
         rows={items}
         render={(row) => [
           timestamp(row.at),
           row.actor ?? '—',
-          (row.event && events[row.event]) || row.event || '—',
+          row.event && eventKeys[row.event] ? t(eventKeys[row.event]) : row.event || '—',
           row.ip || '—',
-          row.ipLocation || '—',
+          formatIpLocation(row.ipLocation, t),
         ]}
       />
       {resource.data && <Pager page={page} result={resource.data} select={setPage} />}
@@ -229,6 +261,7 @@ export function AccessLogs({ base }: { base?: string }) {
  * 筛选并分页展示租户失败事件，支持按时间范围查询。
  */
 export function FailureLogs({ base }: { base: string }) {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Omit<ListTenantFailuresParams, 'page' | 'pageSize'>>({});
   const { pageSize } = useTablePreferences();
@@ -263,26 +296,22 @@ export function FailureLogs({ base }: { base: string }) {
   }
 
   return (
-    <Panel title="故障日志" description="故障摘要经过脱敏；结合追踪编号定位服务器日志中的相关请求。">
+    <Panel title={t('operations.failures.title')} description={t('operations.failures.description')}>
       <form className="filter-grid" onSubmit={search}>
         <Label>
-          关键词
+          {t('operations.keyword')}
           <Input name="q" maxLength={120} />
         </Label>
         <Label>
-          分类
+          {t('operations.category')}
           <Input name="category" maxLength={40} />
         </Label>
-        <Label>
-          开始时间
-          <Input name="from" type="datetime-local" />
-        </Label>
-        <Label>
-          结束时间
-          <Input name="to" type="datetime-local" />
+        <Label className="sm:col-span-2">
+          {t('operations.time_range')}
+          <DateTimeRangePicker fromName="from" toName="to" />
         </Label>
         <div className="actions">
-          <Button>筛选</Button>
+          <Button>{t('operations.filter')}</Button>
           <Button
             type="reset"
             variant="outline"
@@ -291,15 +320,21 @@ export function FailureLogs({ base }: { base: string }) {
               setFilters({});
             }}
           >
-            清除
+            {t('operations.clear')}
           </Button>
         </div>
       </form>
       <RecordsTable
-        emptyText="暂无记录。"
+        emptyText={t('operations.no_records')}
         resource={resource}
-        name="故障日志"
-        headers={['时间', '级别', '分类 / 事件', '请求', '追踪编号']}
+        name={t('operations.failures.title')}
+        headers={[
+          t('operations.time'),
+          t('operations.level'),
+          t('operations.category_event'),
+          t('operations.request'),
+          t('operations.trace_id'),
+        ]}
         rows={items}
         render={(row) => [
           timestamp(row.at),

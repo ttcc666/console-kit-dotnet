@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { RefreshCw } from 'lucide-react';
 import { fetchDashboardStats } from './api';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 
 export function DashboardStats({ base, revision }: { base: string; revision: number }) {
+  const { t, locale } = useTenantWorkspace();
   const tenant = tenantFromBase(base);
   const resource = useGeneratedResource(
     operationPath('getDashboard', { tenant }),
@@ -16,22 +18,22 @@ export function DashboardStats({ base, revision }: { base: string; revision: num
   );
   const info = resource.data;
   const cards = [
-    ['成员', 'members'],
-    ['角色', 'roles'],
-    ['在线人数', 'online'],
-    ['公告', 'announcements'],
-    ['我的未读', 'unread'],
+    [t('realtime.members'), 'members'],
+    [t('realtime.roles'), 'roles'],
+    [t('realtime.online'), 'online'],
+    [t('realtime.announcements'), 'announcements'],
+    [t('realtime.unread'), 'unread'],
   ] as const;
   const visibleCards = cards.filter(([, key]) => info?.[key] != null);
   const days = info?.days ?? [];
   const max = Math.max(1, ...days.map((row) => Number(row.operations) || 0));
   return (
     <Panel
-      title={info?.title || '租户监控概览'}
+      title={info?.title || t('realtime.dashboard.title')}
       action={
         <Button type="button" variant="outline" size="sm" onClick={resource.reload}>
           <RefreshCw />
-          刷新
+          {t('realtime.refresh')}
         </Button>
       }
     >
@@ -44,23 +46,25 @@ export function DashboardStats({ base, revision }: { base: string; revision: num
                   <CardDescription>{label}</CardDescription>
                 </CardHeader>
                 <CardContent className="px-4 text-2xl font-semibold tabular-nums">
-                  {Number(info?.[key]).toLocaleString()}
+                  {new Intl.NumberFormat(locale.activeLocale).format(Number(info?.[key]))}
                 </CardContent>
               </Card>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">没有可查看的统计指标。</p>
+          <p className="text-sm text-muted-foreground">{t('realtime.no_metrics')}</p>
         )}
         {days.length > 0 && (
           <div
             className="mt-6"
             role="img"
-            aria-label={
-              '近期操作趋势：' + days.map((row) => row.date + ' ' + row.operations + ' 次').join('；')
-            }
+            aria-label={t('realtime.activity_trend_aria', {
+              items: days
+                .map((row) => row.date + ' ' + row.operations + ' ' + t('realtime.operations_unit'))
+                .join('；'),
+            })}
           >
-            <h2>近期操作趋势</h2>
+            <h2>{t('realtime.activity_trend')}</h2>
             <div
               className="grid auto-cols-[minmax(2.1rem,1fr)] grid-flow-col gap-1 overflow-x-auto rounded-lg border border-border p-2 sm:gap-2"
               aria-hidden="true"
@@ -69,7 +73,10 @@ export function DashboardStats({ base, revision }: { base: string; revision: num
                 <div className="flex min-w-0 flex-col items-center gap-1.5" key={row.date}>
                   <div className="flex h-24 w-full items-end justify-center rounded-md bg-muted/45">
                     <div
-                      title={row.date + ' · ' + row.operations + ' 次'}
+                      title={t('realtime.activity_bar_title', {
+                        date: row.date,
+                        count: row.operations,
+                      })}
                       className="w-4/5 max-w-16 rounded-sm bg-primary/70"
                       style={{ height: (Number(row.operations) * 100) / max + '%' }}
                     />

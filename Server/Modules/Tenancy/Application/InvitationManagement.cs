@@ -70,5 +70,5 @@ static partial class InvitationManagement
     static string Actor(HttpContext h) => h.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     /// <summary>对已失效或已经消费的邀请撤销操作返回 409。</summary>
     /// <returns>与业务状态对应的错误响应。</returns>
-    static IResult Conflict() => ApiContract.Error(409, "该邀请已过期或已被使用，无法撤销。");
+    static IResult Conflict() => ApiContract.Error(409, "该邀请已过期或已被使用，无法撤销。", "tenancy.invitation_cannot_revoke");
 }

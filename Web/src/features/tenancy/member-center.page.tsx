@@ -44,8 +44,10 @@ import {
   type EnhancedMemberItem,
   type ListEnhancedMembersParams,
 } from './api';
+import { useTenancyT } from './localization';
 
 export default function MemberCenterPage() {
+  const t = useTenancyT();
   const { base, editable, nav } = useTenantWorkspace();
   const { session } = useWorkspace();
   const minPassword = session.runtimeOptions?.passwordMinLength ?? 8;
@@ -112,7 +114,7 @@ export default function MemberCenterPage() {
       setNotice(msg);
       membersRes.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '操作失败。');
+      setError(e instanceof Error ? e.message : t('error.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -139,7 +141,10 @@ export default function MemberCenterPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-3 space-y-4">
-          <Panel title="部门联动" description="按部门（含子部门）筛选成员。">
+          <Panel
+            title={t('members.department_filter')}
+            description={t('members.department_filter_description')}
+          >
             <div className="flex flex-col gap-1">
               <Button
                 type="button"
@@ -151,7 +156,7 @@ export default function MemberCenterPage() {
                   setPage(1);
                 }}
               >
-                全部部门
+                {t('members.all_departments')}
               </Button>
               {departments.map((d) => (
                 <Button
@@ -170,10 +175,10 @@ export default function MemberCenterPage() {
               ))}
             </div>
           </Panel>
-          <Panel title="高级查询方案" description="保存或一键套用常用筛选条件。">
+          <Panel title={t('members.saved_queries')} description={t('members.saved_queries_description')}>
             <div className="mb-2 flex gap-2">
               <Input
-                placeholder="新方案名称"
+                placeholder={t('members.new_query_name')}
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
               />
@@ -190,10 +195,10 @@ export default function MemberCenterPage() {
                     });
                     setPresetName('');
                     savedQueries.reload();
-                  }, '查询方案已保存。')
+                  }, t('members.query_saved'))
                 }
               >
-                保存
+                {t('action.save')}
               </Button>
             </div>
             <div className="space-y-1">
@@ -210,10 +215,10 @@ export default function MemberCenterPage() {
                       act(async () => {
                         await removeSavedQuery(base, q.id);
                         savedQueries.reload();
-                      }, '方案已删除。')
+                      }, t('members.query_deleted'))
                     }
                   >
-                    删
+                    {t('action.delete')}
                   </Button>
                 </div>
               ))}
@@ -223,8 +228,8 @@ export default function MemberCenterPage() {
 
         <div className="lg:col-span-9">
           <Panel
-            title={recycled ? '用户回收站' : '用户高级管理'}
-            description="支持多部门、主管设置、批量转移、重置密码、在线状态与一键代登。"
+            title={recycled ? t('members.recycle_bin') : t('members.advanced_title')}
+            description={t('members.advanced_description')}
             action={
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -237,18 +242,18 @@ export default function MemberCenterPage() {
                     setPage(1);
                   }}
                 >
-                  {recycled ? '返回正常用户' : '回收站'}
+                  {recycled ? t('members.back_to_users') : t('members.recycle_bin')}
                 </Button>
                 {canWrite && !recycled && selectedIds.length > 0 && (
                   <Button type="button" size="sm" onClick={() => setTransferOpen(true)}>
-                    批量部门转移 ({selectedIds.length})
+                    {t('members.transfer_departments_count', { count: String(selectedIds.length) })}
                   </Button>
                 )}
               </div>
             }
           >
             <div className="mb-3 flex flex-wrap items-end gap-2">
-              <PageSearch search={search} label="邮箱搜索" />
+              <PageSearch search={search} label={t('members.search_email')} />
               <FieldSelect
                 value={roleId}
                 onChange={(e) => {
@@ -256,7 +261,7 @@ export default function MemberCenterPage() {
                   setPage(1);
                 }}
               >
-                <FieldOption value="">全部角色</FieldOption>
+                <FieldOption value="">{t('members.all_roles')}</FieldOption>
                 {roles.map((r) => (
                   <FieldOption key={r.id} value={r.id}>
                     {r.name}
@@ -272,14 +277,22 @@ export default function MemberCenterPage() {
                   setPage(1);
                 }}
               >
-                仅看主管
+                {t('members.managers_only')}
               </Button>
             </div>
             <RecordsTable
               resource={membersRes}
-              name="用户"
-              emptyText="暂无符合条件的成员。"
-              headers={['选', '邮箱', '部门', '角色', '状态', '在线', '操作']}
+              name={t('members.name')}
+              emptyText={t('members.empty')}
+              headers={[
+                t('members.select'),
+                t('field.email'),
+                t('field.department'),
+                t('field.role'),
+                t('field.status'),
+                t('members.online'),
+                t('field.actions'),
+              ]}
               rows={membersRes.data?.items ?? []}
               render={(row) => [
                 <FieldCheckbox
@@ -289,21 +302,23 @@ export default function MemberCenterPage() {
                 />,
                 <div className="flex items-center gap-1">
                   <span>{row.email}</span>
-                  {row.isManager && <Badge variant="secondary">主管</Badge>}
-                  {row.owner && <Badge>所有者</Badge>}
+                  {row.isManager && <Badge variant="secondary">{t('members.manager')}</Badge>}
+                  {row.owner && <Badge>{t('role.owner')}</Badge>}
                 </div>,
                 row.departmentNames.join('、') || '—',
                 row.roles.map((r) => r.name).join('、') || '—',
                 <Badge variant="outline">
-                  {row.deletedAt ? `已删(${timestamp(row.deletedAt)})` : row.active ? '启用' : '停用'}
+                  {row.deletedAt
+                    ? t('members.deleted_at', { at: timestamp(row.deletedAt) })
+                    : row.active
+                      ? t('status.enabled')
+                      : t('status.disabled')}
                 </Badge>,
-                <Badge variant={row.online ? 'default' : 'outline'}>{row.online ? '在线' : '离线'}</Badge>,
+                <Badge variant={row.online ? 'default' : 'outline'}>
+                  {row.online ? t('status.online') : t('status.offline')}
+                </Badge>,
                 <RowActions name={row.email}>
-                  {row.owner && (
-                    <DropdownMenuItem disabled>
-                      所有者账号受保护，请在「用户管理」中交接所有者
-                    </DropdownMenuItem>
-                  )}
+                  {row.owner && <DropdownMenuItem disabled>{t('members.owner_protected')}</DropdownMenuItem>}
                   {!recycled && canWrite && !row.owner && (
                     <>
                       <DropdownMenuItem
@@ -312,17 +327,17 @@ export default function MemberCenterPage() {
                           setDeptSelection(row.departmentIds);
                         }}
                       >
-                        配置多部门
+                        {t('members.configure_departments')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() =>
                           act(
                             () => updateMemberManager(base, row.id, !row.isManager),
-                            row.isManager ? '已取消主管。' : '已设为部门主管。',
+                            row.isManager ? t('members.manager_removed') : t('members.manager_set'),
                           )
                         }
                       >
-                        {row.isManager ? '取消主管' : '设为主管'}
+                        {row.isManager ? t('members.remove_manager') : t('members.set_manager')}
                       </DropdownMenuItem>
                       {nav.owner && (
                         <DropdownMenuItem
@@ -331,7 +346,7 @@ export default function MemberCenterPage() {
                             setNewPassword('');
                           }}
                         >
-                          重置密码
+                          {t('members.reset_password')}
                         </DropdownMenuItem>
                       )}
                       {nav.owner && row.active && (
@@ -340,28 +355,30 @@ export default function MemberCenterPage() {
                             act(async () => {
                               await impersonateTenantMember(base, row.id);
                               location.reload();
-                            }, '正在切换代登会话...')
+                            }, t('members.impersonating'))
                           }
                         >
-                          一键登录（代登）
+                          {t('members.impersonate')}
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem
-                        onSelect={() => act(() => recycleTenantMember(base, row.id), '已移入回收站。')}
+                        onSelect={() => act(() => recycleTenantMember(base, row.id), t('members.recycled'))}
                       >
-                        移入回收站
+                        {t('members.move_to_recycle_bin')}
                       </DropdownMenuItem>
                     </>
                   )}
                   {recycled && canWrite && (
                     <>
                       <DropdownMenuItem
-                        onSelect={() => act(() => restoreTenantMember(base, row.id), '已从回收站恢复。')}
+                        onSelect={() => act(() => restoreTenantMember(base, row.id), t('members.restored'))}
                       >
-                        恢复成员
+                        {t('members.restore')}
                       </DropdownMenuItem>
                       {nav.owner && (
-                        <DropdownMenuItem onSelect={() => setPurgeMember(row)}>彻底删除</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setPurgeMember(row)}>
+                          {t('members.purge')}
+                        </DropdownMenuItem>
                       )}
                     </>
                   )}
@@ -376,11 +393,15 @@ export default function MemberCenterPage() {
       </div>
 
       {transferOpen && (
-        <AdminDialog title="批量部门转移" busy={busy} onClose={() => setTransferOpen(false)}>
+        <AdminDialog
+          title={t('members.transfer_departments')}
+          busy={busy}
+          onClose={() => setTransferOpen(false)}
+        >
           <Label>
-            目标部门
+            {t('members.target_department')}
             <FieldSelect value={transferTarget} onChange={(e) => setTransferTarget(e.target.value)}>
-              <FieldOption value="">请选择部门</FieldOption>
+              <FieldOption value="">{t('members.select_department')}</FieldOption>
               {departments.map((d) => (
                 <FieldOption key={d.id} value={d.id}>
                   {d.name}
@@ -400,17 +421,17 @@ export default function MemberCenterPage() {
                 });
                 setSelectedIds([]);
                 setTransferOpen(false);
-              }, '批量部门转移完成。')
+              }, t('members.transfer_completed'))
             }
           >
-            确认转移
+            {t('members.confirm_transfer')}
           </Button>
         </AdminDialog>
       )}
 
       {deptMember && (
         <AdminDialog
-          title={`配置多部门 · ${deptMember.email}`}
+          title={t('members.configure_departments_title', { email: deptMember.email })}
           busy={busy}
           onClose={() => setDeptMember(null)}
         >
@@ -440,17 +461,17 @@ export default function MemberCenterPage() {
                   primaryDepartmentId: deptSelection[0] ?? null,
                 });
                 setDeptMember(null);
-              }, '多部门配置已保存。')
+              }, t('members.departments_saved'))
             }
           >
-            保存多部门
+            {t('members.save_departments')}
           </Button>
         </AdminDialog>
       )}
 
       {resetMember && (
         <AdminDialog
-          title={`重置密码 · ${resetMember.email}`}
+          title={t('members.reset_password_title', { email: resetMember.email })}
           busy={busy}
           onClose={() => setResetMember(null)}
         >
@@ -461,11 +482,11 @@ export default function MemberCenterPage() {
                 await resetMemberPasswordByAdmin(base, resetMember.id, { newPassword });
                 setResetMember(null);
                 setNewPassword('');
-              }, '成员密码已重置，其历史会话已全部失效。');
+              }, t('members.password_reset'));
             }}
           >
             <Label>
-              新密码
+              {t('members.new_password')}
               <Input
                 type="password"
                 required
@@ -476,7 +497,7 @@ export default function MemberCenterPage() {
               />
             </Label>
             <Button type="submit" className="mt-3" disabled={busy}>
-              确认重置
+              {t('members.confirm_reset')}
             </Button>
           </form>
         </AdminDialog>
@@ -484,8 +505,8 @@ export default function MemberCenterPage() {
 
       {purgeMember && (
         <ConfirmDialog
-          title={`彻底删除成员「${purgeMember.email}」？`}
-          description="彻底删除后将无法恢复该成员在本租户的归属记录。"
+          title={t('members.purge_title', { email: purgeMember.email })}
+          description={t('members.purge_description')}
           busy={busy}
           error={error}
           onClose={() => setPurgeMember(null)}
@@ -493,7 +514,7 @@ export default function MemberCenterPage() {
             act(async () => {
               await purgeTenantMember(base, purgeMember.id);
               setPurgeMember(null);
-            }, '成员已彻底删除。')
+            }, t('members.purged'))
           }
         />
       )}

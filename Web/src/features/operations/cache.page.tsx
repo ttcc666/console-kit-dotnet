@@ -16,8 +16,10 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { clearCachePrefix, fetchCacheKeys, removeCacheKey } from './api';
+import { useWorkspace } from '@/shared/workspace-context';
 
 export default function CacheManagementPage() {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const search = usePageSearch(page, setPage);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -38,10 +40,10 @@ export default function CacheManagementPage() {
     try {
       await removeCacheKey(removing);
       setRemoving(null);
-      setNotice(`已清除缓存键：${removing}`);
+      setNotice(t('operations.cache.removed', { key: removing }));
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '清除失败。');
+      setError(e instanceof Error ? e.message : t('operations.cache.clear_failed'));
     } finally {
       setBusy(false);
     }
@@ -54,10 +56,10 @@ export default function CacheManagementPage() {
     try {
       const res = await clearCachePrefix(search.params.q || '');
       setClearAll(false);
-      setNotice(`已批量清除 ${res.updated} 条缓存记录。`);
+      setNotice(t('operations.cache.cleared_count', { count: res.updated }));
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '批量清除失败。');
+      setError(e instanceof Error ? e.message : t('operations.cache.clear_batch_failed'));
     } finally {
       setBusy(false);
     }
@@ -65,15 +67,15 @@ export default function CacheManagementPage() {
 
   return (
     <Panel
-      title="缓存管理"
-      description="查看当前进程内已跟踪的缓存键，支持按单个键或前缀清除。"
+      title={t('operations.cache.title')}
+      description={t('operations.cache.description')}
       action={
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={resource.reload}>
-            刷新
+            {t('operations.refresh')}
           </Button>
           <Button type="button" variant="destructive" onClick={() => setClearAll(true)}>
-            清空缓存
+            {t('operations.cache.clear_all')}
           </Button>
         </div>
       }
@@ -82,8 +84,8 @@ export default function CacheManagementPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
       {removing && (
         <ConfirmDialog
-          title={`清除缓存「${removing}」？`}
-          description="清除后下次访问该资源时将重新加载。"
+          title={t('operations.cache.remove_title', { key: removing })}
+          description={t('operations.cache.remove_description')}
           busy={busy}
           error={error}
           onClose={() => {
@@ -95,9 +97,13 @@ export default function CacheManagementPage() {
       )}
       {clearAll && (
         <ConfirmDialog
-          title="批量清除受管缓存？"
+          title={t('operations.cache.clear_batch_title')}
           description={
-            search.params.q ? `将清除前缀匹配「${search.params.q}」的受管缓存键。` : '将清除全部受管缓存键。'
+            search.params.q
+              ? t('operations.cache.clear_prefix_description', {
+                  prefix: search.params.q,
+                })
+              : t('operations.cache.clear_all_description')
           }
           busy={busy}
           error={error}
@@ -109,17 +115,23 @@ export default function CacheManagementPage() {
         />
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="缓存键或分类" />}
+        toolbar={<PageSearch search={search} label={t('operations.cache.search')} />}
         resource={resource}
-        name="缓存"
-        emptyText="当前没有受管缓存项。"
-        headers={['缓存键', '分类', '写入时间', '过期时间', '操作']}
+        name={t('operations.cache.records')}
+        emptyText={t('operations.cache.empty')}
+        headers={[
+          t('operations.cache.key'),
+          t('operations.category'),
+          t('operations.created_at'),
+          t('operations.expires_at'),
+          t('operations.actions'),
+        ]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           <code className="text-xs">{row.key}</code>,
           <Badge variant="outline">{row.category}</Badge>,
           timestamp(row.createdAt),
-          row.expiresAt ? timestamp(row.expiresAt) : '永不过期',
+          row.expiresAt ? timestamp(row.expiresAt) : t('operations.cache.never_expires'),
           <RowActions name={row.key}>
             <DropdownMenuItem
               onSelect={() => {
@@ -127,7 +139,7 @@ export default function CacheManagementPage() {
                 setRemoving(row.key);
               }}
             >
-              清除缓存
+              {t('operations.cache.remove')}
             </DropdownMenuItem>
           </RowActions>,
         ]}

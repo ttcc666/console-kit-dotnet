@@ -25,5 +25,5 @@ static class UploadForm {
     /// <summary>为不符合上传要求的文件构造包含文件大小上限的错误响应。</summary>
     /// <param name="max">告知用户的单文件上限，单位字节。</param>
     /// <returns>说明上传要求及字节上限的 HTTP 400 响应。</returns>
-    public static IResult Invalid(long max)=>ApiContract.Error(400,$"请选择一个文件，文件大小必须在 1 到 {max} 字节之间。");
+    public static IResult Invalid(long max)=>ApiContract.Error(400,$"请选择一个文件，文件大小必须在 1 到 {max} 字节之间。","files.invalid_upload_file",args:new Dictionary<string,object?>{{"maxBytes",max}});
 }

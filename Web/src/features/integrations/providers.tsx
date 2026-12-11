@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { FetchState, Panel } from '@/shared/admin';
 import { ApiError, asError } from '@/shared/api/client';
 import type { Resource } from '@/shared/api/query';
+import { useWorkspace } from '@/shared/workspace-context';
 import { verifySecurityCode, type SecurityStatus } from '@/features/auth';
 import {
   type Delivery,
@@ -19,10 +20,11 @@ import {
 } from './api';
 
 export function ApiDocumentation() {
+  const { t } = useWorkspace();
   return (
     <Panel
-      title="API 文档"
-      description="在已配置的 OpenAPI 界面查看实际接口定义，也可以下载 JSON 给客户端工具使用。"
+      title={t('integrations.providers.api_docs.title')}
+      description={t('integrations.providers.api_docs.description')}
     >
       <div className="actions">
         <Button asChild>
@@ -40,7 +42,7 @@ export function ApiDocumentation() {
         <Button asChild variant="outline">
           <a href="/openapi/v1.json" target="_blank" rel="noopener noreferrer">
             <FileDown />
-            查看 OpenAPI JSON
+            {t('integrations.providers.api_docs.open_json')}
           </a>
         </Button>
       </div>
@@ -50,21 +52,6 @@ export function ApiDocumentation() {
 
 type IntegrationFlagKey = keyof Omit<ResponseIntegrationFlags, 'docs'>;
 type NotifyChannel = 'mail' | 'sms';
-
-const integrationNames: Record<IntegrationFlagKey, string> = {
-  mail: 'SMTP 邮件',
-  sms: '腾讯云短信',
-  wechatMini: '微信小程序登录',
-  wechatOAuth: '微信网页 OAuth',
-  wechatPay: '微信支付回调',
-};
-
-const deliveryLabels: Record<string, string> = {
-  accepted: '服务商已受理（不代表已送达）',
-  rejected: '服务商拒绝',
-  unknown: '结果未知，不要重复发送',
-  submitting: '提交中，等待服务商结果',
-};
 
 const requestId = () =>
   typeof crypto.randomUUID === 'function'
@@ -95,6 +82,20 @@ export function ExternalIntegrations({
   refreshSecurity: () => Promise<void> | void;
   resource: Resource<ResponseIntegrationFlags>;
 }) {
+  const { t } = useWorkspace();
+  const integrationNames: Record<IntegrationFlagKey, string> = {
+    mail: 'integrations.providers.name.mail',
+    sms: 'integrations.providers.name.sms',
+    wechatMini: 'integrations.providers.name.wechatMini',
+    wechatOAuth: 'integrations.providers.name.wechatOAuth',
+    wechatPay: 'integrations.providers.name.wechatPay',
+  };
+  const deliveryLabels: Record<string, string> = {
+    accepted: t('integrations.providers.delivery.accepted'),
+    rejected: t('integrations.providers.delivery.rejected'),
+    unknown: t('integrations.providers.delivery.unknown'),
+    submitting: t('integrations.providers.delivery.submitting'),
+  };
   const status = resource.data;
   const [draft, setDraft] = useState<StagedNotification | null>(null);
   const [pending, setPending] = useState(false);
@@ -116,7 +117,7 @@ export function ExternalIntegrations({
     const chosen = (String(data.get('channel') ?? 'mail') === 'sms' ? 'sms' : 'mail') as NotifyChannel;
     const recipient = String(data.get('recipient') ?? '').trim();
     if (chosen === 'sms' && !/^\+[1-9][0-9]{6,14}$/.test(recipient)) {
-      setError('手机号需要国际区号，例如以 +86 开头。');
+      setError(t('integrations.providers.error.phone_format'));
       return;
     }
     const parameters =
@@ -127,7 +128,7 @@ export function ExternalIntegrations({
             .filter(Boolean)
         : null;
     if ((parameters?.length ?? 0) > 8 || parameters?.some((x) => x.length > 32)) {
-      setError('短信模板参数最多 8 项，每项最多 32 个字。');
+      setError(t('integrations.providers.error.sms_parameters'));
       return;
     }
     const payload: Delivery = {
@@ -147,7 +148,7 @@ export function ExternalIntegrations({
     try {
       if (needsCode) {
         if (!confirmCode.trim()) {
-          setError('请输入当前验证器验证码。');
+          setError(t('integrations.providers.error.verification_code'));
           return;
         }
         await verifySecurityCode(confirmCode.trim());
@@ -181,7 +182,7 @@ export function ExternalIntegrations({
     } catch (err: unknown) {
       setError(
         err instanceof ApiError && err.status === 404
-          ? '服务器尚未找到提交记录，不代表服务商未收到。请勿盲目重复发送。'
+          ? t('integrations.providers.error.status_not_found')
           : asError(err).message,
       );
     } finally {
@@ -190,17 +191,19 @@ export function ExternalIntegrations({
   }
 
   return (
-    <Panel title="第三方集成" description="只展示服务端配置是否完整；不显示密钥，也不自动调用外部服务。">
+    <Panel title={t('integrations.providers.title')} description={t('integrations.providers.description')}>
       <FetchState resource={resource}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(Object.entries(integrationNames) as [IntegrationFlagKey, string][]).map(([key, label]) => (
+          {(Object.keys(integrationNames) as IntegrationFlagKey[]).map((key) => (
             <div
               className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm"
               key={key}
             >
-              <strong>{label}</strong>
+              <strong>{t(integrationNames[key])}</strong>
               <Badge variant={status?.[key] ? 'secondary' : 'outline'}>
-                {status?.[key] ? '配置已就绪' : '未配置'}
+                {status?.[key]
+                  ? t('integrations.providers.configured')
+                  : t('integrations.providers.not_configured')}
               </Badge>
             </div>
           ))}
@@ -208,15 +211,13 @@ export function ExternalIntegrations({
       </FetchState>
       {owner && base && channels.length > 0 && (
         <div className="mt-5 border-t border-border pt-3">
-          <h2>发送外部通知</h2>
-          <p className="text-sm text-muted-foreground">
-            仅可发给服务器允许的收件地址。发送前请核对内容及收件人。
-          </p>
+          <h2>{t('integrations.providers.send_title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('integrations.providers.send_description')}</p>
           {error && <ErrorAlert>{error}</ErrorAlert>}
           {!draft ? (
             <form className="mt-3" onSubmit={stage}>
               <Label>
-                渠道
+                {t('integrations.providers.channel')}
                 <FieldSelect
                   name="channel"
                   value={activeChannel}
@@ -224,13 +225,13 @@ export function ExternalIntegrations({
                 >
                   {channels.map((key) => (
                     <FieldOption value={key} key={key}>
-                      {integrationNames[key]}
+                      {t(integrationNames[key])}
                     </FieldOption>
                   ))}
                 </FieldSelect>
               </Label>
               <Label>
-                收件地址
+                {t('integrations.providers.recipient')}
                 <Input
                   name="recipient"
                   required
@@ -243,27 +244,31 @@ export function ExternalIntegrations({
               {activeChannel === 'mail' ? (
                 <>
                   <Label>
-                    主题
+                    {t('integrations.providers.subject')}
                     <Input name="subject" required maxLength={120} />
                   </Label>
                   <Label>
-                    正文
+                    {t('integrations.providers.body')}
                     <Textarea name="body" required maxLength={3000} />
                   </Label>
                 </>
               ) : (
                 <Label>
-                  短信模板参数（按模板顺序，每行一项）
+                  {t('integrations.providers.sms_parameters')}
                   <Textarea name="parameters" maxLength={264} />
                 </Label>
               )}
-              <Button>预览发送内容</Button>
+              <Button>{t('integrations.providers.preview_send')}</Button>
             </form>
           ) : (
             <div className="panel mt-3">
-              <h3>{draft.attempted ? '通知提交记录' : '核对通知内容'}</h3>
+              <h3>
+                {draft.attempted
+                  ? t('integrations.providers.submission_record')
+                  : t('integrations.providers.review_content')}
+              </h3>
               <p>
-                {integrationNames[draft.channel]} · <strong>{draft.payload.recipient}</strong>
+                {t(integrationNames[draft.channel])} · <strong>{draft.payload.recipient}</strong>
               </p>
               {draft.payload.subject && <p className="mt-2 font-semibold">{draft.payload.subject}</p>}
               <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">
@@ -271,13 +276,13 @@ export function ExternalIntegrations({
               </p>
               {draft.attempted && (
                 <p className="mt-2 break-all text-xs text-muted-foreground">
-                  提交编号 {draft.payload.requestId}
+                  {t('integrations.providers.request_id')} {draft.payload.requestId}
                 </p>
               )}
               {outcome && <StatusAlert>{deliveryLabels[outcome] ?? outcome}</StatusAlert>}
               {!draft.attempted && needsCode && (
                 <Label>
-                  当前验证器验证码
+                  {t('integrations.providers.verification_code')}
                   <Input
                     required
                     autoComplete="one-time-code"
@@ -289,12 +294,12 @@ export function ExternalIntegrations({
               <div className="actions mt-3">
                 {!draft.attempted ? (
                   <Button type="button" disabled={pending} onClick={commit}>
-                    确认发送
+                    {t('integrations.providers.confirm_send')}
                   </Button>
                 ) : (
                   <Button type="button" variant="outline" disabled={pending} onClick={check}>
                     <RefreshCw />
-                    查询提交状态
+                    {t('integrations.providers.check_status')}
                   </Button>
                 )}
                 <Button
@@ -307,7 +312,7 @@ export function ExternalIntegrations({
                     setError('');
                   }}
                 >
-                  关闭
+                  {t('integrations.providers.close')}
                 </Button>
               </div>
             </div>

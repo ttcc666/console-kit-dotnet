@@ -1,6 +1,6 @@
 namespace ConsoleKit.Configuration;
 
-internal sealed record ProfileLocale(string Locale, LocaleChoice[] Locales);
+internal sealed record ProfileLocale(string Locale, LocaleChoice[] Locales, bool IsExplicit);
 
 internal interface IProfileLocaleRepository
 {
@@ -11,7 +11,10 @@ internal interface IProfileLocaleRepository
 internal sealed class ProfileLocaleService(IProfileLocaleRepository repository)
 {
     internal ProfileLocale Get(string account)
-        => new(repository.Get(account) ?? LocaleCatalog.DefaultLocale, LocaleCatalog.Locales);
+    {
+        var saved = repository.Get(account);
+        return new(saved ?? LocaleCatalog.DefaultLocale, LocaleCatalog.Locales, saved is not null);
+    }
 
     internal bool TrySet(string account, string? locale)
     {

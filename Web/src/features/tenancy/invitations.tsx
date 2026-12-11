@@ -17,13 +17,9 @@ import { useGeneratedResource } from '@/shared/api/query';
 import { ErrorAlert, StatusAlert } from '@/components/console-fields';
 import type { ResponsePagedInviteItemItemsItem } from '@/generated/model';
 import { fetchInvitations, revokeTenantInvitation } from './api';
+import { useTenancyT } from './localization';
 
-const issueLabels: Record<string, string> = {
-  pending: '待接受',
-  accepted: '已接受',
-  revoked: '已撤销',
-  expired: '已过期',
-};
+const knownStatuses = new Set(['pending', 'accepted', 'revoked', 'expired']);
 
 /**
  * 展示租户邀请列表、到期状态和撤销确认。
@@ -37,6 +33,7 @@ export function Invitations({
   refreshKey: number;
   onClose: () => void;
 }) {
+  const t = useTenancyT();
   const [page, setPage] = useState(1);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -59,7 +56,7 @@ export function Invitations({
     try {
       await revokeTenantInvitation(base, row.id);
       setConfirm(null);
-      setInfo('邀请已撤销，原链接不能再使用。');
+      setInfo(t('invitations.revoked_notice'));
       refresh();
     } catch (e: unknown) {
       setError(asError(e).message);
@@ -74,30 +71,37 @@ export function Invitations({
 
   return (
     <AdminDialog
-      title="邀请管理"
-      description="撤销邀请不会移除已经加入的成员。"
+      title={t('invitations.title')}
+      description={t('invitations.description')}
       busy={pending}
       onClose={onClose}
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {info && <StatusAlert>{info}</StatusAlert>}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="受邀邮箱" />}
-        emptyText="暂无邀请记录。"
+        toolbar={<PageSearch search={search} label={t('invitations.email')} />}
+        emptyText={t('invitations.empty')}
         resource={resource}
-        name="邀请"
-        headers={['受邀邮箱', '状态', '发出时间', '到期时间', '关闭时间', '操作']}
+        name={t('invitations.title')}
+        headers={[
+          t('invitations.email'),
+          t('field.status'),
+          t('invitations.created'),
+          t('invitations.expires'),
+          t('invitations.closed'),
+          t('field.actions'),
+        ]}
         rows={data?.items ?? []}
         render={(row) => [
           row.email,
-          issueLabels[row.status] || row.status,
+          knownStatuses.has(row.status) ? t(`invitations.status.${row.status}`) : row.status,
           timestamp(row.created),
           timestamp(row.expires),
           timestamp(row.closed),
           row.status === 'pending' &&
             (confirm === row.id ? (
               <ConfirmBar
-                title="确认撤销"
+                title={t('invitations.confirm_revoke')}
                 busy={pending}
                 close={() => setConfirm(null)}
                 confirm={() => revoke(row)}
@@ -105,7 +109,7 @@ export function Invitations({
             ) : (
               <RowActions name={row.email}>
                 <DropdownMenuItem disabled={pending} onSelect={() => setConfirm(row.id)}>
-                  撤销邀请
+                  {t('invitations.revoke')}
                 </DropdownMenuItem>
               </RowActions>
             )),

@@ -56,7 +56,7 @@ export function ProfilePage() {
       await fn();
       setNotice(successMessage);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '操作失败。');
+      setError(e instanceof Error ? e.message : t('auth.profile.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -64,12 +64,16 @@ export function ProfilePage() {
 
   return (
     <>
-      <Panel title="个人资料与会话" description="会话设备与双重验证只对本人显示。">
+      <Panel title={t('auth.profile.title')} description={t('auth.profile.description')}>
         {error && <ErrorAlert>{error}</ErrorAlert>}
         {notice && <StatusAlert>{notice}</StatusAlert>}
         <div className="mb-4 flex items-center gap-3">
           {avatarUrl ? (
-            <img src={avatarUrl} alt="头像" className="size-12 rounded-full border object-cover" />
+            <img
+              src={avatarUrl}
+              alt={t('auth.profile.avatar_alt')}
+              className="size-12 rounded-full border object-cover"
+            />
           ) : null}
           <div>
             <p className="font-medium">{displayName || me.email}</p>
@@ -84,34 +88,34 @@ export function ProfilePage() {
               await saveProfile({ displayName, avatarUrl });
               profile.reload();
               window.dispatchEvent(new Event('consolekit:profile-updated'));
-            }, '基本信息已更新。');
+            }, t('auth.profile.basic_saved'));
           }}
         >
           <Label>
-            显示名称 / 昵称
+            {t('auth.profile.display_name')}
             <Input value={displayName} maxLength={80} onChange={(e) => setDisplayName(e.target.value)} />
           </Label>
           <Label>
-            头像地址
+            {t('auth.profile.avatar_url')}
             <Input
               value={avatarUrl}
               maxLength={300}
-              placeholder="站内路径或 https://..."
+              placeholder={t('auth.profile.avatar_placeholder')}
               onChange={(e) => setAvatarUrl(e.target.value)}
             />
           </Label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy || pending}>
-              保存基本信息
+              {t('auth.profile.save_basic')}
             </Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => leave(true)}>
-              注销所有会话
+              {t('auth.profile.revoke_all')}
             </Button>
           </div>
         </form>
       </Panel>
 
-      <Panel title="修改手机与邮箱" description="修改邮箱将刷新当前登录凭据并注销其他会话。">
+      <Panel title={t('auth.profile.contact_title')} description={t('auth.profile.contact_description')}>
         <form
           className="grid gap-3 sm:grid-cols-3"
           onSubmit={(e) => {
@@ -125,19 +129,19 @@ export function ProfilePage() {
               setContactPassword('');
               profile.reload();
               await refreshSecurity?.();
-            }, '手机与邮箱已更新。');
+            }, t('auth.profile.contact_saved'));
           }}
         >
           <Label>
-            邮箱
+            {t('auth.email')}
             <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Label>
           <Label>
-            手机号
+            {t('auth.profile.phone')}
             <Input value={phone} maxLength={32} onChange={(e) => setPhone(e.target.value)} />
           </Label>
           <Label>
-            当前密码（确认身份）
+            {t('auth.profile.confirm_password')}
             <Input
               type="password"
               required
@@ -148,13 +152,16 @@ export function ProfilePage() {
           </Label>
           <div className="sm:col-span-3">
             <Button type="submit" disabled={busy || pending}>
-              更新联系方式
+              {t('auth.profile.update_contact')}
             </Button>
           </div>
         </form>
       </Panel>
 
-      <Panel title="修改密码" description="修改密码后会自动注销其他设备的历史会话。">
+      <Panel
+        title={t('auth.profile.change_password_title')}
+        description={t('auth.profile.password_description')}
+      >
         <form
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
@@ -163,11 +170,11 @@ export function ProfilePage() {
               await updatePassword({ currentPassword, newPassword });
               setCurrentPassword('');
               setNewPassword('');
-            }, '密码已修改。');
+            }, t('auth.profile.password_saved'));
           }}
         >
           <Label>
-            当前密码
+            {t('auth.profile.confirm_password')}
             <Input
               type="password"
               required
@@ -177,7 +184,7 @@ export function ProfilePage() {
             />
           </Label>
           <Label>
-            新密码
+            {t('auth.profile.new_password')}
             <Input
               type="password"
               required
@@ -189,24 +196,20 @@ export function ProfilePage() {
           </Label>
           <div className="sm:col-span-2">
             <Button type="submit" disabled={busy || pending}>
-              修改密码
+              {t('auth.profile.change_password')}
             </Button>
           </div>
         </form>
       </Panel>
 
       <Panel
-        title="显示偏好"
-        description={
-          base
-            ? '表格密度和分页大小适用于此账号和当前租户；语言跟随账号。'
-            : '表格外观适用于此账号的平台页面；语言跟随账号。'
-        }
+        title={t('auth.profile.preferences')}
+        description={base ? t('auth.profile.tenant_preferences') : t('auth.profile.platform_preferences')}
       >
         <TableDensity />
         <FetchState resource={profileLocale}>
           <Label>
-            {t('label.locale', '界面语言')}
+            {t('label.locale')}
             <FieldSelect
               value={activeLocale}
               onChange={(e) => {
@@ -224,8 +227,10 @@ export function ProfilePage() {
           </Label>
         </FetchState>
       </Panel>
-      {security && <SecurityPanel status={security} refresh={refreshSecurity} showCodes={setRecoveryCodes} />}
-      <Sessions onSignedOut={sessionSignedOut} />
+      {security && (
+        <SecurityPanel t={t} status={security} refresh={refreshSecurity} showCodes={setRecoveryCodes} />
+      )}
+      <Sessions t={t} onSignedOut={sessionSignedOut} />
     </>
   );
 }

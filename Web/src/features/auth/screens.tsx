@@ -1,7 +1,7 @@
 // 处理登录和密码重置表单的提交、错误与后续导航。
 import type { FormEventHandler } from 'react';
 import { useSchemaForm } from '@/shared/forms/useSchemaForm';
-import { loginSchema, type LoginInput, type SessionOptions } from './api';
+import { createLoginSchema, type LoginInput, type SessionOptions } from './api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -18,12 +18,14 @@ import { Button } from '@/components/ui/button';
  * @returns 传给 React 渲染的界面内容。
  */
 export function ResetScreen({
+  t,
   doReset,
   resetToken,
   runtimeOptions,
   pending,
   clearTokens,
 }: {
+  t: (key: string) => string;
   doReset: FormEventHandler<HTMLFormElement>;
   resetToken: string | null;
   runtimeOptions: Partial<SessionOptions>;
@@ -32,11 +34,11 @@ export function ResetScreen({
 }) {
   return (
     <section className="panel narrow">
-      <h1>重置密码</h1>
+      <h1>{t('auth.reset_password')}</h1>
       <form onSubmit={doReset}>
         {resetToken ? (
           <Label>
-            新密码
+            {t('auth.new_password')}
             <Input
               name="password"
               type="password"
@@ -48,14 +50,14 @@ export function ResetScreen({
           </Label>
         ) : (
           <Label>
-            邮箱
+            {t('auth.email')}
             <Input name="email" type="email" required />
           </Label>
         )}
         <div className="flex flex-wrap gap-3">
-          <Button disabled={pending}>继续</Button>
+          <Button disabled={pending}>{t('auth.continue')}</Button>
           <Button type="button" variant="outline" onClick={clearTokens}>
-            返回
+            {t('auth.back')}
           </Button>
         </div>
       </form>
@@ -85,7 +87,7 @@ export function LoginScreen({
   wechatOAuth,
 }: {
   login: (input: LoginInput) => Promise<void>;
-  t: (key: string, fallback: string) => string;
+  t: (key: string) => string;
   runtimeOptions: Partial<SessionOptions>;
   pending: boolean;
   setReset: (reset: boolean) => void;
@@ -96,19 +98,19 @@ export function LoginScreen({
     register,
     handleSubmit,
     formState: { errors },
-  } = useSchemaForm(loginSchema, { email: '', password: '' });
+  } = useSchemaForm(createLoginSchema(t), { email: '', password: '' });
 
   return (
     <Card className="w-full min-w-0">
       <CardHeader>
         <CardTitle>
-          <h1 className="!my-0 !text-2xl">{t('auth.login', '登录')}</h1>
+          <h1 className="!my-0 !text-2xl">{t('auth.login')}</h1>
         </CardTitle>
-        <CardDescription>输入邮箱和密码，进入管理控制台。</CardDescription>
+        <CardDescription>{t('auth.login.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(login)} noValidate>
-          <Label htmlFor="login-email">{t('auth.email', '邮箱')}</Label>
+          <Label htmlFor="login-email">{t('auth.email')}</Label>
           <Input
             id="login-email"
             {...register('email')}
@@ -122,7 +124,7 @@ export function LoginScreen({
               {errors.email.message}
             </p>
           )}
-          <Label htmlFor="login-password">{t('auth.password', '密码')}</Label>
+          <Label htmlFor="login-password">{t('auth.password')}</Label>
           <Input
             id="login-password"
             {...register('password')}
@@ -138,9 +140,9 @@ export function LoginScreen({
             </p>
           )}
           <div className="mt-5 grid gap-3">
-            <Button disabled={pending}>{t('auth.login', '登录')}</Button>
+            <Button disabled={pending}>{t('auth.login')}</Button>
             <Button type="button" variant="ghost" onClick={() => setReset(true)}>
-              忘记密码
+              {t('auth.forgot_password')}
             </Button>
           </div>
         </form>
@@ -148,12 +150,12 @@ export function LoginScreen({
           <div className="mt-3 flex flex-wrap gap-3">
             {oidc && (
               <Button variant="outline" asChild>
-                <a href="/api/oidc">使用单点登录</a>
+                <a href="/api/oidc">{t('auth.sso')}</a>
               </Button>
             )}
             {wechatOAuth && (
               <Button variant="outline" asChild>
-                <a href="/api/wechat/oauth/login">微信登录</a>
+                <a href="/api/wechat/oauth/login">{t('auth.wechat_login')}</a>
               </Button>
             )}
           </div>

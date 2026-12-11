@@ -1,6 +1,7 @@
 /**
  * Generated from ASP.NET Core OpenAPI by Orval. Do not edit.
  */
+import type { ResponseMenuNodeContractLabels } from './responseMenuNodeContractLabels';
 
 export interface ResponseMenuNodeContract {
   /** @nullable */
@@ -15,6 +16,8 @@ export interface ResponseMenuNodeContract {
   label: string;
   /** @nullable */
   labelKey?: string | null;
+  /** @nullable */
+  labels?: ResponseMenuNodeContractLabels;
   order: number;
   /** @nullable */
   parentId: string | null;

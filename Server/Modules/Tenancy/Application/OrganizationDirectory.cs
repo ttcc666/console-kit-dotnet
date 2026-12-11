@@ -59,10 +59,10 @@ static class OrganizationDirectory
     {
         if (At(data, "positionIds").ValueKind == JsonValueKind.Undefined) return null;
         var positions = Strings(data, "positionIds");
-        if (positions is null) return Bad("岗位列表无效。");
+        if (positions is null) return Bad("岗位列表无效。", "tenancy.invalid_positions");
         var db = Orm(c, tx);
         if (positions.Length > 0 && OrganizationRepository.CountAssignablePositions(db, tenant, memberId, positions) != positions.Length)
-            return Bad("岗位不存在、已停用或不属于当前租户。");
+            return Bad("岗位不存在、已停用或不属于当前租户。", "tenancy.position_unavailable");
         OrganizationRepository.ReplacePositions(db, tenant, memberId, positions);
         return null;
     }
@@ -79,13 +79,13 @@ static class OrganizationDirectory
         if (At(data, "dataScope").ValueKind == JsonValueKind.Undefined && At(data, "dataDepartmentIds").ValueKind == JsonValueKind.Undefined)
             return null;
         var scope = Text(data, "dataScope");
-        if (scope is null || !DirectoryPolicy.Valid(scope)) return Bad("请选择有效的数据范围。");
+        if (scope is null || !DirectoryPolicy.Valid(scope)) return Bad("请选择有效的数据范围。", "tenancy.invalid_data_scope");
         string[]? departments = At(data, "dataDepartmentIds").ValueKind == JsonValueKind.Undefined ? [] : Strings(data, "dataDepartmentIds");
         if (departments is null || (scope == "custom" && departments.Length == 0) || (scope != "custom" && departments.Length > 0))
-            return Bad("只有自定义数据范围可以指定组织，且至少指定一个。");
+            return Bad("只有自定义数据范围可以指定组织，且至少指定一个。", "tenancy.custom_scope_requires_departments");
         var db = Orm(c, tx);
         if (departments.Length > 0 && OrganizationRepository.CountDepartments(db, tenant, departments) != departments.Length)
-            return Bad("数据范围中的组织不属于当前租户。");
+            return Bad("数据范围中的组织不属于当前租户。", "tenancy.scope_department_not_in_tenant");
         OrganizationRepository.SaveScope(db, tenant, roleId, scope, departments);
         return null;
     }
@@ -107,7 +107,7 @@ static class OrganizationDirectory
     {
         if (!a.Can("directory")) return Results.StatusCode(403);
         if (ApiContract.ValidatePage(page) is { } invalid) return invalid;
-        if ((department?.Length ?? 0) > 100) return Bad("搜索条件长度无效。");
+        if ((department?.Length ?? 0) > 100) return Bad("搜索条件长度无效。", "tenancy.invalid_search_length");
         var scope = DataPermission.Resolve(c, tx, a, "directory");
         var members = OrganizationRepository.VisibleMembers(c, tx, scope, page, department);
         return ApiContract.Page(members.Select(r => new
@@ -138,7 +138,7 @@ static class OrganizationDirectory
         var code = (rawCode ?? "").Trim().ToLowerInvariant();
         var description = (rawDescription ?? "").Trim();
         if (name.Length is < 1 or > 120 || !Regex.IsMatch(code, "^[a-z0-9][a-z0-9_-]{0,39}$") || description.Length > 300)
-            return Bad("岗位名称应为 1–120 字符，岗位编码应为 1–40 个字母、数字、下划线或短横线，描述不得超过 300 字符。");
+            return Bad("岗位名称应为 1–120 字符，岗位编码应为 1–40 个字母、数字、下划线或短横线，描述不得超过 300 字符。", "tenancy.invalid_position_fields");
         var prior = OrganizationRepository.Position(c, tx, a.Tenant, id);
         if (!fresh && prior is null) return Results.NotFound();
         var active = (rawActive ?? true) ? 1 : 0;
@@ -164,7 +164,7 @@ static class OrganizationDirectory
         var t = a.Tenant;
         var db = Orm(c, tx);
         if (OrganizationRepository.PositionInUse(db, t, id))
-            return ApiContract.Error(409, "该岗位仍分配给成员，请先解除分配。");
+            return ApiContract.Error(409, "该岗位仍分配给成员，请先解除分配。", "tenancy.position_in_use");
         OrganizationRepository.DeletePosition(db, t, id);
         AuditContract.Track(c, tx, a.Tenant, a.User, "positions.delete", id, prior, null);
         return Results.NoContent();

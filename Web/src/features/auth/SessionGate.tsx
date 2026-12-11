@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert, StatusAlert } from '@/components/console-fields';
+import { TranslatorProvider } from '@/shared/workspace-context';
 
 /**
  * 根据当前会话、凭据链接及 MFA 状态选择认证画面；满足进入条件后才调用子渲染函数。
@@ -101,7 +102,7 @@ export function SessionGate({
       clearTokens();
       await session.start();
       session.setLandingTenant(result.tenant);
-      session.setInfo('已完成租户入驻。');
+      session.setInfo(t('auth.onboarding.completed'));
     });
   }
   /**
@@ -116,11 +117,11 @@ export function SessionGate({
         await api.resetConfirm(resetToken, String(data.password ?? ''));
         clearTokens();
         await session.start();
-        session.setInfo('密码已更新，请重新登录。');
+        session.setInfo(t('auth.password_reset.completed'));
       } else {
         await api.resetRequest(String(data.email ?? ''));
         setReset(false);
-        session.setInfo('如果邮箱符合条件，重置邮件将被发送。');
+        session.setInfo(t('auth.password_reset.requested'));
       }
     });
   }
@@ -128,10 +129,10 @@ export function SessionGate({
     <>
       {session.recoveryCodes && (
         <section className="panel note">
-          <b>请立即离线保存恢复码。关闭后不会重新显示。</b>
+          <b>{t('auth.save_recovery_codes')}</b>
           <pre className="secret">{session.recoveryCodes.join('\n')}</pre>
           <Button type="button" onClick={() => setRecoveryCodes(null)}>
-            我已保存
+            {t('auth.recovery_codes_saved')}
           </Button>
         </section>
       )}
@@ -141,12 +142,12 @@ export function SessionGate({
   );
   const invitation = invite && (
     <section className="panel narrow">
-      <h2>接受租户邀请</h2>
-      <p>已注册受邀邮箱的用户请先登录；新用户可在此设置密码。</p>
+      <h2>{t('auth.invitation.title')}</h2>
+      <p>{t('auth.invitation.description')}</p>
       <form onSubmit={accept}>
         {!me && (
           <Label>
-            新账号密码
+            {t('auth.new_password')}
             <Input
               name="password"
               type="password"
@@ -158,24 +159,29 @@ export function SessionGate({
           </Label>
         )}
         <div className="flex flex-wrap gap-3">
-          <Button disabled={pending}>接受邀请</Button>
+          <Button disabled={pending}>{t('auth.invitation.accept')}</Button>
           <Button variant="outline" type="button" onClick={clearTokens}>
-            取消
+            {t('auth.invitation.cancel')}
           </Button>
         </div>
       </form>
     </section>
   );
   if (!authScreen && me && security)
-    return children(
-      { ...session, me, security },
-      <>
-        {notices}
-        {invitation}
-      </>,
+    return (
+      <TranslatorProvider value={t}>
+        {children(
+          { ...session, me, security },
+          <>
+            {notices}
+            {invitation}
+          </>,
+        )}
+      </TranslatorProvider>
     );
   const securedPanel = security ? (
     <SecurityPanel
+      t={t}
       status={security}
       refresh={refreshSecurity}
       showCodes={setRecoveryCodes}
@@ -184,89 +190,102 @@ export function SessionGate({
     />
   ) : null;
   return (
-    <AuthLayout>
-      <div className="absolute end-4 top-4 flex items-center gap-2">
-        <ThemeSwitch />
-        {me && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setClaimed(false);
-              leave();
-            }}
-            disabled={pending}
-          >
-            退出
-          </Button>
-        )}
-      </div>
-      <main id="content" className="console-content w-full min-w-0">
-        {notices}
-        {me === undefined ? (
-          <p>正在加载…</p>
-        ) : reset || resetToken ? (
-          <ResetScreen {...{ doReset, resetToken, runtimeOptions, pending, clearTokens }} />
-        ) : !me ? (
-          <LoginScreen
-            {...{ login, t, runtimeOptions, pending, setReset }}
-            oidc={runtimeOptions.oidc}
-            wechatOAuth={runtimeOptions.wechatOAuth}
-          />
-        ) : !security ? (
-          <p role="status">正在检查账号安全…</p>
-        ) : !secured ? (
-          securedPanel
-        ) : null}
-        {authScreen && !invite && !onboarding && !resetToken && intent.path.startsWith('/auth/') && (
-          <section>
-            <ErrorAlert>此链接缺少有效令牌。</ErrorAlert>
-            <Button onClick={clearTokens}>返回</Button>
-          </section>
-        )}
-        {invitation}
-        {onboarding && (
-          <section className="panel narrow mt-4">
-            <h2>完成租户入驻</h2>
-            {!claimed ? (
-              <form onSubmit={claim}>
-                <p>已注册受邀邮箱的用户请先登录。新用户可用下方表单设置密码。</p>
-                {!me && (
-                  <Label>
-                    新账号密码
-                    <Input
-                      name="password"
-                      type="password"
-                      minLength={runtimeOptions.passwordMinLength}
-                      maxLength={runtimeOptions.passwordMaxLength}
-                      required
-                      autoComplete="new-password"
-                    />
-                  </Label>
-                )}
-                <Button disabled={pending}>认领入驻邀请</Button>
-              </form>
-            ) : (
-              <>
-                <p>邀请已认领。完成双重验证后，才能激活租户。</p>
-                {secured && security && !security.recent && (
-                  <SecurityPanel status={security} refresh={refreshSecurity} showCodes={setRecoveryCodes} />
-                )}
-                <Button
-                  type="button"
-                  disabled={pending || !security?.enrolled || !security?.recent}
-                  onClick={finish}
-                >
-                  激活租户
-                </Button>
-              </>
-            )}
-            <Button type="button" variant="outline" className="mt-3" disabled={pending} onClick={clearTokens}>
-              关闭入驻流程
+    <TranslatorProvider value={t}>
+      <AuthLayout t={t}>
+        <div className="absolute end-4 top-4 flex items-center gap-2">
+          <ThemeSwitch t={t} />
+          {me && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setClaimed(false);
+                leave();
+              }}
+              disabled={pending}
+            >
+              {t('auth.logout')}
             </Button>
-          </section>
-        )}
-      </main>
-    </AuthLayout>
+          )}
+        </div>
+        <main id="content" className="console-content w-full min-w-0">
+          {notices}
+          {me === undefined ? (
+            <p>{t('auth.loading')}</p>
+          ) : reset || resetToken ? (
+            <ResetScreen {...{ t, doReset, resetToken, runtimeOptions, pending, clearTokens }} />
+          ) : !me ? (
+            <LoginScreen
+              {...{ login, t, runtimeOptions, pending, setReset }}
+              oidc={runtimeOptions.oidc}
+              wechatOAuth={runtimeOptions.wechatOAuth}
+            />
+          ) : !security ? (
+            <p role="status">{t('auth.checking_security')}</p>
+          ) : !secured ? (
+            securedPanel
+          ) : null}
+          {authScreen && !invite && !onboarding && !resetToken && intent.path.startsWith('/auth/') && (
+            <section>
+              <ErrorAlert>{t('auth.missing_token')}</ErrorAlert>
+              <Button onClick={clearTokens}>{t('auth.back')}</Button>
+            </section>
+          )}
+          {invitation}
+          {onboarding && (
+            <section className="panel narrow mt-4">
+              <h2>{t('auth.onboarding.title')}</h2>
+              {!claimed ? (
+                <form onSubmit={claim}>
+                  <p>{t('auth.onboarding.claim_description')}</p>
+                  {!me && (
+                    <Label>
+                      {t('auth.new_password')}
+                      <Input
+                        name="password"
+                        type="password"
+                        minLength={runtimeOptions.passwordMinLength}
+                        maxLength={runtimeOptions.passwordMaxLength}
+                        required
+                        autoComplete="new-password"
+                      />
+                    </Label>
+                  )}
+                  <Button disabled={pending}>{t('auth.onboarding.claim')}</Button>
+                </form>
+              ) : (
+                <>
+                  <p>{t('auth.onboarding.claimed_description')}</p>
+                  {secured && security && !security.recent && (
+                    <SecurityPanel
+                      t={t}
+                      status={security}
+                      refresh={refreshSecurity}
+                      showCodes={setRecoveryCodes}
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    disabled={pending || !security?.enrolled || !security?.recent}
+                    onClick={finish}
+                  >
+                    {t('auth.onboarding.activate')}
+                  </Button>
+                </>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3"
+                disabled={pending}
+                onClick={clearTokens}
+              >
+                {t('auth.onboarding.close')}
+              </Button>
+            </section>
+          )}
+        </main>
+      </AuthLayout>
+    </TranslatorProvider>
   );
 }

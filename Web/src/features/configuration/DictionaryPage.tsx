@@ -57,18 +57,17 @@ type ItemDraft = {
   isNew: boolean;
 };
 
-const SORTABLE_COLUMNS: readonly (readonly [string, string])[] = [
-  ['sortOrder', '排序'],
-  ['code', '编码'],
-  ['label', '名称'],
-  ['active', '状态'],
-];
-
 /**
  * 渲染字典大类与字典小类联动管理视图及字典 PDF 导出入口。
  */
 export function DictionaryPage() {
-  const { base, heading, editable, tenantPageHref } = useTenantWorkspace();
+  const { base, heading, editable, tenantPageHref, t } = useTenantWorkspace();
+  const sortableColumns: readonly (readonly [string, string])[] = [
+    ['sortOrder', t('configuration.common.sortOrder')],
+    ['code', t('configuration.common.code')],
+    ['label', t('configuration.common.name')],
+    ['active', t('configuration.common.status')],
+  ];
   const tenant = tenantFromBase(base);
   const [typePage, setTypePage] = useState(1);
   const [itemPage, setItemPage] = useState(1);
@@ -138,15 +137,15 @@ export function DictionaryPage() {
       };
       if (typeEditor.isNew) {
         await createTenantDictionaryType(base, body);
-        setNotice('字典大类已创建。');
+        setNotice(t('configuration.dictionary.typeCreated'));
       } else if (typeEditor.id) {
         await updateTenantDictionaryType(base, typeEditor.id, body);
-        setNotice('字典大类已更新。');
+        setNotice(t('configuration.dictionary.typeUpdated'));
       }
       setTypeEditor(null);
       typesRes.reload();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '保存失败。');
+      setError(err instanceof Error ? err.message : t('configuration.common.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -169,15 +168,15 @@ export function DictionaryPage() {
       };
       if (itemEditor.isNew) {
         await createTenantDictionaryItem(base, body);
-        setNotice('字典小类已创建。');
+        setNotice(t('configuration.dictionary.itemCreated'));
       } else if (itemEditor.id) {
         await updateTenantDictionaryItem(base, itemEditor.id, body);
-        setNotice('字典小类已更新。');
+        setNotice(t('configuration.dictionary.itemUpdated'));
       }
       setItemEditor(null);
       itemsRes.reload();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '保存失败。');
+      setError(err instanceof Error ? err.message : t('configuration.common.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -193,8 +192,8 @@ export function DictionaryPage() {
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <Panel
-            title={heading || '字典大类'}
-            description="点击大类联动查询右侧字典小类。"
+            title={heading || t('configuration.dictionary.categories')}
+            description={t('configuration.dictionary.categoryHint')}
             action={
               editable && (
                 <Button
@@ -212,17 +211,24 @@ export function DictionaryPage() {
                     });
                   }}
                 >
-                  新增大类
+                  {t('configuration.dictionary.addCategory')}
                 </Button>
               )
             }
           >
             <RecordsTable
-              toolbar={<PageSearch search={typeSearch} label="大类名称或编码" />}
+              toolbar={
+                <PageSearch search={typeSearch} label={t('configuration.dictionary.categorySearch')} />
+              }
               resource={typesRes}
-              name="字典大类"
-              emptyText="暂无字典大类。"
-              headers={['名称', '编码', '状态', '操作']}
+              name={t('configuration.dictionary.categories')}
+              emptyText={t('configuration.dictionary.noCategories')}
+              headers={[
+                t('configuration.common.name'),
+                t('configuration.common.code'),
+                t('configuration.common.status'),
+                t('configuration.common.actions'),
+              ]}
               rows={types}
               render={(row) => [
                 <Button
@@ -237,7 +243,9 @@ export function DictionaryPage() {
                   {row.name}
                 </Button>,
                 row.code,
-                <Badge variant="outline">{row.active ? '启用' : '停用'}</Badge>,
+                <Badge variant="outline">
+                  {row.active ? t('configuration.common.enabled') : t('configuration.common.disabled')}
+                </Badge>,
                 <RowActions name={row.name}>
                   <DropdownMenuItem
                     onSelect={() => {
@@ -245,7 +253,7 @@ export function DictionaryPage() {
                       setItemPage(1);
                     }}
                   >
-                    查看小类
+                    {t('configuration.dictionary.viewItems')}
                   </DropdownMenuItem>
                   {editable && (
                     <DropdownMenuItem
@@ -262,7 +270,7 @@ export function DictionaryPage() {
                         });
                       }}
                     >
-                      编辑
+                      {t('configuration.common.edit')}
                     </DropdownMenuItem>
                   )}
                   {editable && (
@@ -272,7 +280,7 @@ export function DictionaryPage() {
                         setRemovingType(row);
                       }}
                     >
-                      删除
+                      {t('configuration.common.delete')}
                     </DropdownMenuItem>
                   )}
                 </RowActions>,
@@ -285,8 +293,12 @@ export function DictionaryPage() {
         </div>
         <div className="lg:col-span-7">
           <Panel
-            title={selectedType ? `字典小类 · ${selectedType.name}` : '字典小类'}
-            description="点击排序按钮可叠加服务端多列排序。"
+            title={
+              selectedType
+                ? `${t('configuration.dictionary.items')} · ${selectedType.name}`
+                : t('configuration.dictionary.items')
+            }
+            description={t('configuration.dictionary.sortHint')}
             action={
               editable &&
               selectedType && (
@@ -305,7 +317,7 @@ export function DictionaryPage() {
                     });
                   }}
                 >
-                  新增小类
+                  {t('configuration.dictionary.addItem')}
                 </Button>
               )
             }
@@ -313,8 +325,10 @@ export function DictionaryPage() {
             {selectedType ? (
               <>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted-foreground">多列排序：</span>
-                  {SORTABLE_COLUMNS.map(([col, label]) => (
+                  <span className="text-xs text-muted-foreground">
+                    {t('configuration.dictionary.multiSort')}
+                  </span>
+                  {sortableColumns.map(([col, label]) => (
                     <Button
                       key={col}
                       type="button"
@@ -328,18 +342,29 @@ export function DictionaryPage() {
                   ))}
                 </div>
                 <RecordsTable
-                  toolbar={<PageSearch search={itemSearch} label="小类名称/编码/值" />}
+                  toolbar={
+                    <PageSearch search={itemSearch} label={t('configuration.dictionary.itemSearch')} />
+                  }
                   resource={itemsRes}
-                  name="字典小类"
-                  emptyText="当前大类下暂无小类。"
-                  headers={['编码', '名称', '值', '排序', '状态', '操作']}
+                  name={t('configuration.dictionary.items')}
+                  emptyText={t('configuration.dictionary.noItems')}
+                  headers={[
+                    t('configuration.common.code'),
+                    t('configuration.common.name'),
+                    t('configuration.dictionary.value'),
+                    t('configuration.common.sortOrder'),
+                    t('configuration.common.status'),
+                    t('configuration.common.actions'),
+                  ]}
                   rows={itemsRes.data?.items ?? []}
                   render={(row) => [
                     row.code,
                     row.label,
                     row.value || '—',
                     row.sortOrder,
-                    <Badge variant="outline">{row.active ? '启用' : '停用'}</Badge>,
+                    <Badge variant="outline">
+                      {row.active ? t('configuration.common.enabled') : t('configuration.common.disabled')}
+                    </Badge>,
                     <RowActions name={row.label}>
                       {editable && (
                         <DropdownMenuItem
@@ -356,7 +381,7 @@ export function DictionaryPage() {
                             });
                           }}
                         >
-                          编辑
+                          {t('configuration.common.edit')}
                         </DropdownMenuItem>
                       )}
                       {editable && (
@@ -366,7 +391,7 @@ export function DictionaryPage() {
                             setRemovingItem(row);
                           }}
                         >
-                          删除
+                          {t('configuration.common.delete')}
                         </DropdownMenuItem>
                       )}
                     </RowActions>,
@@ -377,7 +402,7 @@ export function DictionaryPage() {
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">请先在左侧选择或新增一个字典大类。</p>
+              <p className="text-sm text-muted-foreground">{t('configuration.dictionary.selectCategory')}</p>
             )}
           </Panel>
         </div>
@@ -385,14 +410,18 @@ export function DictionaryPage() {
 
       {typeEditor && (
         <AdminDialog
-          title={typeEditor.isNew ? '新增字典大类' : '编辑字典大类'}
+          title={
+            typeEditor.isNew
+              ? t('configuration.dictionary.addCategory')
+              : t('configuration.dictionary.editCategory')
+          }
           busy={busy}
           onClose={() => setTypeEditor(null)}
         >
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <form onSubmit={saveType} className="space-y-3">
             <Label>
-              大类编码
+              {t('configuration.dictionary.categoryCode')}
               <Input
                 required
                 maxLength={64}
@@ -401,7 +430,7 @@ export function DictionaryPage() {
               />
             </Label>
             <Label>
-              大类名称
+              {t('configuration.dictionary.categoryName')}
               <Input
                 required
                 maxLength={100}
@@ -410,7 +439,7 @@ export function DictionaryPage() {
               />
             </Label>
             <Label>
-              说明
+              {t('configuration.common.description')}
               <Input
                 maxLength={240}
                 value={typeEditor.description}
@@ -418,7 +447,7 @@ export function DictionaryPage() {
               />
             </Label>
             <Label>
-              排序
+              {t('configuration.common.sortOrder')}
               <Input
                 type="number"
                 value={typeEditor.sortOrder}
@@ -430,24 +459,26 @@ export function DictionaryPage() {
                 checked={typeEditor.active}
                 onChange={(e) => setTypeEditor({ ...typeEditor, active: e.target.checked })}
               />
-              已启用
+              {t('configuration.common.enabled')}
             </Label>
             <Button type="submit" disabled={busy}>
-              保存
+              {t('configuration.common.save')}
             </Button>
           </form>
         </AdminDialog>
       )}
       {itemEditor && (
         <AdminDialog
-          title={itemEditor.isNew ? '新增字典小类' : '编辑字典小类'}
+          title={
+            itemEditor.isNew ? t('configuration.dictionary.addItem') : t('configuration.dictionary.editItem')
+          }
           busy={busy}
           onClose={() => setItemEditor(null)}
         >
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <form onSubmit={saveItem} className="space-y-3">
             <Label>
-              小类编码
+              {t('configuration.dictionary.itemCode')}
               <Input
                 required
                 maxLength={80}
@@ -456,7 +487,7 @@ export function DictionaryPage() {
               />
             </Label>
             <Label>
-              显示名称
+              {t('configuration.dictionary.displayName')}
               <Input
                 required
                 maxLength={120}
@@ -465,7 +496,7 @@ export function DictionaryPage() {
               />
             </Label>
             <Label>
-              扩展值
+              {t('configuration.dictionary.value')}
               <Input
                 maxLength={240}
                 value={itemEditor.value}
@@ -473,7 +504,7 @@ export function DictionaryPage() {
               />
             </Label>
             <Label>
-              排序
+              {t('configuration.common.sortOrder')}
               <Input
                 type="number"
                 value={itemEditor.sortOrder}
@@ -485,18 +516,18 @@ export function DictionaryPage() {
                 checked={itemEditor.active}
                 onChange={(e) => setItemEditor({ ...itemEditor, active: e.target.checked })}
               />
-              已启用
+              {t('configuration.common.enabled')}
             </Label>
             <Button type="submit" disabled={busy}>
-              保存
+              {t('configuration.common.save')}
             </Button>
           </form>
         </AdminDialog>
       )}
       {removingType && (
         <ConfirmDialog
-          title={`删除字典大类「${removingType.name}」？`}
-          description="大类下若仍有字典小类将无法删除。"
+          title={`${t('configuration.dictionary.deleteCategory')} “${removingType.name}”?`}
+          description={t('configuration.dictionary.categoryHasItems')}
           busy={busy}
           error={error}
           onClose={() => {
@@ -521,8 +552,8 @@ export function DictionaryPage() {
       )}
       {removingItem && (
         <ConfirmDialog
-          title={`删除字典小类「${removingItem.label}」？`}
-          description="删除后无法恢复。"
+          title={`${t('configuration.dictionary.deleteItem')} “${removingItem.label}”?`}
+          description={t('configuration.common.cannotUndo')}
           busy={busy}
           error={error}
           onClose={() => {

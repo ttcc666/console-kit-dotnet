@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="pdf.dictionary.title" xml:space="preserve"><value>数据字典</value></data>
+  <data name="pdf.dictionary.tenant" xml:space="preserve"><value>租户：</value></data>
+  <data name="pdf.dictionary.group" xml:space="preserve"><value>分组</value></data>
+  <data name="pdf.dictionary.key" xml:space="preserve"><value>字典键</value></data>
+  <data name="pdf.dictionary.label" xml:space="preserve"><value>显示名称</value></data>
+  <data name="pdf.dictionary.active" xml:space="preserve"><value>启用</value></data>
+  <data name="pdf.rows_limit" xml:space="preserve"><value>PDF 最多支持 {0} 行；更多记录请导出 XLSX。</value></data>
+  <data name="pdf.renderer_unconfigured" xml:space="preserve"><value>尚未配置 HTML 到 PDF 渲染器。</value></data>
+  <data name="pdf.renderer_busy" xml:space="preserve"><value>PDF 渲染繁忙，请稍后再试。</value></data>
+  <data name="pdf.renderer_unavailable" xml:space="preserve"><value>PDF 渲染暂时不可用。</value></data>
+  <data name="audit.csv.id" xml:space="preserve"><value>编号</value></data>
+  <data name="audit.csv.utc_time" xml:space="preserve"><value>UTC 时间</value></data>
+  <data name="audit.csv.module" xml:space="preserve"><value>模块</value></data>
+  <data name="audit.csv.action" xml:space="preserve"><value>动作</value></data>
+  <data name="audit.csv.outcome" xml:space="preserve"><value>结果</value></data>
+  <data name="audit.csv.actor" xml:space="preserve"><value>操作者</value></data>
+  <data name="audit.csv.target" xml:space="preserve"><value>目标</value></data>
+  <data name="audit.csv.changes" xml:space="preserve"><value>字段变更</value></data>
+  <data name="transfer.provider.dictionary" xml:space="preserve"><value>数据字典</value></data>
+  <data name="transfer.provider.localization" xml:space="preserve"><value>语言覆盖</value></data>
+  <data name="transfer.dictionary.group" xml:space="preserve"><value>分组</value></data>
+  <data name="transfer.dictionary.key" xml:space="preserve"><value>键</value></data>
+  <data name="transfer.dictionary.label" xml:space="preserve"><value>显示名称</value></data>
+  <data name="transfer.dictionary.active" xml:space="preserve"><value>启用</value></data>
+  <data name="transfer.localization.locale" xml:space="preserve"><value>语言</value></data>
+  <data name="transfer.localization.key" xml:space="preserve"><value>消息键</value></data>
+  <data name="transfer.localization.value" xml:space="preserve"><value>译文</value></data>
+  <data name="transfer.errors.row" xml:space="preserve"><value>行号</value></data>
+  <data name="transfer.errors.error" xml:space="preserve"><value>错误</value></data>
+  <data name="transfer.error.ambiguous_quote" xml:space="preserve"><value>旧版或外部 CSV 含义不明确的前导单引号。请勾选保留原始单引号并重新预检，或从源系统重新导出。</value></data>
+  <data name="transfer.error.invalid_workbook" xml:space="preserve"><value>无法读取文件，请检查表头、编码和格式。XLSX 不得含公式、宏或外部关系。</value></data>
+  <data name="transfer.error.row_range" xml:space="preserve"><value>数据应包含 1–{0} 行。</value></data>
+  <data name="transfer.error.column_mismatch" xml:space="preserve"><value>列数与表头不符。</value></data>
+  <data name="transfer.error.duplicate_key" xml:space="preserve"><value>文件中存在相同的键。</value></data>
+  <data name="transfer.error.already_exists" xml:space="preserve"><value>数据已经存在。如需覆盖请明确启用覆盖并重新预检。</value></data>
+  <data name="transfer.error.payload_too_large" xml:space="preserve"><value>标准化后的批次超过 1 MiB，请拆分文件。</value></data>
+  <data name="transfer.error.stale_row" xml:space="preserve"><value>该数据在预检后已发生变化，请重新预检。</value></data>
+  <data name="transfer.error.dict_group" xml:space="preserve"><value>分组应为 1–50 字符，不得含控制字符。</value></data>
+  <data name="transfer.error.dict_key" xml:space="preserve"><value>键需要 1–60 个字母、数字、短横线或下划线。</value></data>
+  <data name="transfer.error.dict_label" xml:space="preserve"><value>显示名称应为 1–120 字符，不得含控制字符。</value></data>
+  <data name="transfer.error.dict_active" xml:space="preserve"><value>启用值必须为 true、false、1 或 0。</value></data>
+  <data name="transfer.error.override_locale" xml:space="preserve"><value>不支持此语言。</value></data>
+  <data name="transfer.error.override_key" xml:space="preserve"><value>消息键必须以字母开头，只允许字母、数字、圆点、下划线和短横线，最多 100 字符。</value></data>
+  <data name="transfer.error.override_value" xml:space="preserve"><value>翻译内容必须为 1–200 个有效字符。</value></data>
+  <data name="transfer.error.override_limit" xml:space="preserve"><value>此租户的语言覆盖已达上限。</value></data>
+  <data name="jobs.summary.body" xml:space="preserve"><value>当前租户：启用成员 {0} 位，角色 {1} 个，启用任务 {2} 个。</value></data>
+  <data name="jobs.alert.inbox_title" xml:space="preserve"><value>定时任务执行失败</value></data>
+  <data name="jobs.alert.inbox_body" xml:space="preserve"><value>{0}
+任务编号：{1}
+运行编号：{2}
+时间（{3}）：{4}</value></data>
+  <data name="jobs.alert.email_subject" xml:space="preserve"><value>定时任务执行失败告警 ({0})</value></data>
+  <data name="jobs.alert.email_body" xml:space="preserve"><value>租户：{0}
+任务编号：{1}
+运行编号：{2}
+时间（{3}）：{4}
+错误原因：{5}</value></data>
+  <data name="jobs.error.unsupported_task_type" xml:space="preserve"><value>任务类型不受支持。请修改配置。</value></data>
+  <data name="jobs.error.recipient_unavailable" xml:space="preserve"><value>接收人不可用或已停用。请更新任务收件人后重跑。</value></data>
+  <data name="jobs.error.execution_uncommitted" xml:space="preserve"><value>执行未提交。请检查服务日志后重试。</value></data>
+  <data name="auth.reset_email.subject" xml:space="preserve"><value>Console Kit 密码重置</value></data>
+</root>

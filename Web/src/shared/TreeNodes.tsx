@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { ChevronDown } from 'lucide-react';
+import { useTranslator } from './workspace-context';
 
 export type TreeNodeItem<TSelf = unknown> = {
   id: string;
@@ -23,6 +24,7 @@ export function TreeNodes<T extends TreeNodeItem<T>>({
   render: (node: T) => ReactNode;
   depth?: number;
 }) {
+  const t = useTranslator();
   if (!items.length || depth > 60) return null;
   return (
     <ul className={depth ? 'ms-4 border-s border-border ps-3' : ''}>
@@ -37,7 +39,9 @@ export function TreeNodes<T extends TreeNodeItem<T>>({
                     variant="ghost"
                     size="sm"
                     className="group/tree"
-                    aria-label={'展开或折叠 ' + (node.label || node.name || node.id)}
+                    aria-label={t('shell.toggle_tree_node', {
+                      name: node.label || node.name || node.id,
+                    })}
                   >
                     <ChevronDown
                       aria-hidden="true"

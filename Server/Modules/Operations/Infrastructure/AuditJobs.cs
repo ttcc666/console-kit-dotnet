@@ -348,18 +348,21 @@ static class AuditJobs
                     .Where(r => r.Tenant == t && r.Job == job && r.Id == id && r.Status == "queued").ExecuteCommand() != 1) continue;
                 var row = orm.Queryable<OpsJobRow, OpsMemberRow>((j, m) => new JoinQueryInfos(JoinType.Left, j.Tenant == m.Tenant && j.Recipient == m.User))
                     .Where((j, m) => j.Tenant == t && j.Id == job).Select((j, m) => new { j.Name, j.Body, j.Recipient, Active = SqlFunc.IsNull(m.Active, 0) }).First();
-                var taskType = JobScheduleProfiles.Read(c, tx, t, job).TaskType;
+                var profile = JobScheduleProfiles.Read(c, tx, t, job);
+                var taskType = profile.TaskType;
+                var zone = profile.TimeZone;
+                var tenantLocale = LocaleLookup.Resolve(c, tx, t, null);
                 if (!JobSchedule.TaskTypes.Contains(taskType))
                 {
-                    alert = "任务类型不受支持。请修改配置。";
-                    Fail(c, tx, t, job, id, alert, started, "running");
+                    alert = SharedResource.Get(tenantLocale, "jobs.error.unsupported_task_type");
+                    Fail(c, tx, t, job, id, alert, started, "running", zone);
                 }
                 else if (row is null || (taskType != "readiness_check" && (row.Active == 0 || row.Recipient == null)))
                 {
-                    alert = "接收人不可用或已停用。请更新任务收件人后重跑。";
+                    alert = SharedResource.Get(tenantLocale, "jobs.error.recipient_unavailable");
                     if (row is not null && run.Source == "scheduled")
                         orm.Updateable<OpsJobRow>().SetColumns(j => j.Enabled == 0).Where(j => j.Tenant == t && j.Id == job && j.Recipient == row.Recipient).ExecuteCommand();
-                    Fail(c, tx, t, job, id, alert, started, "running");
+                    Fail(c, tx, t, job, id, alert, started, "running", zone);
                 }
                 else
                 {
@@ -371,9 +374,10 @@ static class AuditJobs
                     }
                     else
                     {
+                        var targetLocale = LocaleLookup.Resolve(c, tx, t, row.Recipient);
                         var body = taskType switch
                         {
-                            "tenant_summary" => TenantSummary(c, tx, t),
+                            "tenant_summary" => TenantSummary(c, tx, t, targetLocale),
                             "notification" => row.Body,
                             _ => throw new InvalidOperationException("Unsupported job task: " + taskType)
                         };
@@ -395,8 +399,10 @@ static class AuditJobs
                     using var fallback = store.Open(); using var tx = fallback.BeginTransaction();
                     Store.Lock(fallback, tx, "tenant:" + t);
                     if (Paused(fallback, tx, t)) continue;
-                    var text = "执行未提交。请检查服务日志后重试。";
-                    if (Fail(fallback, tx, t, job, id, text, started, "queued")) alert = text;
+                    var zone = JobScheduleProfiles.Read(fallback, tx, t, job).TimeZone;
+                    var tenantLocale = LocaleLookup.Resolve(fallback, tx, t, null);
+                    var text = SharedResource.Get(tenantLocale, "jobs.error.execution_uncommitted");
+                    if (Fail(fallback, tx, t, job, id, text, started, "queued", zone)) alert = text;
                     tx.Commit();
                 }
                 catch (DbException)
@@ -412,6 +418,13 @@ static class AuditJobs
         }
     }
 
+    static string FormatJobTime(long unixSeconds, string zone, string locale)
+    {
+        var tz = TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(zone) ? "UTC" : zone);
+        var local = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(unixSeconds), tz);
+        return local.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.GetCultureInfo(locale));
+    }
+
     /// <summary>在配置了任务告警邮箱且已启用 SMTP 时，发送任务失败告警邮件。</summary>
     static void SendJobAlertEmail(Store store, DbConnection c, string tenant, string job, string runId, string alert, ILogger logger)
     {
@@ -419,14 +432,21 @@ static class AuditJobs
         if (string.IsNullOrWhiteSpace(alertEmail)) return;
         var host = store.Settings["Mail:Host"]; var from = store.Settings["Mail:From"];
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(from)) return;
+        var accountId = Orm(c).Queryable<OpsAccountRow>().Where(a => a.Email == alertEmail).Select(a => a.Id).First();
+        var targetLocale = LocaleLookup.Resolve(c, null, tenant, accountId);
+        var zone = JobScheduleProfiles.Read(c, null, tenant, job).TimeZone;
+        var when = FormatJobTime(Now(), zone, targetLocale);
         try
         {
             var timeout = Math.Clamp(store.Settings.RequireValue<int>("Mail:TimeoutSeconds"), 1, 120);
             using var smtp = new System.Net.Mail.SmtpClient(host, store.Settings.RequireValue<int>("Mail:Port")) { EnableSsl = true, Timeout = 1000 * timeout };
             if (store.Settings["Mail:User"] is string user && !string.IsNullOrWhiteSpace(user))
                 smtp.Credentials = new System.Net.NetworkCredential(user, store.Settings["Mail:Password"]);
-            using var msg = new System.Net.Mail.MailMessage(from, alertEmail, $"定时任务执行失败告警 ({job})",
-                $"租户：{tenant}\n任务编号：{job}\n运行编号：{runId}\n错误原因：{alert}");
+            using var msg = new System.Net.Mail.MailMessage(
+                from,
+                alertEmail,
+                SharedResource.Get(targetLocale, "jobs.alert.email_subject", job),
+                SharedResource.Get(targetLocale, "jobs.alert.email_body", tenant, job, runId, zone, when, alert));
             smtp.Send(msg);
         }
         catch (Exception ex)
@@ -448,45 +468,36 @@ static class AuditJobs
     }
 
     /// <summary>读取当前租户的活动成员、角色和启用任务数，格式化为摘要文本。</summary>
-    /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
-    /// <param name="tx">与连接配对的当前事务，由外层提交或回滚。</param>
-    /// <param name="tenant">操作所属租户的标识，也是读取和写入时的数据隔离键。</param>
-    /// <returns>包含当前租户成员、角色及启用任务数量的文本。</returns>
-    static string TenantSummary(DbConnection c, DbTransaction tx, string tenant)
+    static string TenantSummary(DbConnection c, DbTransaction tx, string tenant, string locale)
     {
         var orm = Orm(c, tx);
         var members = orm.Queryable<OpsMemberRow>().Where(x => x.Tenant == tenant && x.Active == 1).Count();
         var roles = orm.Queryable<OpsRoleRow>().Where(x => x.Tenant == tenant).Count();
         var jobs = orm.Queryable<OpsJobRow>().Where(x => x.Tenant == tenant && x.Enabled == 1).Count();
-        return $"当前租户：启用成员 {members} 位，角色 {roles} 个，启用任务 {jobs} 个。";
+        return SharedResource.Get(locale, "jobs.summary.body", members, roles, jobs);
     }
 
     /// <summary>仅当运行仍为预期状态时记为失败，保存错误、结束时间及关联告警。</summary>
-    /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
-    /// <param name="tx">与连接配对的当前事务，由外层提交或回滚。</param>
-    /// <param name="t">操作所属租户的标识，也是读取和写入时的数据隔离键。</param>
-    /// <param name="job">所属定时任务的标识。</param>
-    /// <param name="id">要操作的记录在当前资源范围内的标识。</param>
-    /// <param name="error">返回给调用方的错误说明。</param>
-    /// <param name="started">记录对应事件的 Unix 时间戳，单位秒。</param>
-    /// <param name="expected">认领失败更新所要求的当前运行状态。</param>
-    /// <returns>成功将预期状态的运行记录改为失败并写入关联数据时为 true。</returns>
-    static bool Fail(DbConnection c, DbTransaction tx, string t, string job, string id, string error, long started, string expected)
+    static bool Fail(DbConnection c, DbTransaction tx, string t, string job, string id, string error, long started, string expected, string zone)
     {
         var orm = Orm(c, tx); var now = Now();
         if (orm.Updateable<OpsJobRunRow>().SetColumns(r => new OpsJobRunRow { Status = "failed", Started = started, Finished = now, Error = error })
             .Where(r => r.Tenant == t && r.Job == job && r.Id == id && r.Status == expected).ExecuteCommand() != 1) return false;
         orm.Insertable(new OpsJobAlertRow { Tenant = t, Job = job, Run = id, Created = now, Message = error }).ExecuteCommand();
         foreach (var owner in orm.Queryable<OpsMemberRow>().Where(x => x.Tenant == t && x.Owner == 1 && x.Active == 1).Select(x => x.User).ToList())
+        {
+            var ownerLocale = LocaleLookup.Resolve(c, tx, t, owner);
+            var when = FormatJobTime(now, zone, ownerLocale);
             orm.Insertable(new OpsInboxRow
             {
                 Tenant = t,
                 User = owner,
                 Id = Key(),
-                Title = "定时任务执行失败",
-                Body = $"{error}\n任务编号：{job}\n运行编号：{id}",
+                Title = SharedResource.Get(ownerLocale, "jobs.alert.inbox_title"),
+                Body = SharedResource.Get(ownerLocale, "jobs.alert.inbox_body", error, job, id, zone, when),
                 At = now
             }).ExecuteCommand();
+        }
         Audit(c, tx, t, null, "job.failed", job);
         return true;
     }

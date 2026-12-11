@@ -1,6 +1,7 @@
 // 按生成的操作标识填充路径参数并构建请求，保持调用与 OpenAPI 对齐。
 import { operations } from '@/generated/routes';
 import { ApiError } from './client';
+import { translateApiError } from '@/shared/i18n';
 import { type Method, type QueryValue, queryParams } from './contracts';
 
 export type OperationId = keyof typeof operations;
@@ -24,7 +25,7 @@ export function operationPath<K extends OperationId>(id: K, ...[args, query]: Pa
   const path = operations[id][1].replace(/\{(\w+)\}/g, (_, name: string) => {
     const value = (args as Record<string, string> | undefined)?.[name];
     if (value == null || value === '' || value === '.' || value === '..')
-      throw new ApiError('缺少有效的接口路径参数。', 0);
+      throw new ApiError(translateApiError('missing_path_params', 0), 0);
     return encodeURIComponent(value);
   });
   const params = query && queryParams(query).toString();
@@ -64,7 +65,9 @@ export function assertOperation(method: Method, path: string) {
     !staticRoutes.has(`${method} ${pathname}`) &&
     !dynamicRoutes.get(method)?.some((matcher) => matcher.test(pathname))
   )
-    throw new ApiError('此请求未登记在接口契约中。', 0, { code: 'operation_not_declared' });
+    throw new ApiError(translateApiError('operation_not_declared', 0), 0, {
+      code: 'operation_not_declared',
+    });
 }
 
 // Existing route layouts still pass a tenant base string to lazy modules.
@@ -77,6 +80,6 @@ export function assertOperation(method: Method, path: string) {
  */
 export function tenantFromBase(base: string): string {
   const match = /^\/api\/t\/([^/]+)$/.exec(base);
-  if (!match) throw new ApiError('无效的租户路径。', 0);
+  if (!match) throw new ApiError(translateApiError('invalid_tenant_path', 0), 0);
   return decodeURIComponent(match[1]);
 }

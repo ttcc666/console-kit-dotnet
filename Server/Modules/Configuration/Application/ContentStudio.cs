@@ -55,13 +55,13 @@ static partial class ContentStudio {
     /// <summary>构造携带调用方错误说明的无效请求响应。</summary>
     /// <param name="error">返回给调用方的错误说明。</param>
     /// <returns>HTTP 400 错误结果。</returns>
-    static IResult Bad(string error)=>ApiContract.Error(400,error);
+    static IResult Bad(string error,string? code=null,IDictionary<string,object?>? args=null)=>ApiContract.Error(400,error,code,args:args);
     /// <summary>构造操作权限不足响应。</summary>
     /// <returns>HTTP 403。</returns>
     static IResult Forbidden()=>Results.StatusCode(403);
     /// <summary>为模板版本冲突构造响应，提示客户端重新加载。</summary>
     /// <returns>HTTP 412。</returns>
-    static IResult Conflict()=>ApiContract.Error(412,"该模板已变更，请刷新后重试。");
+    static IResult Conflict()=>ApiContract.Error(412,"该模板已变更，请刷新后重试。","configuration.template_conflict");
     /// <summary>检查模板文本中的控制字符，允许回车、换行和制表符。</summary>
     /// <param name="value">要校验或写入的字段值。</param>
     /// <returns>全部字符可接受时为 true。</returns>
@@ -72,9 +72,10 @@ static partial class ContentStudio {
     /// <param name="key">当前资源的业务键，按该键精确匹配。</param>
     /// <param name="value">保存后替换内置消息的文本。</param>
     /// <returns>错误原因；合法时返回 null。</returns>
-    internal static string? ValidateOverride(string locale,string key,string value)=>!LocaleCatalog.Contains(locale)?"不支持此语言。":
-        !MessageKey().IsMatch(key)?"消息键必须以字母开头，只允许字母、数字、圆点、下划线和短横线，最多 100 字符。":
-        string.IsNullOrWhiteSpace(value)||value.Length>200||!SafeText(value)?"翻译内容必须为 1–200 个有效字符。":null;
+    internal static (string Message, string Code)? ValidateOverrideFailure(string locale,string key,string value)=>!LocaleCatalog.Contains(locale)?("不支持此语言。","locale_unsupported"):
+        !MessageKey().IsMatch(key)?("消息键必须以字母开头，只允许字母、数字、圆点、下划线和短横线，最多 100 字符。","configuration.override_invalid_key"):
+        string.IsNullOrWhiteSpace(value)||value.Length>200||!SafeText(value)?("翻译内容必须为 1–200 个有效字符。","configuration.override_invalid_value"):null;
+    internal static string? ValidateOverride(string locale,string key,string value)=>ValidateOverrideFailure(locale,key,value)?.Message;
     /// <summary>在当前租户新增或更新语言覆盖；配额只限制新增键。</summary>
     /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
     /// <param name="tx">与连接配对的当前事务，由外层提交或回滚。</param>
@@ -168,7 +169,7 @@ static partial class ContentStudio {
     static IResult PublicLocale(string? locale)
     {
             var chosen=locale??LocaleCatalog.DefaultLocale;
-            return LocaleCatalog.Contains(chosen)?Results.Ok(new{locale=chosen,locales=LocaleCatalog.Locales,messages=LocaleCatalog.Messages(chosen)}):Bad("不支持此语言。");
+            return LocaleCatalog.Contains(chosen)?Results.Ok(new{locale=chosen,locales=LocaleCatalog.Locales,messages=LocaleCatalog.Messages(chosen)}):Bad("不支持此语言。","locale_unsupported");
     }
     /// <summary>将租户覆盖项叠加到所选语言的内置消息上。</summary>
     /// <param name="c">由调用方打开并管理生命周期的数据库连接。</param>
@@ -180,11 +181,15 @@ static partial class ContentStudio {
     /// <returns>供前端初始化翻译的完整消息集。</returns>
     static IResult TenantLocale(DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,string? locale)
     {
-            var chosen=locale??LocaleCatalog.DefaultLocale;
-            if(!LocaleCatalog.Contains(chosen))return Bad("不支持此语言。");
+            var configured=ConfigurationRepository.ForTenant(c,tx,tenant).Queryable<ConfigEntryRecord>()
+                .Where(x=>x.name=="locale.default").Select(x=>x.value).First();
+            if(configured is not null&&!LocaleCatalog.Contains(configured))throw new InvalidOperationException("Tenant default locale is not supported.");
+            var chosen=locale??configured??h.Features.Get<Microsoft.AspNetCore.Localization.IRequestCultureFeature>()?.RequestCulture.UICulture.Name??LocaleCatalog.DefaultLocale;
+            if(!LocaleCatalog.Contains(chosen))return Bad("不支持此语言。","locale_unsupported");
             var messages=LocaleCatalog.Messages(chosen);
             foreach(var row in ConfigurationRepository.ForTenant(c,tx,tenant).Queryable<LocaleOverride>().Where(x=>x.locale==chosen).ToList())
                 messages[row.message_key]=row.message_value;
+            h.Response.Headers.ContentLanguage=chosen;
             return Results.Ok(new{locale=chosen,locales=LocaleCatalog.Locales,messages});
     }
     /// <summary>检查配置读取权限后，按语言和分页条件读取覆盖项。</summary>
@@ -200,7 +205,7 @@ static partial class ContentStudio {
     {
             if(!a.Can("config"))return Forbidden();
             var chosen=locale??LocaleCatalog.DefaultLocale;
-            if(!LocaleCatalog.Contains(chosen))return Bad("不支持此语言。");
+            if(!LocaleCatalog.Contains(chosen))return Bad("不支持此语言。","locale_unsupported");
             if(ApiContract.ValidatePage(query) is { } invalid)return invalid;
             var term=query.Term;
             var rows=ConfigurationRepository.ForTenant(c,tx,tenant).Queryable<LocaleOverride>().Where(x=>x.locale==chosen)
@@ -221,9 +226,9 @@ static partial class ContentStudio {
     static IResult SetOverride(DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,OverrideInput body,SnowflakeId ids)
     {
             if(!a.Can("config",true))return Forbidden();
-            if(ValidateOverride(body.Locale??"",body.Key??"",body.Value??"") is {} error)return Bad(error);
+            if(ValidateOverrideFailure(body.Locale??"",body.Key??"",body.Value??"") is {} failure)return Bad(failure.Message,failure.Code);
             var key=SaveOverride(c,tx!,tenant,body.Locale!,body.Key!,body.Value!,ids);
-            if(key is null)return ApiContract.Error(409,"此租户的语言覆盖已达上限。");
+            if(key is null)return ApiContract.Error(409,"此租户的语言覆盖已达上限。","configuration.override_limit_reached");
             Audit(c,tx,tenant,a.User,"locale.override.save",body.Locale+"/"+body.Key);
             return Results.Ok(new{id=Id(key.Value),body.Locale,body.Key,body.Value});
     }
@@ -239,7 +244,7 @@ static partial class ContentStudio {
     static IResult DeleteOverride(DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,string locale,string key)
     {
             if(!a.Can("config",true))return Forbidden();
-            if(!LocaleCatalog.Contains(locale)||!MessageKey().IsMatch(key))return Bad("语言或消息键无效。");
+            if(!LocaleCatalog.Contains(locale)||!MessageKey().IsMatch(key))return Bad("语言或消息键无效。","configuration.invalid_locale_or_key");
             if(Orm(c,tx).Deleteable<LocaleOverride>().Where(x=>x.tenant==tenant&&x.locale==locale&&x.message_key==key).ExecuteCommand()==0)return Results.NotFound();
             Audit(c,tx,tenant,a.User,"locale.override.delete",locale+"/"+key);return Results.NoContent();
     }
@@ -276,10 +281,10 @@ static partial class ContentStudio {
             if(!a.Can("config",true))return Forbidden();
             var key=input.Key??"";var name=input.Name?.Trim()??"";
             var data=ValidateTemplate(input.Channel,input.Subject,input.Body);
-            if(!TemplateKey().IsMatch(key)||!ValidName(name)||data is null)return Bad("模板键、显示名称、渠道或正文无效。正文可使用 {{name}} 占位符。");
+            if(!TemplateKey().IsMatch(key)||!ValidName(name)||data is null)return Bad("模板键、显示名称、渠道或正文无效。正文可使用 {{name}} 占位符。","configuration.invalid_template_fields");
             var orm=Orm(c,tx);
             if(orm.Queryable<ContentTemplate>().Count(x=>x.tenant==tenant)>=500)
-                return ApiContract.Error(409,"此租户的模板数量已达上限。");
+                return ApiContract.Error(409,"此租户的模板数量已达上限。","configuration.template_limit_reached");
             long id=ids.Next(),now=Now();
             orm.Insertable(new ContentTemplate{id=id,tenant=tenant,template_key=key,name=name,channel=data.Channel,subject=data.Subject,body=data.Body,version=1,updated_at=now}).ExecuteCommand();
             AddRevision(c,tx!,ids,id,tenant,1,name,data,a.User,now);
@@ -315,7 +320,7 @@ static partial class ContentStudio {
             var row=Find(c,tx,tenant,id);if(row is null)return Results.NotFound();
             if(input.ExpectedVersion!=row.version)return Conflict();
             var name=input.Name?.Trim()??"";var data=ValidateTemplate(input.Channel,input.Subject,input.Body);
-            if(!ValidName(name)||data is null||(input.Key is not null&&input.Key!=row.template_key))return Bad("模板键不可修改，其他模板字段必须有效。");
+            if(!ValidName(name)||data is null||(input.Key is not null&&input.Key!=row.template_key))return Bad("模板键不可修改，其他模板字段必须有效。","configuration.template_update_invalid");
             return Update(c,tx!,ids,tenant,a.User,row,name,data,"template.update");
     }
     /// <summary>按版本倒序分页列出模板修订，支持文本和时间范围过滤。</summary>
@@ -356,7 +361,7 @@ static partial class ContentStudio {
             if(!a.Can("config",true))return Forbidden();
             var row=Find(c,tx,tenant,id);if(row is null)return Results.NotFound();
             if(input.ExpectedVersion!=row.version)return Conflict();
-            if(input.Version==input.ExpectedVersion)return Bad("请选择较早版本。");
+            if(input.Version==input.ExpectedVersion)return Bad("请选择较早版本。","configuration.template_rollback_same_version");
             var older=ConfigurationRepository.ForTenant(c,tx,tenant).Queryable<ContentTemplateRevision>().Where(x=>x.template_id==row.id&&x.version==input.Version).First();
             return older is null?Results.NotFound():Update(c,tx!,ids,tenant,a.User,row,older.name,new(older.channel,older.subject,older.body),"template.rollback");
     }
@@ -372,10 +377,10 @@ static partial class ContentStudio {
     {
             if(!a.Can("config"))return Forbidden();
             var data=ValidateTemplate(input.Channel,input.Subject,input.Body);
-            if(data is null)return Bad("模板格式无效。");
+            if(data is null)return Bad("模板格式无效。","configuration.template_invalid_format");
             var values=input.Values??new(StringComparer.Ordinal);
             if(values.Count>40||values.Any(x=>!MessageKey().IsMatch(x.Key)||x.Value?.Length>500||(x.Value is not null&&!SafeText(x.Value))))
-                return Bad("预览最多可传入 40 个变量，每个值不超过 500 字符。");
+                return Bad("预览最多可传入 40 个变量，每个值不超过 500 字符。","configuration.preview_too_many_variables");
             var missing=new SortedSet<string>(StringComparer.Ordinal);
             // 替换已知占位符；保留缺失的占位符并记录键名，主题中的变量换行替换为空格。
             // source：源文本、源数据或该操作的发起来源。
@@ -387,7 +392,7 @@ static partial class ContentStudio {
                 return subject?value.Replace('\r',' ').Replace('\n',' '):value;
             });
             var subject=Render(data.Subject,true);var body=Render(data.Body,false);
-            if(subject.Length>2000||body.Length>24000)return Bad("预览结果过长，请缩短模板或变量值。");
+            if(subject.Length>2000||body.Length>24000)return Bad("预览结果过长，请缩短模板或变量值。","configuration.preview_output_too_long");
             return Results.Ok(new{channel=data.Channel,subject,body,missing,contentType="text/plain"});
     }
 }

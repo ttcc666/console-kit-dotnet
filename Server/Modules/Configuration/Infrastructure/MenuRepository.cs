@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text.Json;
 using static ConsoleKit.Infrastructure.Persistence.Store;
 
 namespace ConsoleKit.Configuration;
@@ -26,8 +27,9 @@ internal static class MenuRepository
         return StoredRows(c,tx,tenant).Select(r=>{
             var s=settings.GetValueOrDefault(r.id);
             var component=s?.component_key??r.route_key;
+            var labels=string.IsNullOrWhiteSpace(r.labels_json)?null:JsonSerializer.Deserialize<Dictionary<string,string>>(r.labels_json);
             return new MenuNodeContract(r.id,r.kind,r.label,r.parent_id,component,r.permission,r.sort_order,r.visible==1,
-                r.icon,r.label_key,r.kind=="menu"?r.route_key:null,s?.enabled!=0,s?.version??1);
+                r.icon,r.label_key,r.kind=="menu"?r.route_key:null,s?.enabled!=0,s?.version??1,labels is {Count:>0}?labels:null);
         }).ToArray();
     }
 
@@ -46,7 +48,7 @@ internal static class MenuRepository
     {
         var orm=Orm(c,tx);
         if(create)orm.Insertable(row).AS(Table(row.t)).ExecuteCommand();
-        else orm.Updateable(row).AS(Table(row.t)).UpdateColumns(r=>new{r.label,r.parent_id,r.route_key,r.permission,r.sort_order,r.visible,r.icon,r.label_key})
+        else orm.Updateable(row).AS(Table(row.t)).UpdateColumns(r=>new{r.label,r.labels_json,r.parent_id,r.route_key,r.permission,r.sort_order,r.visible,r.icon,r.label_key})
             .Where(r=>r.t==row.t&&r.id==row.id).ExecuteCommand();
     }
 

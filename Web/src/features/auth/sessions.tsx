@@ -23,7 +23,13 @@ import { fetchSessions, revokeUserSession, type SessionItem } from './api';
  * @param props.onSignedOut - 撤销当前会话后清理本地身份的回调。
  * @returns 传给 React 渲染的界面内容。
  */
-export function Sessions({ onSignedOut }: { onSignedOut: () => Promise<void> }) {
+export function Sessions({
+  onSignedOut,
+  t,
+}: {
+  onSignedOut: () => Promise<void>;
+  t: (key: string) => string;
+}) {
   const [confirm, setConfirm] = useState<string | null>(null),
     [pending, setPending] = useState(false),
     [info, setInfo] = useState('');
@@ -50,46 +56,52 @@ export function Sessions({ onSignedOut }: { onSignedOut: () => Promise<void> }) 
         await onSignedOut();
         return;
       }
-      setInfo('指定会话已注销，其他会话保持登录。');
+      setInfo(t('auth.sessions.revoked_notice'));
       refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '注销会话失败。');
+      setError(e instanceof Error ? e.message : t('auth.sessions.revoke_failed'));
     } finally {
       setPending(false);
     }
   }
   return (
-    <Panel
-      title="登录会话"
-      description="只显示你自己的有效会话。浏览器名称是根据客户端信息判断的，不代表设备身份。"
-    >
+    <Panel title={t('auth.sessions.title')} description={t('auth.sessions.description')}>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {info && <StatusAlert>{info}</StatusAlert>}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="浏览器" />}
-        emptyText="暂无有效会话记录。"
+        toolbar={<PageSearch search={search} label={t('auth.sessions.browser')} />}
+        emptyText={t('auth.sessions.empty')}
         resource={resource}
-        name="登录会话"
-        headers={['浏览器', '登录时间', '最近活动', '到期时间', '操作']}
+        name={t('auth.sessions.title')}
+        headers={[
+          t('auth.sessions.browser'),
+          t('auth.sessions.created_at'),
+          t('auth.sessions.last_seen'),
+          t('auth.sessions.expires_at'),
+          t('shell.actions'),
+        ]}
         rows={data?.items ?? []}
         render={(row) => [
           <span>
-            {row.client || '未知浏览器'} {row.current && <Badge variant="outline">当前会话</Badge>}
+            {row.client || t('auth.sessions.unknown_browser')}{' '}
+            {row.current && <Badge variant="outline">{t('auth.sessions.current')}</Badge>}
           </span>,
           timestamp(row.createdAt),
           timestamp(row.lastSeenAt),
           timestamp(row.expiresAt),
           confirm === row.id ? (
             <ConfirmBar
-              title={row.current ? '确认退出当前会话' : '确认注销该会话'}
+              title={
+                row.current ? t('auth.sessions.logout_current_confirm') : t('auth.sessions.revoke_confirm')
+              }
               busy={pending}
               confirm={() => revoke(row)}
               close={() => setConfirm(null)}
             />
           ) : (
-            <RowActions name={row.client || '当前会话'}>
+            <RowActions name={row.client || t('auth.sessions.current')}>
               <DropdownMenuItem disabled={pending} onSelect={() => setConfirm(row.id)}>
-                {row.current ? '退出当前会话' : '注销此会话'}
+                {row.current ? t('auth.sessions.logout_current') : t('auth.sessions.revoke')}
               </DropdownMenuItem>
             </RowActions>
           ),

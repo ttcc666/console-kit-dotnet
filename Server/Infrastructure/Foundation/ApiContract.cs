@@ -70,8 +70,9 @@ internal sealed record PageResponse<T>(IReadOnlyList<T> Items, int Page, int Pag
 /// <param name="Errors">字段级错误或当前检查累计的诊断集合。</param>
 /// <param name="Details">附加的结构化诊断信息。</param>
 /// <param name="CurrentVersion">服务端已知的最新版本，供客户端处理并发冲突。</param>
+/// <param name="Args">由客户端按当前语言插值的稳定错误参数。</param>
 internal sealed record ApiProblem(string Type, string Title, int Status, string Error, string Code, string TraceId,
-    IDictionary<string, string[]> Errors, object? Details, long? CurrentVersion);
+    IDictionary<string, string[]> Errors, object? Details, long? CurrentVersion, IDictionary<string, object?> Args);
 
 internal static class ApiContract
 {
@@ -116,10 +117,10 @@ internal static class ApiContract
     /// <param name="details">附加的结构化诊断信息。</param>
     /// <param name="currentVersion">服务端已知的最新版本，供客户端处理并发冲突。</param>
     /// <returns>可直接交给端点框架执行的问题响应。</returns>
-    public static IResult Error(int status, string message, string? code = null, IDictionary<string, string[]>? errors = null, object? details = null, long? currentVersion = null)
+    public static IResult Error(int status, string message, string? code = null, IDictionary<string, string[]>? errors = null, object? details = null, long? currentVersion = null, IDictionary<string, object?>? args = null)
     {
         if (status == 428) Activity.Current?.SetTag("consolekit.precondition", code);
-        return Results.Json(Make(status, message, code, errors, details, currentVersion), statusCode: status);
+        return Results.Json(Make(status, message, code, errors, details, currentVersion, args), statusCode: status);
     }
     /// <summary>组合错误码、状态、追踪标识、字段错误及并发信息。</summary>
     /// <param name="status">HTTP 状态码或记录的业务状态。</param>
@@ -129,9 +130,9 @@ internal static class ApiContract
     /// <param name="details">附加的结构化诊断信息。</param>
     /// <param name="currentVersion">服务端已知的最新版本，供客户端处理并发冲突。</param>
     /// <returns>尚未写入 HTTP 响应的问题模型。</returns>
-    public static ApiProblem Make(int status, string message, string? code = null, IDictionary<string, string[]>? errors = null, object? details = null, long? currentVersion = null)
+    public static ApiProblem Make(int status, string message, string? code = null, IDictionary<string, string[]>? errors = null, object? details = null, long? currentVersion = null, IDictionary<string, object?>? args = null)
         => new("about:blank", message, status, message, code ?? Code(status),
-            Activity.Current?.TraceId.ToString() ?? "unavailable", errors ?? new Dictionary<string, string[]>(), details, currentVersion);
+            Activity.Current?.TraceId.ToString() ?? "unavailable", errors ?? new Dictionary<string, string[]>(), details, currentVersion, args ?? new Dictionary<string, object?>());
     /// <summary>将 HTTP 状态码映射为稳定的客户端问题代码。</summary>
     /// <param name="status">HTTP 状态码或记录的业务状态。</param>
     /// <returns>程序可比较的稳定问题代码。</returns>

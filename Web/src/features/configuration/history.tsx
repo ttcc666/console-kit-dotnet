@@ -17,16 +17,17 @@ import { ApiError, asError } from '@/shared/api/client';
 import { queryParams } from '@/shared/api/contracts';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
+import { useWorkspace } from '@/shared/workspace-context';
 import type { RecordRow } from '@/shared/records/api';
 import { type ConfigHistoryItem, fetchConfigHistory, rollbackConfigVersion } from './api';
 
-const historyActions: Record<string, string> = {
-  baseline: '升级基线',
-  create: '创建',
-  created: '创建',
-  update: '修改',
-  updated: '修改',
-  rollback: '回滚',
+const historyActionKeys: Record<string, string> = {
+  baseline: 'configuration.history.baseline',
+  create: 'configuration.history.create',
+  created: 'configuration.history.create',
+  update: 'configuration.history.update',
+  updated: 'configuration.history.update',
+  rollback: 'configuration.history.rollback',
 };
 
 /**
@@ -47,6 +48,7 @@ export function ConfigHistory({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<{ item: ConfigHistoryItem; expected: number } | null>(null);
   const [pending, setPending] = useState(false);
@@ -89,12 +91,14 @@ export function ConfigHistory({
       setPage(1);
       refresh();
       onSaved();
-      setInfo('已回滚并保存为新版本 ' + next.version + '，原记录仍保留。');
+      setInfo(
+        `${t('configuration.history.rollbackSuccess')} ${next.version}. ${t('configuration.history.originalRetained')}`,
+      );
     } catch (cause: unknown) {
       if (cause instanceof ApiError && cause.status === 412) {
         setSelected(null);
         refresh();
-        setError('配置已被更新，请重新选择版本并核对后再回滚。');
+        setError(t('configuration.history.updatedConflict'));
       } else {
         setError(asError(cause).message);
       }
@@ -104,21 +108,37 @@ export function ConfigHistory({
   }
 
   return (
-    <AdminDialog title={'配置历史 · ' + (row.name || row.id)} busy={pending} wide onClose={onClose}>
+    <AdminDialog
+      title={`${t('configuration.history.title')} · ${row.name || row.id}`}
+      busy={pending}
+      wide
+      onClose={onClose}
+    >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {info && <StatusAlert>{info}</StatusAlert>}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="配置键或操作" />}
-        emptyText="暂无其他历史版本。"
+        toolbar={<PageSearch search={search} label={t('configuration.history.search')} />}
+        emptyText={t('configuration.history.empty')}
         resource={resource}
-        name="配置历史"
-        headers={['版本', '操作类型', '时间', '操作者', '来源版本', '操作']}
+        name={t('configuration.history.title')}
+        headers={[
+          t('configuration.common.version'),
+          t('configuration.history.actionType'),
+          t('configuration.common.time'),
+          t('configuration.history.actor'),
+          t('configuration.history.sourceVersion'),
+          t('configuration.common.actions'),
+        ]}
         rows={data?.items ?? []}
         render={(item) => [
           item.version,
-          item.version === data?.currentVersion ? '当前' : (historyActions[item.action] ?? item.action),
+          item.version === data?.currentVersion
+            ? t('configuration.history.current')
+            : historyActionKeys[item.action]
+              ? t(historyActionKeys[item.action])
+              : item.action,
           timestamp(item.at),
-          item.actor || '系统',
+          item.actor || t('configuration.history.system'),
           item.sourceVersion ?? '—',
           <RowActions name={String(item.version)}>
             <DropdownMenuItem
@@ -128,41 +148,43 @@ export function ConfigHistory({
                 if (data) setSelected({ item, expected: data.currentVersion });
               }}
             >
-              查看版本
+              {t('configuration.common.viewVersion')}
             </DropdownMenuItem>
           </RowActions>,
         ]}
       />
       {data && selected && (
         <div className="panel revision-panel">
-          <h3>版本 {selected.item.version}</h3>
+          <h3>
+            {t('configuration.common.version')} {selected.item.version}
+          </h3>
           <div className="diff">
             <div>
               <b>
                 {head?.version === selected.expected
-                  ? '当前版本 ' + head.version
-                  : '当前值（刷新列表以获取最新）'}
+                  ? `${t('configuration.history.currentVersion')} ${head.version}`
+                  : t('configuration.history.currentValueRefresh')}
               </b>
               <pre>{head?.version === selected.expected ? head.key + ' = ' + head.value : '—'}</pre>
             </div>
             <div>
-              <b>所选版本</b>
+              <b>{t('configuration.history.selectedVersion')}</b>
               <pre>{selected.item.key + ' = ' + selected.item.value}</pre>
             </div>
           </div>
           {editable && selected.item.version !== selected.expected && (
-            <p className="muted">回滚会发布为新版本，不会删除历史。</p>
+            <p className="muted">{t('configuration.templates.rollbackDescription')}</p>
           )}
           {editable && selected.item.version !== selected.expected ? (
             <ConfirmBar
-              title="确认回滚到此版本"
+              title={t('configuration.templates.confirmRollback')}
               busy={pending}
               confirm={rollback}
               close={() => setSelected(null)}
             />
           ) : (
             <Button type="button" variant="outline" onClick={() => setSelected(null)}>
-              收起
+              {t('configuration.common.close')}
             </Button>
           )}
         </div>

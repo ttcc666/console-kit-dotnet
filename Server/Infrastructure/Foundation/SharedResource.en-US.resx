@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="pdf.dictionary.title" xml:space="preserve"><value>Data dictionary</value></data>
+  <data name="pdf.dictionary.tenant" xml:space="preserve"><value>Tenant:</value></data>
+  <data name="pdf.dictionary.group" xml:space="preserve"><value>Group</value></data>
+  <data name="pdf.dictionary.key" xml:space="preserve"><value>Dictionary key</value></data>
+  <data name="pdf.dictionary.label" xml:space="preserve"><value>Display name</value></data>
+  <data name="pdf.dictionary.active" xml:space="preserve"><value>Active</value></data>
+  <data name="pdf.rows_limit" xml:space="preserve"><value>PDF exports support up to {0} rows. Export more rows as XLSX.</value></data>
+  <data name="pdf.renderer_unconfigured" xml:space="preserve"><value>The HTML to PDF renderer is not configured.</value></data>
+  <data name="pdf.renderer_busy" xml:space="preserve"><value>PDF rendering is busy. Try again later.</value></data>
+  <data name="pdf.renderer_unavailable" xml:space="preserve"><value>PDF rendering is temporarily unavailable.</value></data>
+  <data name="audit.csv.id" xml:space="preserve"><value>ID</value></data>
+  <data name="audit.csv.utc_time" xml:space="preserve"><value>UTC Time</value></data>
+  <data name="audit.csv.module" xml:space="preserve"><value>Module</value></data>
+  <data name="audit.csv.action" xml:space="preserve"><value>Action</value></data>
+  <data name="audit.csv.outcome" xml:space="preserve"><value>Outcome</value></data>
+  <data name="audit.csv.actor" xml:space="preserve"><value>Actor</value></data>
+  <data name="audit.csv.target" xml:space="preserve"><value>Target</value></data>
+  <data name="audit.csv.changes" xml:space="preserve"><value>Changes</value></data>
+  <data name="transfer.provider.dictionary" xml:space="preserve"><value>Data dictionary</value></data>
+  <data name="transfer.provider.localization" xml:space="preserve"><value>Localization overrides</value></data>
+  <data name="transfer.dictionary.group" xml:space="preserve"><value>Group</value></data>
+  <data name="transfer.dictionary.key" xml:space="preserve"><value>Key</value></data>
+  <data name="transfer.dictionary.label" xml:space="preserve"><value>Label</value></data>
+  <data name="transfer.dictionary.active" xml:space="preserve"><value>Active</value></data>
+  <data name="transfer.localization.locale" xml:space="preserve"><value>Locale</value></data>
+  <data name="transfer.localization.key" xml:space="preserve"><value>Message key</value></data>
+  <data name="transfer.localization.value" xml:space="preserve"><value>Value</value></data>
+  <data name="transfer.errors.row" xml:space="preserve"><value>Row</value></data>
+  <data name="transfer.errors.error" xml:space="preserve"><value>Error</value></data>
+  <data name="transfer.error.ambiguous_quote" xml:space="preserve"><value>Ambiguous leading apostrophe from a legacy or external CSV. Check the option to preserve literal quotes and re-preview, or export again from the source system.</value></data>
+  <data name="transfer.error.invalid_workbook" xml:space="preserve"><value>Could not read the file. Verify the headers, encoding, and format. XLSX files must not contain formulas, macros, or external relationships.</value></data>
+  <data name="transfer.error.row_range" xml:space="preserve"><value>The file must contain 1–{0} data rows.</value></data>
+  <data name="transfer.error.column_mismatch" xml:space="preserve"><value>The column count does not match the header.</value></data>
+  <data name="transfer.error.duplicate_key" xml:space="preserve"><value>Duplicate key found in file.</value></data>
+  <data name="transfer.error.already_exists" xml:space="preserve"><value>Record already exists. Enable updating existing entries and re-preview to overwrite.</value></data>
+  <data name="transfer.error.payload_too_large" xml:space="preserve"><value>Normalized batch exceeds 1 MiB. Split the file into smaller batches.</value></data>
+  <data name="transfer.error.stale_row" xml:space="preserve"><value>The record changed after preflight. Re-preview before committing.</value></data>
+  <data name="transfer.error.dict_group" xml:space="preserve"><value>Group must be 1–50 characters with no control characters.</value></data>
+  <data name="transfer.error.dict_key" xml:space="preserve"><value>Key must be 1–60 letters, digits, hyphens, or underscores.</value></data>
+  <data name="transfer.error.dict_label" xml:space="preserve"><value>Label must be 1–120 characters with no control characters.</value></data>
+  <data name="transfer.error.dict_active" xml:space="preserve"><value>Active must be true, false, 1, or 0.</value></data>
+  <data name="transfer.error.override_locale" xml:space="preserve"><value>This language is not supported.</value></data>
+  <data name="transfer.error.override_key" xml:space="preserve"><value>Message key must start with a letter and use up to 100 letters, digits, dots, underscores, or hyphens.</value></data>
+  <data name="transfer.error.override_value" xml:space="preserve"><value>Translation value must be 1–200 valid characters.</value></data>
+  <data name="transfer.error.override_limit" xml:space="preserve"><value>This tenant has reached its localization override limit.</value></data>
+  <data name="jobs.summary.body" xml:space="preserve"><value>Current tenant: {0} active members, {1} roles, {2} enabled jobs.</value></data>
+  <data name="jobs.alert.inbox_title" xml:space="preserve"><value>Scheduled job failed</value></data>
+  <data name="jobs.alert.inbox_body" xml:space="preserve"><value>{0}
+Job ID: {1}
+Run ID: {2}
+Time ({3}): {4}</value></data>
+  <data name="jobs.alert.email_subject" xml:space="preserve"><value>Scheduled job failure alert ({0})</value></data>
+  <data name="jobs.alert.email_body" xml:space="preserve"><value>Tenant: {0}
+Job ID: {1}
+Run ID: {2}
+Time ({3}): {4}
+Reason: {5}</value></data>
+  <data name="jobs.error.unsupported_task_type" xml:space="preserve"><value>Unsupported task type. Update the job configuration.</value></data>
+  <data name="jobs.error.recipient_unavailable" xml:space="preserve"><value>Recipient is unavailable or inactive. Update the job recipient and retry.</value></data>
+  <data name="jobs.error.execution_uncommitted" xml:space="preserve"><value>Execution did not commit. Check server logs and retry.</value></data>
+  <data name="auth.reset_email.subject" xml:space="preserve"><value>Console Kit password reset</value></data>
+</root>

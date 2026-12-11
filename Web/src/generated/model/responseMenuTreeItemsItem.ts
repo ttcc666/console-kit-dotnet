@@ -1,6 +1,7 @@
 /**
  * Generated from ASP.NET Core OpenAPI by Orval. Do not edit.
  */
+import type { ResponseMenuTreeItemsItemLabels } from './responseMenuTreeItemsItemLabels';
 
 export type ResponseMenuTreeItemsItem = {
   /** @nullable */
@@ -15,6 +16,8 @@ export type ResponseMenuTreeItemsItem = {
   label: string;
   /** @nullable */
   labelKey?: string | null;
+  /** @nullable */
+  labels?: ResponseMenuTreeItemsItemLabels;
   order: number;
   /** @nullable */
   parentId: string | null;

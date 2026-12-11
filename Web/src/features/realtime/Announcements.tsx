@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, Trash2 } from 'lucide-react';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 import { fetchAnnouncements, removeAnnouncement, saveAnnouncement, type Announcement } from './api';
 
 type AnnouncementDraft = { id?: string; title?: string; body?: string };
@@ -35,6 +36,7 @@ export function Announcements({
   revision: number;
   changed?: () => void;
 }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const tenant = tenantFromBase(base);
   const [page, setPage] = useState(1);
@@ -63,7 +65,7 @@ export function Announcements({
       resource.reload();
       changed?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '操作失败。');
+      setError(err instanceof Error ? err.message : t('realtime.operation_failed'));
     } finally {
       setPending(false);
     }
@@ -83,8 +85,8 @@ export function Announcements({
 
   return (
     <Panel
-      title="公告"
-      description="同一租户内共享；实时连接正常时，新公告会自动刷新。"
+      title={t('realtime.announcements')}
+      description={t('realtime.announcements_description')}
       action={
         can('publish') &&
         canPublish && (
@@ -98,45 +100,47 @@ export function Announcements({
             }}
           >
             <Plus />
-            发布公告
+            {t('realtime.publish_announcement')}
           </Button>
         )
       }
     >
       {error && !editing && <ErrorAlert>{error}</ErrorAlert>}
-      {can('publish') && !canPublish && resource.data && <p className="note">当前配置禁止发布新公告。</p>}
+      {can('publish') && !canPublish && resource.data && (
+        <p className="note">{t('realtime.publish_disabled')}</p>
+      )}
       {detail && (
-        <AdminDialog title="查看公告" onClose={() => setDetail(null)}>
+        <AdminDialog title={t('realtime.view_announcement')} onClose={() => setDetail(null)}>
           <Details
             items={[
-              ['标题', detail.title],
-              ['作者', detail.author],
-              ['发布日期', timestamp(detail.at)],
-              ['正文', detail.body],
+              [t('realtime.title'), detail.title],
+              [t('realtime.author'), detail.author],
+              [t('realtime.published_at'), timestamp(detail.at)],
+              [t('realtime.content'), detail.body],
             ]}
           />
         </AdminDialog>
       )}
       {editing && can(editing.id ? 'edit' : 'publish') && (
         <AdminDialog
-          title={editing.id ? '编辑公告' : '发布公告'}
+          title={editing.id ? t('realtime.edit_announcement') : t('realtime.publish_announcement')}
           busy={pending}
           onClose={() => setEditing(null)}
         >
           <form key={editing.id || 'new'} onSubmit={publish}>
             {error && <ErrorAlert>{error}</ErrorAlert>}
             <Label>
-              标题
+              {t('realtime.title')}
               <Input required name="title" maxLength={120} defaultValue={editing.title} />
             </Label>
             <Label>
-              正文
+              {t('realtime.content')}
               <Textarea required name="body" rows={6} maxLength={5000} defaultValue={editing.body} />
             </Label>
             <div className="actions">
-              <Button disabled={pending}>{editing.id ? '保存' : '发布'}</Button>
+              <Button disabled={pending}>{editing.id ? t('realtime.save') : t('realtime.publish')}</Button>
               <Button type="button" variant="outline" onClick={() => setEditing(null)} disabled={pending}>
-                取消
+                {t('realtime.cancel')}
               </Button>
             </div>
           </form>
@@ -144,24 +148,24 @@ export function Announcements({
       )}
       {remove && can('delete') && (
         <ConfirmBar
-          title={`删除公告「${remove.title}」？`}
+          title={t('realtime.delete_announcement', { title: remove.title })}
           busy={pending}
           close={() => setRemove(null)}
           confirm={() => commit(() => removeAnnouncement(base, remove.id))}
         />
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="公告标题或正文" />}
-        emptyText="当前没有公告。"
+        toolbar={<PageSearch search={search} label={t('realtime.search_announcement')} />}
+        emptyText={t('realtime.no_announcements')}
         resource={resource}
-        name="公告"
-        headers={['标题', '发布时间', '操作']}
+        name={t('realtime.announcements')}
+        headers={[t('realtime.title'), t('realtime.published_at'), t('realtime.actions')]}
         rows={items}
         render={(row) => [
           row.title,
           timestamp(row.at),
           <RowActions name={row.title}>
-            <DropdownMenuItem onSelect={() => setDetail(row)}>查看</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetail(row)}>{t('realtime.view')}</DropdownMenuItem>
             {editable && can('edit') && (
               <DropdownMenuItem
                 onSelect={() => {
@@ -169,9 +173,9 @@ export function Announcements({
                   setRemove(null);
                   setEditing(row);
                 }}
-                aria-label={'编辑公告 ' + row.title}
+                aria-label={t('realtime.edit_announcement', { title: row.title })}
               >
-                编辑
+                {t('realtime.edit')}
               </DropdownMenuItem>
             )}
             {editable && can('delete') && (
@@ -181,10 +185,10 @@ export function Announcements({
                   setEditing(null);
                   setRemove(row);
                 }}
-                aria-label={'删除公告 ' + row.title}
+                aria-label={t('realtime.delete_announcement', { title: row.title })}
               >
                 <Trash2 />
-                删除
+                {t('realtime.delete')}
               </DropdownMenuItem>
             )}
           </RowActions>,

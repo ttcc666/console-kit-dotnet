@@ -5,6 +5,7 @@ import { Pager, PageSearch, Panel, RecordsTable, RowActions, usePageSearch } fro
 import { ErrorAlert, FieldOption, FieldSelect, StatusAlert } from '@/components/console-fields';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useWorkspace } from '@/shared/workspace-context';
 import { Badge } from '@/components/ui/badge';
 import {
   fetchRegions,
@@ -14,9 +15,8 @@ import {
   type RegionUpdateInput,
 } from './api';
 
-const levelLabels: Record<number, string> = { 1: '省/直辖市', 2: '市', 3: '区/县' };
-
 export default function RegionsPage() {
+  const { t } = useWorkspace();
   const [page, setPage] = useState(1);
   const [level, setLevel] = useState('');
   const [hotOnly, setHotOnly] = useState(false);
@@ -43,10 +43,10 @@ export default function RegionsPage() {
     setNotice('');
     try {
       await patchRegion(code, patch);
-      setNotice('地区状态已更新。');
+      setNotice(t('configuration.regions.statusUpdated'));
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '更新失败。');
+      setError(e instanceof Error ? e.message : t('configuration.common.updateFailed'));
     } finally {
       setBusy(false);
     }
@@ -58,11 +58,13 @@ export default function RegionsPage() {
     setNotice('');
     try {
       const res = await syncAllRegions();
-      setNotice(`已同步全国行政区划数据 ${res.synced} 条（来源：${res.source}）。`);
+      setNotice(
+        `${t('configuration.regions.syncedPrefix')} ${res.synced} ${t('configuration.regions.recordsSuffix')} ${res.source}).`,
+      );
       setPage(1);
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '同步失败。');
+      setError(e instanceof Error ? e.message : t('configuration.regions.syncFailed'));
     } finally {
       setBusy(false);
     }
@@ -70,18 +72,18 @@ export default function RegionsPage() {
 
   return (
     <Panel
-      title="地区管理"
-      description="管理全国行政区划地区数据，支持启停、设置热门地区及一键同步。"
+      title={t('configuration.regions.title')}
+      description={t('configuration.regions.description')}
       action={
         <Button type="button" disabled={busy} onClick={syncAll}>
-          一键同步全国行政区划
+          {t('configuration.regions.syncNational')}
         </Button>
       }
     >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {notice && <StatusAlert>{notice}</StatusAlert>}
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <PageSearch search={search} label="地区名称或区划代码" />
+        <PageSearch search={search} label={t('configuration.regions.search')} />
         <FieldSelect
           value={level}
           onChange={(e) => {
@@ -90,10 +92,10 @@ export default function RegionsPage() {
             setPage(1);
           }}
         >
-          <FieldOption value="">全部层级</FieldOption>
-          <FieldOption value="1">省/直辖市</FieldOption>
-          <FieldOption value="2">市</FieldOption>
-          <FieldOption value="3">区/县</FieldOption>
+          <FieldOption value="">{t('configuration.regions.allLevels')}</FieldOption>
+          <FieldOption value="1">{t('configuration.regions.province')}</FieldOption>
+          <FieldOption value="2">{t('configuration.regions.city')}</FieldOption>
+          <FieldOption value="3">{t('configuration.regions.district')}</FieldOption>
         </FieldSelect>
         <Button
           type="button"
@@ -103,7 +105,7 @@ export default function RegionsPage() {
             setPage(1);
           }}
         >
-          {hotOnly ? '仅看热门地区' : '筛选热门地区'}
+          {hotOnly ? t('configuration.regions.hotOnly') : t('configuration.regions.filterPopular')}
         </Button>
         {parentCode !== null && (
           <Button
@@ -114,23 +116,39 @@ export default function RegionsPage() {
               setPage(1);
             }}
           >
-            返回全部地区
+            {t('configuration.regions.allRegions')}
           </Button>
         )}
       </div>
       <RecordsTable
         resource={resource}
-        name="地区"
-        emptyText="暂无地区数据，请点击右上角「一键同步全国行政区划」。"
-        headers={['区划代码', '名称', '层级', '上级代码', '热门', '状态', '操作']}
+        name={t('configuration.regions.title')}
+        emptyText={t('configuration.regions.empty')}
+        headers={[
+          t('configuration.regions.areaCode'),
+          t('configuration.common.name'),
+          t('configuration.regions.level'),
+          t('configuration.regions.parentCode'),
+          t('configuration.regions.popular'),
+          t('configuration.common.status'),
+          t('configuration.common.actions'),
+        ]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           row.code,
           row.name,
-          levelLabels[row.level] ?? `${row.level} 级`,
+          {
+            1: t('configuration.regions.province'),
+            2: t('configuration.regions.city'),
+            3: t('configuration.regions.district'),
+          }[row.level] ?? `${row.level}`,
           row.parentCode || '—',
-          <Badge variant={row.hot ? 'default' : 'outline'}>{row.hot ? '热门' : '普通'}</Badge>,
-          <Badge variant="outline">{row.enabled ? '已启用' : '已停用'}</Badge>,
+          <Badge variant={row.hot ? 'default' : 'outline'}>
+            {row.hot ? t('configuration.regions.popular') : t('configuration.regions.standard')}
+          </Badge>,
+          <Badge variant="outline">
+            {row.enabled ? t('configuration.common.enabled') : t('configuration.common.disabled')}
+          </Badge>,
           <RowActions name={row.name}>
             {row.level < 3 && (
               <DropdownMenuItem
@@ -140,17 +158,17 @@ export default function RegionsPage() {
                   setPage(1);
                 }}
               >
-                查看下级地区
+                {t('configuration.regions.viewChildren')}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
               disabled={busy}
               onSelect={() => toggleRegion(row.code, { enabled: !row.enabled })}
             >
-              {row.enabled ? '禁用地区' : '启用地区'}
+              {row.enabled ? t('configuration.regions.disable') : t('configuration.regions.enable')}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={busy} onSelect={() => toggleRegion(row.code, { hot: !row.hot })}>
-              {row.hot ? '取消热门' : '设为热门'}
+              {row.hot ? t('configuration.regions.removePopular') : t('configuration.regions.markPopular')}
             </DropdownMenuItem>
           </RowActions>,
         ]}

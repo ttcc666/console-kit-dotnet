@@ -1,9 +1,11 @@
 /**
  * Generated from ASP.NET Core OpenAPI by Orval. Do not edit.
  */
+import type { ResponseApiProblemArgs } from './responseApiProblemArgs';
 import type { ResponseApiProblemErrors } from './responseApiProblemErrors';
 
 export interface ResponseApiProblem {
+  args: ResponseApiProblemArgs;
   code: string;
   /** @nullable */
   currentVersion: number | null;

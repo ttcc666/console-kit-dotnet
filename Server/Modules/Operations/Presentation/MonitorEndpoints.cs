@@ -22,7 +22,7 @@ static class MonitorEndpoints
             h.Response.Headers.CacheControl = "no-store";
             var snapshot = sampler.Latest;
             return snapshot is null
-                ? ApiContract.Error(503, "监控仍在初始化，请稍后刷新。")
+                ? ApiContract.Error(503, "监控仍在初始化，请稍后刷新。", "operations.monitor_initializing")
                 : Results.Ok(new
                 {
                     snapshot.SampledAt,

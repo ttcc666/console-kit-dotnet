@@ -16,11 +16,13 @@ import {
 } from '@/components/ui/sidebar'
 import { type Team } from './types'
 import { useDirection } from '@/context/direction-provider'
+import type { WorkspaceValue } from '@/shared/workspace-context'
 
 type TeamSwitcherProps = {
   teams: Team[]
   activeId: string
   onSelect: (id: string) => void
+  t: WorkspaceValue['t']
 }
 
 // Keep the upstream team switcher UI, but only accept tenants authorised by the API.
@@ -32,11 +34,11 @@ type TeamSwitcherProps = {
  * @param props.onSelect - 提交所选工作区 ID 的回调。
  * @returns 以 SidebarMenu 为根的界面节点。
  */
-export function TeamSwitcher({ teams, activeId, onSelect }: TeamSwitcherProps) {
+export function TeamSwitcher({ teams, activeId, onSelect, t }: TeamSwitcherProps) {
   const { isMobile, setOpenMobile } = useSidebar()
   const { dir } = useDirection()
   const activeTeam = teams.find((team) => team.id === activeId) ?? {
-    id: '', name: 'Console Kit', logo: PanelsTopLeft, plan: '工作空间',
+    id: '', name: 'Console Kit', logo: PanelsTopLeft, plan: t('shell.workspace'),
   }
   /**
    * 关闭移动端侧栏，再将工作区 ID 交给选择回调。
@@ -51,7 +53,7 @@ export function TeamSwitcher({ teams, activeId, onSelect }: TeamSwitcherProps) {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size='lg'
-              aria-label='切换租户'
+              aria-label={t('shell.switch_tenant')}
               className='data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground'
             >
               <div className='flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground'>
@@ -73,7 +75,7 @@ export function TeamSwitcher({ teams, activeId, onSelect }: TeamSwitcherProps) {
             sideOffset={4}
           >
             <DropdownMenuLabel className='text-xs text-muted-foreground'>
-              可访问的租户
+              {t('shell.available_tenants')}
             </DropdownMenuLabel>
             {teams.map((team) => (
               <DropdownMenuItem
@@ -92,7 +94,7 @@ export function TeamSwitcher({ teams, activeId, onSelect }: TeamSwitcherProps) {
               <div className='flex size-6 items-center justify-center rounded-md border bg-background'>
                 <PanelsTopLeft className='size-4' />
               </div>
-              <div className='font-medium text-muted-foreground'>返回工作空间</div>
+              <div className='font-medium text-muted-foreground'>{t('shell.return_workspace')}</div>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

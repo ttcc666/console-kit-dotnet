@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ConsoleKit.Infrastructure.Foundation;
 using static ConsoleKit.Infrastructure.Persistence.Store;
 
 namespace ConsoleKit.Files;
@@ -50,11 +51,12 @@ static partial class TransferCenter {
     /// <summary>构造携带调用方错误说明的无效请求响应。</summary>
     /// <param name="message">返回给调用方的错误说明。</param>
     /// <returns>HTTP 400 错误结果。</returns>
-    static IResult Bad(string message)=>ApiContract.Error(400,message);
+    static IResult Bad(string message,string? code=null,IDictionary<string,object?>? args=null)=>ApiContract.Error(400,message,code,args:args);
     /// <summary>构造导入冲突响应。</summary>
     /// <param name="message">返回给调用方的错误说明。</param>
+    /// <param name="code">稳定的业务错误码。</param>
     /// <returns>携带业务原因的 HTTP 409。</returns>
-    static IResult Conflict(string message)=>ApiContract.Error(409,message);
+    static IResult Conflict(string message,string? code=null)=>ApiContract.Error(409,message,code);
 
 
 
@@ -75,10 +77,11 @@ static partial class TransferCenter {
         var max=MaxRows(store);var fileLimit=MaxFile(store);
         var form=await UploadForm.Read(h,fileLimit,h.RequestAborted);
         if(form is null)return UploadForm.Invalid(fileLimit);
+        var uiLocale=CultureInfo.CurrentUICulture.Name;
         var file=form.Files[0];
         var filename=CleanName(file.FileName);
         string ext=Path.GetExtension(filename).ToLowerInvariant();
-        if(ext is not (".csv" or ".xlsx"))return Bad("只接受 CSV 或 XLSX 文件。");
+        if(ext is not (".csv" or ".xlsx"))return Bad("只接受 CSV 或 XLSX 文件。","files.invalid_transfer_format");
         string sourceHash;
         await using(var source=file.OpenReadStream())
             sourceHash=Convert.ToHexString(await SHA256.HashDataAsync(source,h.RequestAborted));
@@ -86,25 +89,25 @@ static partial class TransferCenter {
         var errors=new List<RowError>();
         try{
             await using var stream=file.OpenReadStream();
-            rows=(ext==".csv"?TransferFileCodec.ReadCsv(stream,p.Columns):ReadXlsx(stream,p,max)).Take(max+1).ToList();
+            rows=(ext==".csv"?TransferFileCodec.ReadCsv(stream,p.Columns,p.AcceptedHeaders()):ReadXlsx(stream,p,max)).Take(max+1).ToList();
             // 旧 CSV 的前导单引号可能是原文，也可能来自公式转义；存在歧义时让操作者确认。
             if(form["literalQuotes"]!="on")
                 foreach(var row in rows.Where(row=>row.AmbiguousQuote))
-                    errors.Add(new(row.Line,"旧版或外部 CSV 含义不明确的前导单引号。请勾选保留原始单引号并重新预检，或从源系统重新导出。"));
+                    errors.Add(new(row.Line,SharedResource.Get(uiLocale,"transfer.error.ambiguous_quote")));
         }catch(Exception e)when(e is not (OperationCanceledException or OutOfMemoryException or StackOverflowException)){
             h.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ConsoleKit.TransferCenter")
                 .LogWarning("Transfer preflight rejected an invalid workbook ({FailureType})",e.GetType().Name);
-            errors.Add(new(1,"无法读取文件，请检查表头、编码和格式。XLSX 不得含公式、宏或外部关系。"));
+            errors.Add(new(1,SharedResource.Get(uiLocale,"transfer.error.invalid_workbook")));
         }
-        if(errors.Count==0&&(rows.Count==0||rows.Count>max))errors.Add(new(0,$"数据应包含 1–{max} 行。"));
+        if(errors.Count==0&&(rows.Count==0||rows.Count>max))errors.Add(new(0,SharedResource.Get(uiLocale,"transfer.error.row_range",max)));
         return EndpointTransactions.With(h,tenant,(c,tx,a)=> {
             if(!a.Can(p.Permission,true))return Deny();
             var normalized=new List<NormalRow>();
             var duplicates=new HashSet<string>(StringComparer.Ordinal);
             if(errors.Count==0)foreach(var source in rows){
                 NormalRow? record=null;
-                var error=source.Cells.Length==p.Columns.Length?p.Normalize(source,out record):"列数与表头不符。";
-                if(error is null&&!duplicates.Add(record!.Key))error="文件中存在相同的键。";
+                var error=source.Cells.Length==p.Columns.Length?p.Normalize(source,uiLocale,out record):SharedResource.Get(uiLocale,"transfer.error.column_mismatch");
+                if(error is null&&!duplicates.Add(record!.Key))error=SharedResource.Get(uiLocale,"transfer.error.duplicate_key");
                 if(error is null)normalized.Add(record!);else errors.Add(new(source.Line,error));
             }
             var existing=p.Current(c,tx,tenant,normalized.Select(x=>x.Key));
@@ -113,14 +116,14 @@ static partial class TransferCenter {
                 var row=normalized[i];
                 if(existing.TryGetValue(row.Key,out var previous)){
                     update++;
-                    if(!replace)errors.Add(new(row.Line,"数据已经存在。如需覆盖请明确启用覆盖并重新预检。"));
+                    if(!replace)errors.Add(new(row.Line,SharedResource.Get(uiLocale,"transfer.error.already_exists")));
                     normalized[i]=row with{Baseline=previous.fingerprint};
                 }else create++;
             }
-            if(p.CapacityError(c,tx,tenant,create) is {} capacityError)errors.Add(new(0,capacityError));
+            if(p.CapacityError(c,tx,tenant,create,uiLocale) is {} capacityError)errors.Add(new(0,capacityError.Message));
             var now=Now();
             var payload=JsonSerializer.Serialize(normalized,Json);
-            if(Encoding.UTF8.GetByteCount(payload)>1024*1024)errors.Add(new(0,"标准化后的批次超过 1 MiB，请拆分文件。"));
+            if(Encoding.UTF8.GetByteCount(payload)>1024*1024)errors.Add(new(0,SharedResource.Get(uiLocale,"transfer.error.payload_too_large")));
             var failureJson=JsonSerializer.Serialize(errors.OrderBy(x=>x.Row),Json);
             var fingerprint=Digest(p.Key+"\n"+replace+"\n"+filename+"\n"+sourceHash+"\n"+payload+"\n"+failureJson);
             var orm=Orm(c,tx);
@@ -130,7 +133,7 @@ static partial class TransferCenter {
             var existingBatch=TransferRepository.MatchingPreview(orm,tenant,actor,p.Key,fingerprint,expiry);
             if(existingBatch is not null)return Results.Ok(Batch(existingBatch));
             var (pending,history)=TransferRepository.PruneAndCount(orm,tenant,actor,expiry,pruneBefore);
-            if(pending>=20||history>=200)return ApiContract.Error(429,"当前账号的导入批次达到上限。取消待提交批次后可释放待处理空间；历史批次保留 30 天。");
+            if(pending>=20||history>=200)return ApiContract.Error(429,"当前账号的导入批次达到上限。取消待提交批次后可释放待处理空间；历史批次保留 30 天。","files.transfer_batch_limit_reached");
             var id=ids.Next();var state=errors.Count==0?"ready":"invalid";
             var batch=new TransferBatch{id=id,tenant=tenant,actor=actor,provider=p.Key,filename=filename,status=state,
                 fingerprint=fingerprint,normalized=state=="ready"?payload:"",errors=failureJson,row_count=Math.Min(rows.Count,max+1),
@@ -197,7 +200,8 @@ static partial class TransferCenter {
             if(ApiContract.ValidatePage(query) is { } invalid)return invalid;
             var rows=TransferRepository.List(c,tx,tenant,a.User,allowed.Select(p=>p.Key).ToArray(),query);
             var preview=a.ForOperation("previewTransfer");
-            var providers=allowed.Select(p=>new{key=p.Key,label=p.Label,columns=p.Columns,canImport=preview.Can(p.Permission,true)});
+            var uiLocale=CultureInfo.CurrentUICulture.Name;
+            var providers=allowed.Select(p=>new{key=p.Key,label=p.LocalizedLabel(uiLocale),columns=p.LocalizedColumns(uiLocale),canImport=preview.Can(p.Permission,true)});
             return ApiContract.Page(rows.Select(r=>Batch(r,false)),query,new{providers,maxFileBytes=MaxFile(store),maxRows=MaxRows(store)});
     }
     /// <summary>检查资源和格式以及当前成员读权限后导出数据。</summary>
@@ -214,7 +218,7 @@ static partial class TransferCenter {
     {
             var p=Provider(provider);if(p is null||format is not ("csv" or "xlsx"))return Results.NotFound();
             if(!a.Can(p.Permission))return Deny();
-            return p.Export(c,tx,tenant,format,MaxRows(store));
+            return p.Export(c,tx,tenant,format,MaxRows(store),CultureInfo.CurrentUICulture.Name);
     }
     /// <summary>查询属于当前操作者的预检批次详情。</summary>
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
@@ -243,7 +247,8 @@ static partial class TransferCenter {
     {
             var row=TransferRepository.Find(c,tx,tenant,a.User,id);
             if(row is null||!a.Can(Provider(row.provider)!.Permission))return Results.NotFound();
-            return Results.File(TransferFileCodec.Csv(["Row","Error"],Errors(row).Select(e=>new[]{e.Row.ToString(CultureInfo.InvariantCulture),e.Error}),transfer:false),"text/csv; charset=utf-8","transfer-errors.csv");
+            var uiLocale=CultureInfo.CurrentUICulture.Name;
+            return Results.File(TransferFileCodec.Csv([SharedResource.Get(uiLocale,"transfer.errors.row"),SharedResource.Get(uiLocale,"transfer.errors.error")],Errors(row).Select(e=>new[]{e.Row.ToString(CultureInfo.InvariantCulture),e.Error}),transfer:false),"text/csv; charset=utf-8","transfer-errors.csv");
     }
     /// <summary>在事务中取消当前操作者可访问的待提交批次。</summary>
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
@@ -258,7 +263,7 @@ static partial class TransferCenter {
     {
             var row=TransferRepository.Find(c,tx,tenant,a.User,id);if(row is null)return Results.NotFound();
             if(!a.Can(Provider(row.provider)!.Permission,true))return Deny();
-            if(row.status=="committed")return Conflict("已提交的批次不能取消。");
+            if(row.status=="committed")return Conflict("已提交的批次不能取消。","files.transfer_committed_cannot_cancel");
             if(row.status!="cancelled"){
                 TransferRepository.Finish(c,tx!,tenant,row,"cancelled");
                 Audit(c,tx,tenant,a.User,"transfer.cancel",id);
@@ -277,17 +282,18 @@ static partial class TransferCenter {
     /// <returns>提交后的批次状态和统计；预检失效或数据已变化时返回对应错误。</returns>
     internal static IResult CommitBatch(Store store,DbConnection c,DbTransaction? tx,ConsoleKit.Tenancy.Access a,HttpContext h,string tenant,string id,SnowflakeId ids)
     {
+            var uiLocale=CultureInfo.CurrentUICulture.Name;
             var row=TransferRepository.Find(c,tx,tenant,a.User,id);if(row is null)return Results.NotFound();
             var provider=Provider(row.provider)!;
             if(!a.Can(provider.Permission,true))return Deny();
             if(row.status=="committed")return Results.Ok(Batch(row));
-            if(Status(row)!="ready")return Conflict("此批次不可提交，请重新预检。");
+            if(Status(row)!="ready")return Conflict("此批次不可提交，请重新预检。","files.transfer_not_ready");
             var normalized=JsonSerializer.Deserialize<List<NormalRow>>(row.normalized,Json)??[];
             var current=provider.Current(c,tx,tenant,normalized.Select(x=>x.Key));
             var stale=normalized.Where(x=>x.Baseline!=current.GetValueOrDefault(x.Key)?.fingerprint)
-                .Select(x=>new RowError(x.Line,"该数据在预检后已发生变化，请重新预检。")).ToArray();
-            if(stale.Length>0)return ApiContract.Error(409,"预检后数据已变化，此批次未写入。",details:stale.Take(30));
-            if(provider.CapacityError(c,tx,tenant,row.create_count) is {} capacityError)return Conflict(capacityError);
+                .Select(x=>new RowError(x.Line,SharedResource.Get(uiLocale,"transfer.error.stale_row"))).ToArray();
+            if(stale.Length>0)return ApiContract.Error(409,"预检后数据已变化，此批次未写入。","files.transfer_stale_rows",details:stale.Take(30));
+            if(provider.CapacityError(c,tx,tenant,row.create_count,uiLocale) is {} capacityError)return Conflict(capacityError.Message,capacityError.Code);
             provider.Commit(c,tx!,tenant,a.User,normalized,current,ids,h.RequestAborted);
             TransferRepository.Finish(c,tx!,tenant,row,"committed");
             Audit(c,tx,tenant,a.User,"transfer.commit",$"{provider.Key}:{id}");

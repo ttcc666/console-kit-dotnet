@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { pageSchema, type PageParams } from '@/shared/api/contracts';
 import { ApiError } from '@/shared/api/client';
+import { translateApiError } from '@/shared/i18n';
 import {
   createConfig,
   createDictionary,
@@ -38,6 +39,11 @@ export const recordOptionsSchema = z.object({
         parentId: z.string().nullable(),
         kind: z.string(),
         enabled: z.boolean(),
+        labelKey: z.string().nullable().optional(),
+        labels: z.record(z.string(), z.string()).nullable().optional(),
+        menuName: z.string().nullable().optional(),
+        menuLabelKey: z.string().nullable().optional(),
+        menuLabels: z.record(z.string(), z.string()).nullable().optional(),
       }),
     )
     .optional(),
@@ -89,7 +95,7 @@ const operations = {
 
 export function recordListPath(base: string, key: string, query: RecordQuery) {
   const operation = operations[key as keyof typeof operations]?.list;
-  if (!operation) throw new ApiError('不存在此列表。', 0);
+  if (!operation) throw new ApiError(translateApiError('record_list_not_found', 0), 0);
   return operationPath(operation, { tenant: tenantFromBase(base) }, query);
 }
 
@@ -100,7 +106,7 @@ export async function fetchRecordPage(
   signal?: AbortSignal,
 ): Promise<RecordPageData> {
   const entry = operations[key as keyof typeof operations];
-  if (!entry) throw new ApiError('不存在此列表。', 0);
+  if (!entry) throw new ApiError(translateApiError('record_list_not_found', 0), 0);
   return recordPageSchema.parse(await entry.load(tenantFromBase(base), query, { signal }));
 }
 
@@ -116,24 +122,24 @@ export async function fetchRecordEditOptions(
   signal?: AbortSignal,
 ): Promise<RecordOptions> {
   const entry = operations[key as keyof typeof operations];
-  if (!entry || !('editOptions' in entry)) throw new ApiError('此资源不支持编辑选项。', 0);
+  if (!entry || !('editOptions' in entry))
+    throw new ApiError(translateApiError('record_edit_options_unsupported', 0), 0);
   return recordOptionsSchema.parse(await entry.editOptions(tenantFromBase(base), { signal }));
 }
 
-const draftSchema = z.looseObject({
-  id: z.string().min(1),
-  name: z.string().trim().min(1, '请输入名称。'),
-  editVersion: z.number().int().nonnegative().optional(),
-});
-
 export function saveRecord(base: string, key: string, editor: RecordDraft) {
+  const draftSchema = z.looseObject({
+    id: z.string().min(1),
+    name: z.string().trim().min(1, translateApiError('record_name_required', 400)),
+    editVersion: z.number().int().nonnegative().optional(),
+  });
   const checked = draftSchema.safeParse(editor);
   if (!checked.success) {
     const problem = z.flattenError(checked.error);
     const errors: Record<string, string[]> = Object.fromEntries(
       Object.entries(problem.fieldErrors).flatMap(([field, value]) => (value ? [[field, value]] : [])),
     );
-    throw new ApiError(checked.error.issues[0]?.message ?? '请检查表单。', 400, {
+    throw new ApiError(checked.error.issues[0]?.message ?? translateApiError('invalid_form', 400), 400, {
       code: 'invalid_form',
       errors,
     });
@@ -143,17 +149,25 @@ export function saveRecord(base: string, key: string, editor: RecordDraft) {
   const ops = operations[key as keyof typeof operations];
   if (id === 'new') {
     const create = ops && 'create' in ops && ops.create;
-    if (!create) throw new ApiError('此资源不能直接创建。', 0);
+    if (!create) throw new ApiError(translateApiError('record_create_unsupported', 0), 0);
     return create(tenant, payload);
   }
   const update = ops && 'update' in ops && ops.update;
-  if (editVersion == null) throw new ApiError('此记录缺少版本，请刷新后重试。', 428);
-  if (!update) throw new ApiError('此资源不能直接编辑。', 0);
+  if (editVersion == null)
+    throw new ApiError(translateApiError('edit_version_required', 428), 428, {
+      code: 'edit_version_required',
+    });
+  if (!update) throw new ApiError(translateApiError('record_update_unsupported', 0), 0);
   return update(tenant, id, { ...payload, editVersion });
 }
 
 export const onOff = (value: unknown) => (value ? '启用' : '停用');
-export const showTime = (value: unknown) => (value ? new Date(Number(value) * 1000).toLocaleString() : '—');
+export const showTime = (value: unknown, locale = document.documentElement.lang || 'zh-CN') =>
+  value
+    ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
+        new Date(Number(value) * 1000),
+      )
+    : '—';
 export const splitIds = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 export const readGrants = splitIds;

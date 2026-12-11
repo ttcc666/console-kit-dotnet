@@ -74,14 +74,19 @@ static class OperationsResources
         var policy = Text(data, "misfirePolicy") ?? prior.MisfirePolicy;
         string zone = Text(data, "timeZone") ?? prior.TimeZone;
         string? cron = mode == "cron" ? Text(data, "cron") ?? prior.Cron : null;
-        if (!JobSchedule.TaskTypes.Contains(type) || !JobSchedule.Modes.Contains(mode) || !JobSchedule.Policies.Contains(policy)) return Bad("任务类型、调度方式或补偿策略不受支持。");
-        if (zone.Length > 120 || (!zone.Contains('/') && zone != "UTC")) return Bad("请选择 IANA 时区或 UTC。");
+        if (!JobSchedule.TaskTypes.Contains(type) || !JobSchedule.Modes.Contains(mode) || !JobSchedule.Policies.Contains(policy))
+            return Bad("任务类型、调度方式或补偿策略不受支持。", "operations.invalid_job_schedule_type");
+        if (zone.Length > 120 || (!zone.Contains('/') && zone != "UTC"))
+            return Bad("请选择 IANA 时区或 UTC。", "operations.invalid_timezone");
         if (type == "readiness_check") recipient = null;
-        else if (recipient is null || !ActiveRecipient(c, tx, t, recipient)) return Bad("必须选择当前租户的已启用成员。");
-        if (type == "notification" && (body.Length is < 1 or > 2000)) return Bad("通知正文应为 1–2000 字符。");
+        else if (recipient is null || !ActiveRecipient(c, tx, t, recipient))
+            return Bad("必须选择当前租户的已启用成员。", "operations.invalid_recipient");
+        if (type == "notification" && (body.Length is < 1 or > 2000))
+            return Bad("通知正文应为 1–2000 字符。", "operations.invalid_notification_body");
         if (type != "notification") body = "";
         int minutes = Int(data, "minutes", saved?.Minutes ?? 60);
-        if (!OperationRules.ValidInterval(minutes)) return Bad("任务间隔应为 1–43200 分钟。");
+        if (!OperationRules.ValidInterval(minutes))
+            return Bad("任务间隔应为 1–43200 分钟。", "operations.invalid_interval");
         var profile = new JobSchedule(mode, cron, zone, policy, type);
         var enabled = Flag(data, "enabled", saved is null || saved.Enabled == 1) ? 1 : 0;
         long due;
@@ -97,7 +102,7 @@ static class OperationsResources
         }
         catch (Exception ex) when (ex is ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException or FormatException or InvalidOperationException or TimeCrontab.TimeCrontabException)
         {
-            return Bad("Cron 或时区无效，或未来五年内没有可执行时间。");
+            return Bad("Cron 或时区无效，或未来五年内没有可执行时间。", "operations.invalid_cron_or_timezone");
         }
         if (fresh) orm.Insertable(new OpsJobRow { Tenant = t, Id = id, Recipient = recipient, Name = name, Body = body, Minutes = minutes, Due = due, Enabled = enabled }).ExecuteCommand();
         else if (orm.Updateable<OpsJobRow>().SetColumns(x => new OpsJobRow
@@ -113,7 +118,7 @@ static class OperationsResources
         JobScheduleProfiles.Save(c, tx, t, id, profile);
         var alertEmail = (Text(data, "alertEmail") ?? "").Trim();
         if (alertEmail.Length > 0 && !Email(alertEmail))
-            return Bad("告警邮箱格式无效。");
+            return Bad("告警邮箱格式无效。", "operations.invalid_alert_email");
         AuditJobs.SaveAlertEmail(c, tx, t, id, alertEmail.Length == 0 ? null : alertEmail);
         return null;
     }

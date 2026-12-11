@@ -43,6 +43,9 @@ internal static class MenuTemplates
 
     static Node Translate(Node node,string id,string? parent)=>node with {Id=id,ParentId=parent};
 
+    static bool NodesEqual(Node a,Node b)=>
+        (a with {Labels=null})==(b with {Labels=null}) && Node.LabelsEqual(a.Labels,b.Labels);
+
     static void SeedActions(DbConnection c,DbTransaction tx,string scope)
     {
         var nodes=Nodes(c,tx,scope);
@@ -54,14 +57,15 @@ internal static class MenuTemplates
             {
                 var action=actions[index];
                 if(existing.Add((menu.Id,action.Key)))
-                    Save(c,tx,scope,new Node(Key(),"button",action.Label,menu.Id,menu.ComponentKey,action.Key,index,true),true);
+                    Save(c,tx,scope,new Node(Key(),"button",action.Label,menu.Id,menu.ComponentKey,action.Key,index,true,LabelKey:$"pageAction.{menu.ComponentKey}.{action.Key}"),true);
             }
         }
     }
 
     static void Save(DbConnection c,DbTransaction tx,string scope,Node node,bool create)
     {
-        MenuRepository.Save(c,tx,new MenuNodeRow{t=scope,id=node.Id,kind=node.Kind,label=node.Label,label_key=node.LabelKey,
+        var labelsJson=node.Labels is {Count:>0}?JsonSerializer.Serialize(node.Labels):null;
+        MenuRepository.Save(c,tx,new MenuNodeRow{t=scope,id=node.Id,kind=node.Kind,label=node.Label,label_key=node.LabelKey,labels_json=labelsJson,
             icon=node.Icon,parent_id=node.ParentId,route_key=node.Kind=="menu"?node.RoutePath:node.RouteKey,permission=node.Permission,
             sort_order=node.Order,visible=node.Visible?1:0},create);
         MenuRepository.SaveSettings(c,tx,new MenuNodeSettings{t=scope,id=node.Id,component_key=node.RouteKey,
@@ -110,7 +114,7 @@ internal static class MenuTemplates
                     // Version 34 preserved its label key only while the factory title was unchanged.
                     if(expected.LabelKey is not null && expected.LabelKey==existing.LabelKey)
                         expected=expected with {Label=existing.Label};
-                    var inherited=expected==existing;
+                    var inherited=NodesEqual(expected,existing);
                     Insert(c,tx,tenant,source.Id,existing.Id,inherited?"inherited":"overridden");
                 }
             }
@@ -164,7 +168,8 @@ internal static class MenuTemplates
             {
                 var binding=bySource.GetValueOrDefault(node.Id);
                 if(binding is not null && binding.state!="inherited"){kept++;continue;}
-                if(published.GetValueOrDefault(node.Id)==JsonSerializer.Serialize(node)&&binding is not null)continue;
+                if(binding is not null && published.GetValueOrDefault(node.Id) is { } snap &&
+                    JsonSerializer.Deserialize<Node>(snap) is { } prevSnap && NodesEqual(prevSnap,node))continue;
                 var next=Translate(node,ids[node.Id],node.ParentId is null?null:ids[node.ParentId]);
                 if(binding is not null && final.TryGetValue(next.Id,out var previous))
                     next=next with {Version=previous.Version+1};

@@ -21,6 +21,7 @@ const panel = (title: string, children: ReactNode) => (
 );
 
 export type SecurityPanelProps = {
+  t: (key: string) => string;
   status: SecurityStatus;
   refresh: () => Promise<void> | void;
   showCodes: (codes: string[]) => void;
@@ -31,7 +32,14 @@ export type SecurityPanelProps = {
 /**
  * 管理 MFA 设置、验证与恢复码操作，在请求期间禁用重复提交并呈现失败原因。
  */
-export function SecurityPanel({ status, refresh, showCodes, signout, required = false }: SecurityPanelProps) {
+export function SecurityPanel({
+  t,
+  status,
+  refresh,
+  showCodes,
+  signout,
+  required = false,
+}: SecurityPanelProps) {
   const [setup, setSetup] = useState<{ secret: string } | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
@@ -52,7 +60,7 @@ export function SecurityPanel({ status, refresh, showCodes, signout, required = 
     };
   }
 
-  const codeField = (label = '验证码或恢复码') => (
+  const codeField = (label = t('auth.security.code_or_recovery')) => (
     <Label>
       {label}
       <Input name="code" required maxLength={80} autoComplete="one-time-code" />
@@ -60,7 +68,7 @@ export function SecurityPanel({ status, refresh, showCodes, signout, required = 
   );
 
   return panel(
-    required ? '需要完成双重验证' : '账号安全 · MFA',
+    required ? t('auth.security.required_title') : t('auth.security.title'),
     <>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {!status.enrolled && !setup && (
@@ -69,12 +77,12 @@ export function SecurityPanel({ status, refresh, showCodes, signout, required = 
             setSetup(await startEnrollment(String(fields.get('password') ?? ''))),
           )}
         >
-          <p>用验证器应用添加此账号。绑定前需要确认当前密码。</p>
+          <p>{t('auth.security.start_description')}</p>
           <Label>
-            当前密码
+            {t('auth.security.current_password')}
             <Input name="password" type="password" maxLength={20} required autoComplete="current-password" />
           </Label>
-          <Button disabled={working}>开始绑定</Button>
+          <Button disabled={working}>{t('auth.security.start')}</Button>
         </form>
       )}
       {!status.enrolled && setup && (
@@ -86,10 +94,10 @@ export function SecurityPanel({ status, refresh, showCodes, signout, required = 
             await refresh();
           })}
         >
-          <p>在验证器中手动添加「基于时间」的账号，然后输入下面的密钥。请不要分享。</p>
+          <p>{t('auth.security.manual_description')}</p>
           <pre className="secret">{setup.secret}</pre>
-          {codeField('验证器当前的 6 位验证码')}
-          <Button disabled={working}>确认绑定</Button>
+          {codeField(t('auth.security.current_code'))}
+          <Button disabled={working}>{t('auth.security.confirm')}</Button>
         </form>
       )}
       {status.enrolled && (!status.verified || !status.recent) && (
@@ -100,27 +108,32 @@ export function SecurityPanel({ status, refresh, showCodes, signout, required = 
           })}
         >
           {codeField()}
-          <Button disabled={working}>{status.verified ? '重新验证' : '完成验证'}</Button>
+          <Button disabled={working}>
+            {status.verified ? t('auth.security.reverify') : t('auth.security.verify')}
+          </Button>
         </form>
       )}
       {status.enrolled && status.verified && (
         <>
-          <p>双重验证已启用。{status.recent ? '本次验证可用于敏感操作。' : '敏感操作前需重新验证。'}</p>
-          <Disclosure label="重置恢复码">
+          <p>
+            {t('auth.security.enabled')}
+            {status.recent ? t('auth.security.recent_ok') : t('auth.security.recent_required')}
+          </p>
+          <Disclosure label={t('auth.security.reset_codes')}>
             <form
               onSubmit={handleForm(async (fields) =>
                 showCodes((await rotateRecovery(String(fields.get('code') ?? ''))).recoveryCodes),
               )}
             >
-              {codeField('验证器的新验证码')}
-              <Button disabled={working}>生成新恢复码</Button>
+              {codeField(t('auth.security.new_code'))}
+              <Button disabled={working}>{t('auth.security.generate_codes')}</Button>
             </form>
           </Disclosure>
         </>
       )}
       {required && signout && (
         <Button type="button" variant="outline" className="mt-3" onClick={signout}>
-          退出
+          {t('auth.logout')}
         </Button>
       )}
     </>,

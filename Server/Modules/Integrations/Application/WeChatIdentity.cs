@@ -145,7 +145,7 @@ static partial class WeChatIdentity
             var id = Digest(profile.Issuer + ":" + openId);
             var uid = FederatedUserId(c, profile.Issuer, id);
             user = uid is null ? null : By(c, null, uid);
-            if (user is null) return ApiContract.Error(401, "该微信身份未关联可用的后台账号。");
+            if (user is null) return ApiContract.Error(401, "该微信身份未关联可用的后台账号。", "integrations.wechat_not_bound");
             Audit(c, null, null, user.Id, "auth.wechat_" + profile.Kind.ToLowerInvariant() + "_login");
         }
         // Existing cookie middleware registers the session; normal admin MFA still applies.
@@ -213,10 +213,10 @@ static partial class WeChatIdentity
     static bool Code(string? value) => value is { Length: >= 8 and <= 256 } && Regex.IsMatch(value, "^[A-Za-z0-9_-]+$");
     /// <summary>返回微信认证或密码确认失败的 HTTP 400。</summary>
     /// <returns>表示认证或密码确认失败的 HTTP 400 响应。</returns>
-    static IResult Invalid() => ApiContract.Error(400, "微信授权失败，请重新获取授权码或确认当前密码。");
+    static IResult Invalid() => ApiContract.Error(400, "微信授权失败，请重新获取授权码或确认当前密码。", "integrations.wechat_invalid_auth");
     /// <summary>返回外部身份绑定冲突的 HTTP 409。</summary>
     /// <returns>表示微信身份已绑定其他账号的 HTTP 409 响应。</returns>
-    static IResult AlreadyBound() => ApiContract.Error(409, "存在另一个微信绑定，请联系管理员。");
+    static IResult AlreadyBound() => ApiContract.Error(409, "存在另一个微信绑定，请联系管理员。", "integrations.wechat_already_bound");
     /// <summary>将浏览器重定向到带微信认证错误标记的首页。</summary>
     /// <returns>将用户引导回首页并携带错误标记的重定向响应。</returns>
     static IResult OAuthFailed() => Results.Redirect("/?authError=wechat");

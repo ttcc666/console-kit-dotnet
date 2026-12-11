@@ -10,6 +10,7 @@ internal static class MigrationIndexes
     internal static void ExtendMenuNodes(DbConnection c, DbTransaction tx, IReadOnlySet<string> columns)
     {
         if (!columns.Contains("label_key")) Run(c, tx, "ALTER TABLE menu_nodes ADD COLUMN label_key TEXT NULL");
+        if (!columns.Contains("labels_json")) Run(c, tx, "ALTER TABLE menu_nodes ADD COLUMN labels_json TEXT NULL");
         if (!columns.Contains("icon")) Run(c, tx, "ALTER TABLE menu_nodes ADD COLUMN icon TEXT NULL");
         Run(c, tx, "CREATE UNIQUE INDEX IF NOT EXISTS platform_menu_one_route ON platform_menu_nodes(route_key) WHERE kind='menu'");
     }

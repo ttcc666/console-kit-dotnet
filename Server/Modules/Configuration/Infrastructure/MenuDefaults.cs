@@ -13,7 +13,7 @@ internal static class MenuDefaults
     internal static MigrationSpec Migration()
     {
         var schema=MigrationRegistry.NewTable<PlatformMenuNodeRow>(34,"persist-navigation");
-        return schema with {Mode="extend-and-seed-menu-trees",ExtendedTable=new("menu_nodes","icon:text,label_key:text","t,id"),Apply=store=>{
+        return schema with {Mode="extend-and-seed-menu-trees",ExtendedTable=new("menu_nodes","icon:text,label_key:text,labels_json:text","t,id"),Apply=store=>{
             schema.Apply(store);
             using var client=store.CreateOrmClient();
             var columns=client.DbMaintenance.GetColumnInfosByTableName("menu_nodes",false).Select(x=>x.DbColumnName).ToHashSet();

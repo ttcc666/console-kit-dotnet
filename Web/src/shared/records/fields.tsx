@@ -5,11 +5,16 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { FieldCheckbox, FieldSelect, FieldOption } from '@/components/console-fields';
 import { splitIds } from './api';
+import type { Translator } from '../workspace-context';
 
 /**
  * 将字段控件绑定到当前记录草稿和状态更新器。
  */
-export function recordFields(editor: RecordFieldsProps['editor'], setEditor: RecordFieldsProps['setEditor']) {
+export function recordFields(
+  editor: RecordFieldsProps['editor'],
+  setEditor: RecordFieldsProps['setEditor'],
+  t: Translator,
+) {
   const set = (key: string, value: unknown) => setEditor((e) => (e ? { ...e, [key]: value } : null));
 
   const input = (key: string, label: string, props: ComponentProps<typeof Input> = {}) => {
@@ -27,7 +32,7 @@ export function recordFields(editor: RecordFieldsProps['editor'], setEditor: Rec
     );
   };
 
-  const name = (label = '名称') => input('name', label, { required: true, maxLength: 120 });
+  const name = (label = t('records.name')) => input('name', label, { required: true, maxLength: 120 });
 
   const check = (key: string, label: string) => (
     <Label className="check">
@@ -43,7 +48,7 @@ export function recordFields(editor: RecordFieldsProps['editor'], setEditor: Rec
       <Label>
         {label}
         <FieldSelect required={required} value={value} onChange={(e) => set(key, e.target.value)}>
-          <FieldOption value="">请选择</FieldOption>
+          <FieldOption value="">{t('shell.select_option')}</FieldOption>
           {choices.map((x) => (
             <FieldOption key={x.id} value={x.id}>
               {x.name}
@@ -60,7 +65,7 @@ export function recordFields(editor: RecordFieldsProps['editor'], setEditor: Rec
       <fieldset>
         <legend>{label}</legend>
         {choices.length === 0 ? (
-          <p className="text-sm text-muted-foreground">没有可选项。</p>
+          <p className="text-sm text-muted-foreground">{t('records.no_options')}</p>
         ) : (
           choices.map((x) => {
             const id = x.id ?? '';
@@ -74,7 +79,7 @@ export function recordFields(editor: RecordFieldsProps['editor'], setEditor: Rec
                   }
                 />
                 {x.name}
-                {x.active === 0 && '（已停用）'}
+                {x.active === 0 && t('records.disabled_suffix')}
               </Label>
             );
           })

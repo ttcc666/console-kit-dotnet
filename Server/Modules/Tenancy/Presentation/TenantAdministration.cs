@@ -88,20 +88,20 @@ static class TenantAdministration
             string slug = (input.Slug ?? "").Trim();
             string name = (input.Name ?? "").Trim();
             if (!Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$") || name.Length is < 1 or > 120)
-                return Bad("租户标识只能包含小写字母、数字和短横线，名称长度为 1–120。");
+                return Bad("租户标识只能包含小写字母、数字和短横线，名称长度为 1–120。", "tenancy.invalid_tenant_id_or_name");
             string email = (input.OwnerEmail ?? "").Trim();
             if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.Address != email)
-                return Bad("请输入有效的所有者邮箱。");
+                return Bad("请输入有效的所有者邮箱。", "tenancy.invalid_owner_email");
             if (input.MaxMembers is < 1 or > 100000 || input.ExpiresAt is <= 0 or > 253402300799L || (input.ExpiresAt is long elapsed && elapsed <= Now()))
-                return Bad("套餐标识、成员上限或到期时间不符合格式。");
+                return Bad("套餐标识、成员上限或到期时间不符合格式。", "tenancy.invalid_plan_fields");
             using var c = db.Open(); using var tx = c.BeginTransaction();
             Store.Lock(c, tx, "platform:admins");
             if (PlatformGate(c, tx, h, true) is IResult denied) return denied;
             var owner = By(c, tx, email, true);
-            if (owner is null || !Enrolled(c, tx, owner.Id)) return Bad("请指定已开启双因素验证的现有账号。");
+            if (owner is null || !Enrolled(c, tx, owner.Id)) return Bad("请指定已开启双因素验证的现有账号。", "tenancy.owner_mfa_required");
             Store.Lock(c, tx, "tenant:" + slug);
             var orm = Orm(c, tx);
-            if (TenantAdministrationRepository.Exists(orm, slug)) return ApiContract.Error(409, "该租户标识已被使用。");
+            if (TenantAdministrationRepository.Exists(orm, slug)) return ApiContract.Error(409, "该租户标识已被使用。", "tenancy.tenant_id_exists");
             var (plan, planError) = TenantLifecycle.ResolvePlan(c, tx, input.Plan, input.MaxMembers, input.ExpiresAt, defaultPackageMaxOnCreate: true);
             if (planError is not null) return planError;
             TenantAdministrationRepository.Create(orm, slug, name);
@@ -121,15 +121,15 @@ static class TenantAdministration
             Store.Lock(c, tx, "platform:admins");
             if (PlatformGate(c, tx, h, true) is IResult denied) return denied;
             var name = (input.Name ?? "").Trim();
-            if (name.Length is < 1 or > 120 || input.Active is null) return Bad("需要合法的租户名称和启用状态。");
+            if (name.Length is < 1 or > 120 || input.Active is null) return Bad("需要合法的租户名称和启用状态。", "tenancy.invalid_tenant_name_or_active");
             Store.Lock(c, tx, "tenant:" + tenant);
             var orm = Orm(c, tx);
             var previous = TenantAdministrationRepository.Find(orm, tenant);
             if (previous is null) return Results.NotFound();
             if (TenantAdministrationRepository.Archived(orm, tenant))
-                return ApiContract.Error(409, "请使用恢复流程，以便保留归档审计。");
+                return ApiContract.Error(409, "请使用恢复流程，以便保留归档审计。", "tenancy.use_restore_for_archived_tenant");
             if (input.Active.Value && !TenantLifecycle.AllowsAccess(c, tx, tenant))
-                return ApiContract.Error(409, "未完成入驻或套餐已到期，不能直接启用。");
+                return ApiContract.Error(409, "未完成入驻或套餐已到期，不能直接启用。", "tenancy.tenant_activation_blocked");
             string oldName = previous.Name;
             bool oldActive = TenantAdministrationRepository.Enabled(orm, tenant);
             if (oldName == name && oldActive == input.Active.Value) return Results.NoContent();
@@ -145,13 +145,13 @@ static class TenantAdministration
         platform.MapPost("/tenants/{tenant}/impersonate-admin", async (HttpContext h, string tenant) =>
         {
             var actorId = UserId(h); var actorEmail = h.User.FindFirstValue(ClaimTypes.Email) ?? "";
-            if (h.User.FindFirstValue("impersonated_by") is not null) return ApiContract.Error(409, "已在代登状态中，请先退出当前代登会话。");
+            if (h.User.FindFirstValue("impersonated_by") is not null) return ApiContract.Error(409, "已在代登状态中，请先退出当前代登会话。", "tenancy.already_impersonating");
             ConsoleKit.Identity.Account? target;
             using (var c = db.Open()) using (var tx = c.BeginTransaction())
             {
                 if (PlatformGate(c, tx, h, true) is IResult denied) return denied;
                 var ownerId = TenantPackageRepository.FindFirstActiveOwner(c, tx, tenant);
-                if (ownerId is null) return ApiContract.Error(404, "该租户下没有已启用的管理员账号。");
+                if (ownerId is null) return ApiContract.Error(404, "该租户下没有已启用的管理员账号。", "tenancy.no_active_admin_for_impersonation");
                 target = By(c, tx, ownerId);
                 if (target is null) return Results.NotFound();
                 AuditContract.Track(c, tx, tenant, actorId, "platform.tenant_impersonate_started", ownerId, null, new { actor = actorEmail, target = target.Email });
@@ -179,7 +179,7 @@ static class TenantAdministration
         ownership.MapPost("", (HttpContext h, string tenant, TransferInput data) =>
         {
             string current = UserId(h), target = (data.MemberId ?? "").Trim();
-            if (!TenantOwnership.CanNominate(current, target)) return Bad("请选择当前租户的另一位成员。");
+            if (!TenantOwnership.CanNominate(current, target)) return Bad("请选择当前租户的另一位成员。", "tenancy.select_another_member");
             using var c = db.Open(); using var tx = c.BeginTransaction();
             Store.Lock(c, tx, "tenant:" + tenant);
             if (TenantOwner(c, tx, h, tenant, true) is IResult denied) return denied;
@@ -187,12 +187,12 @@ static class TenantAdministration
             var candidate = TenantAccessRepository.FindMember(orm, tenant, target);
             var eligibility = TenantOwnership.Assess(candidate is not null, candidate?.Active == 1, candidate?.Owner == 1,
                 Enrolled(c, tx, target));
-            if (eligibility == OwnershipEligibility.MemberUnavailable) return Bad("请选择已启用、尚未担任所有者的本租户成员。");
-            if (eligibility == OwnershipEligibility.FactorRequired) return Bad("接任者必须先开启双因素验证。");
+            if (eligibility == OwnershipEligibility.MemberUnavailable) return Bad("请选择已启用、尚未担任所有者的本租户成员。", "tenancy.invalid_owner_successor");
+            if (eligibility == OwnershipEligibility.FactorRequired) return Bad("接任者必须先开启双因素验证。", "tenancy.successor_mfa_required");
             if (TenantAdministrationRepository.ChangeOwner(orm, tenant, target, 0, 1) != 1)
-                return ApiContract.Error(409, "接任者状态已发生变更，请刷新后再试。");
+                return ApiContract.Error(409, "接任者状态已发生变更，请刷新后再试。", "tenancy.successor_state_changed");
             if (TenantAdministrationRepository.ChangeOwner(orm, tenant, current, 1, 0) != 1)
-                return ApiContract.Error(409, "所有者已发生变更，请刷新后再试。");
+                return ApiContract.Error(409, "所有者已发生变更，请刷新后再试。", "tenancy.owner_changed");
             AuditContract.Track(c, tx, tenant, current, "tenant.ownership_transferred", target,
                 new { owner = By(c, tx, current)!.Email }, new { owner = By(c, tx, target)!.Email });
             tx.Commit();
@@ -231,7 +231,7 @@ static class TenantAdministration
     /// <summary>构造租户管理输入错误的 HTTP 400 响应。</summary>
     /// <param name="error">操作失败原因或对外错误说明。</param>
     /// <returns>含调用方可读原因的 HTTP 400 问题响应。</returns>
-    static IResult Bad(string error) => ApiContract.Error(400, error);
+    static IResult Bad(string error, string? code = null) => ApiContract.Error(400, error, code);
     /// <summary>描述创建租户的标识名称、所有者邮箱与可选套餐设置。</summary>
     /// <param name="Slug">由平台分配并用于路由的租户标识。</param>
     /// <param name="Name">对外显示名称或本次定位的键名。</param>

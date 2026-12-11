@@ -61,7 +61,7 @@ static class TenantRecordEndpoints
                 if (ApiContract.ValidatePage(page) is { } invalid) return invalid;
                 if (page is MemberPageQuery m && (m.Sort is not (null or "asc" or "desc") ||
                     m.Statuses.Any(s => s is not ("owner" or "active" or "inactive")) || m.RoleIds.Any(s => !SnowflakeId.IsEntityId(s))))
-                    return ApiContract.Error(400, "成员筛选或排序参数无效。");
+                    return ApiContract.Error(400, "成员筛选或排序参数无效。", "tenancy.invalid_member_query");
                 var options = new Dictionary<string, object>();
                 var rows = list(c, tx, a, kind, page, options);
                 var items = rows.ToArray();
@@ -88,13 +88,14 @@ static class TenantRecordEndpoints
     {
         if (!a.Can(kind, true)) return Results.StatusCode(403);
         if (kind == "roles") Lock(c, tx, SharedLocks.MenuPublication);
-        if (data.ValueKind != JsonValueKind.Object) return Bad("无效的数据。");
+        if (data.ValueKind != JsonValueKind.Object) return Bad("无效的数据。", "invalid_json_object");
         string t = a.Tenant;
         bool fresh = id is null;
         if (!fresh && !SnowflakeId.IsEntityId(id)) return Results.NotFound();
         id ??= Key();
         string name = Text(data, "name") ?? "";
-        if (writer.RequireName && (name.Length is < 1 or > 120)) return Bad("名称长度应为 1–120 字符。");
+        if (writer.RequireName && (name.Length is < 1 or > 120))
+            return Bad("名称长度应为 1–120 字符。", "invalid_name_length", new Dictionary<string, object?> { ["min"] = 1, ["max"] = 120 });
         var before = fresh ? null : writer.Snapshot(c, tx, t, kind, id);
         if (!fresh)
         {
@@ -102,9 +103,9 @@ static class TenantRecordEndpoints
             if (!data.TryGetProperty("editVersion", out var editVersion))
                 return ApiContract.Error(428, "编辑时必须提供读取到的版本。", "edit_version_required");
             if (editVersion.ValueKind != JsonValueKind.Number || !editVersion.TryGetInt64(out var expected) || expected < 0)
-                return ApiContract.Error(400, "版本格式无效。");
+                return ApiContract.Error(400, "版本格式无效。", "invalid_version_format");
             if (expected != ResourceRevision.VersionOf(c, tx, t, kind, id))
-                return ApiContract.Error(412, "这条记录已被修改，请刷新后重新编辑。");
+                return ApiContract.Error(412, "这条记录已被修改，请刷新后重新编辑。", "version_conflict");
         }
         var history = writer.History?.Invoke(c, tx, a, id, fresh);
         var error = writer.Save(c, tx, t, kind, id, name, data, fresh);

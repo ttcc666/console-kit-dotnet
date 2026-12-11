@@ -26,7 +26,7 @@ import {
 type CategoryDraft = MessageCategory & { isNew?: boolean };
 
 export default function MessageCategoriesPage() {
-  const { base, editable, nav } = useTenantWorkspace();
+  const { base, editable, nav, t } = useTenantWorkspace();
   const can = usePageActions();
   const canWrite = Boolean(editable || nav.owner || can('write'));
   const tenant = tenantFromBase(base);
@@ -61,11 +61,11 @@ export default function MessageCategoriesPage() {
         enabled: !!editor.enabled,
       };
       await saveMessageCategory(base, editor.isNew ? null : editor.id, payload);
-      setNotice(editor.isNew ? '消息分类已创建。' : '消息分类已更新。');
+      setNotice(editor.isNew ? t('integrations.categories.created') : t('integrations.categories.updated'));
       setEditor(null);
       resource.reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存失败。');
+      setError(err instanceof Error ? err.message : t('integrations.categories.save_failed'));
     } finally {
       setBusy(false);
     }
@@ -78,10 +78,10 @@ export default function MessageCategoriesPage() {
     try {
       await removeMessageCategory(base, removing.id);
       setRemoving(null);
-      setNotice('消息分类已删除。');
+      setNotice(t('integrations.categories.deleted'));
       resource.reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '删除失败。');
+      setError(err instanceof Error ? err.message : t('integrations.categories.delete_failed'));
     } finally {
       setBusy(false);
     }
@@ -89,8 +89,8 @@ export default function MessageCategoriesPage() {
 
   return (
     <Panel
-      title="消息分类"
-      description="维护最多 2 级的自定义消息分类，供站内消息投递时选择。"
+      title={t('integrations.categories.title')}
+      description={t('integrations.categories.description')}
       action={
         canWrite && (
           <Button
@@ -108,7 +108,7 @@ export default function MessageCategoriesPage() {
               });
             }}
           >
-            新增分类
+            {t('integrations.categories.add')}
           </Button>
         )
       }
@@ -117,19 +117,21 @@ export default function MessageCategoriesPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
       {editor && (
         <AdminDialog
-          title={editor.isNew ? '新增消息分类' : '编辑消息分类'}
+          title={
+            editor.isNew ? t('integrations.categories.add_title') : t('integrations.categories.edit_title')
+          }
           busy={busy}
           onClose={() => setEditor(null)}
         >
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <form onSubmit={save} className="space-y-3">
             <Label>
-              上级分类（留空为一级分类）
+              {t('integrations.categories.parent')}
               <FieldSelect
                 value={editor.parentId ?? ''}
                 onChange={(e) => setEditor({ ...editor, parentId: e.target.value })}
               >
-                <FieldOption value="">无（一级分类）</FieldOption>
+                <FieldOption value="">{t('integrations.categories.no_parent')}</FieldOption>
                 {roots
                   .filter((r) => r.id !== editor.id)
                   .map((r) => (
@@ -140,7 +142,7 @@ export default function MessageCategoriesPage() {
               </FieldSelect>
             </Label>
             <Label>
-              分类名称
+              {t('integrations.categories.name')}
               <Input
                 required
                 maxLength={80}
@@ -149,7 +151,7 @@ export default function MessageCategoriesPage() {
               />
             </Label>
             <Label>
-              分类编码
+              {t('integrations.categories.code')}
               <Input
                 required
                 maxLength={64}
@@ -158,7 +160,7 @@ export default function MessageCategoriesPage() {
               />
             </Label>
             <Label>
-              排序权重
+              {t('integrations.categories.sort_order')}
               <Input
                 type="number"
                 value={editor.sortOrder}
@@ -170,18 +172,18 @@ export default function MessageCategoriesPage() {
                 checked={editor.enabled}
                 onChange={(e) => setEditor({ ...editor, enabled: e.target.checked })}
               />
-              已启用
+              {t('integrations.categories.enabled')}
             </Label>
             <Button type="submit" disabled={busy}>
-              保存
+              {t('integrations.categories.save')}
             </Button>
           </form>
         </AdminDialog>
       )}
       {removing && (
         <ConfirmDialog
-          title={`删除消息分类「${removing.name}」？`}
-          description="若该分类下仍有二级分类或已被消息记录引用，将无法删除。"
+          title={t('integrations.categories.delete_title', { name: removing.name })}
+          description={t('integrations.categories.delete_description')}
           busy={busy}
           error={error}
           onClose={() => {
@@ -191,10 +193,17 @@ export default function MessageCategoriesPage() {
           onConfirm={confirmDelete}
         />
       )}
-      <FetchState resource={resource} empty={!ordered.length} emptyText="暂无消息分类。">
+      <FetchState resource={resource} empty={!ordered.length} emptyText={t('integrations.categories.empty')}>
         <RecordsTable
-          name="消息分类"
-          headers={['分类名称', '编码', '层级', '排序', '状态', '操作']}
+          name={t('integrations.categories.title')}
+          headers={[
+            t('integrations.categories.name'),
+            t('integrations.categories.code'),
+            t('integrations.categories.level'),
+            t('integrations.categories.sort_order'),
+            t('integrations.categories.status'),
+            t('integrations.categories.actions'),
+          ]}
           rows={ordered}
           render={(row) => [
             <span style={{ paddingInlineStart: row.depth * 20 }}>
@@ -202,9 +211,11 @@ export default function MessageCategoriesPage() {
               {row.name}
             </span>,
             row.code,
-            row.depth ? '二级' : '一级',
+            row.depth ? t('integrations.categories.level_two') : t('integrations.categories.level_one'),
             row.sortOrder,
-            <Badge variant="outline">{row.enabled ? '已启用' : '已停用'}</Badge>,
+            <Badge variant="outline">
+              {row.enabled ? t('integrations.categories.enabled') : t('integrations.categories.disabled')}
+            </Badge>,
             <RowActions name={row.name}>
               {canWrite && !row.depth && (
                 <DropdownMenuItem
@@ -221,7 +232,7 @@ export default function MessageCategoriesPage() {
                     });
                   }}
                 >
-                  添加二级分类
+                  {t('integrations.categories.add_child')}
                 </DropdownMenuItem>
               )}
               {canWrite && (
@@ -231,7 +242,7 @@ export default function MessageCategoriesPage() {
                     setEditor({ ...row, isNew: false });
                   }}
                 >
-                  编辑
+                  {t('integrations.categories.edit')}
                 </DropdownMenuItem>
               )}
               {canWrite && (
@@ -241,7 +252,7 @@ export default function MessageCategoriesPage() {
                     setRemoving(row);
                   }}
                 >
-                  删除
+                  {t('integrations.categories.delete')}
                 </DropdownMenuItem>
               )}
             </RowActions>,

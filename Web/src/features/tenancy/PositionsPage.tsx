@@ -24,6 +24,7 @@ import { asError } from '@/shared/api/client';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { fetchPositions, removeTenantPosition, saveTenantPosition } from './api';
+import { useTenancyT } from './localization';
 
 type PositionDraft = {
   id: string;
@@ -37,6 +38,7 @@ type PositionDraft = {
  * 分页展示岗位，并协调岗位编辑、删除和结果刷新。
  */
 export function Positions({ base, changed }: { base: string; changed?: () => void }) {
+  const t = useTenancyT();
   const can = usePageActions();
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<PositionDraft | null>(null);
@@ -84,8 +86,8 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
 
   return (
     <Panel
-      title="岗位管理"
-      description="岗位用于成员标签；权限仍由角色和数据范围独立决定。"
+      title={t('positions.title')}
+      description={t('positions.description')}
       action={
         can('save') && (
           <Button
@@ -98,27 +100,27 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
             }}
           >
             <Plus />
-            新建岗位
+            {t('positions.create')}
           </Button>
         )
       }
     >
       {error && !editor && <ErrorAlert>{error}</ErrorAlert>}
       {detail && (
-        <AdminDialog title="查看岗位" onClose={() => setDetail(null)}>
+        <AdminDialog title={t('positions.view')} onClose={() => setDetail(null)}>
           <Details
             items={[
-              ['岗位名称', detail.name],
-              ['岗位编码', detail.code],
-              ['状态', detail.active ? '启用' : '停用'],
-              ['说明', detail.description],
+              [t('positions.name'), detail.name],
+              [t('positions.code'), detail.code],
+              [t('field.status'), detail.active ? t('status.enabled') : t('status.disabled')],
+              [t('field.description'), detail.description],
             ]}
           />
         </AdminDialog>
       )}
       {editor && can('save') && (
         <AdminDialog
-          title={editor.id === 'new' ? '新建岗位' : '编辑岗位'}
+          title={editor.id === 'new' ? t('positions.create') : t('positions.edit')}
           busy={pending}
           onClose={() => setEditor(null)}
         >
@@ -126,11 +128,11 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
             {error && <ErrorAlert>{error}</ErrorAlert>}
             <div className="grid gap-4 sm:grid-cols-2">
               <Label>
-                岗位名称
+                {t('positions.name')}
                 <Input name="name" maxLength={120} defaultValue={editor.name} required />
               </Label>
               <Label>
-                岗位编码
+                {t('positions.code')}
                 <Input
                   name="code"
                   maxLength={40}
@@ -141,17 +143,17 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
               </Label>
             </div>
             <Label>
-              说明
+              {t('field.description')}
               <Textarea name="description" maxLength={300} defaultValue={editor.description} />
             </Label>
             <Label className="check">
               <FieldCheckbox name="active" defaultChecked={editor.active !== false && editor.active !== 0} />
-              启用
+              {t('status.enabled')}
             </Label>
             <div className="actions">
-              <Button disabled={pending}>保存</Button>
+              <Button disabled={pending}>{t('action.save')}</Button>
               <Button type="button" variant="outline" disabled={pending} onClick={() => setEditor(null)}>
-                取消
+                {t('action.cancel')}
               </Button>
             </div>
           </form>
@@ -159,27 +161,29 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
       )}
       {remove && can('delete') && (
         <ConfirmBar
-          title={`删除岗位「${remove.name}」？`}
+          title={t('positions.delete_title', { name: remove.name ?? '' })}
           busy={pending}
           close={() => setRemove(null)}
           confirm={() => commit(() => removeTenantPosition(base, remove.id))}
         >
-          如果仍有成员使用这个岗位，服务器会拒绝删除。
+          {t('positions.delete_description')}
         </ConfirmBar>
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="岗位名称或编码" />}
-        emptyText="暂无岗位。"
+        toolbar={<PageSearch search={search} label={t('positions.search')} />}
+        emptyText={t('positions.empty')}
         resource={resource}
-        name="岗位"
-        headers={['名称', '编码', '状态', '操作']}
+        name={t('positions.title')}
+        headers={[t('field.name'), t('positions.code'), t('field.status'), t('field.actions')]}
         rows={items}
         render={(row) => [
           row.name,
           row.code,
-          <Badge variant={row.active ? 'secondary' : 'outline'}>{row.active ? '启用' : '停用'}</Badge>,
+          <Badge variant={row.active ? 'secondary' : 'outline'}>
+            {row.active ? t('status.enabled') : t('status.disabled')}
+          </Badge>,
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setDetail(row)}>查看</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetail(row)}>{t('action.view')}</DropdownMenuItem>
             {can('save') && (
               <DropdownMenuItem
                 disabled={pending}
@@ -189,7 +193,7 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
                   setEditor(row);
                 }}
               >
-                编辑
+                {t('action.edit')}
               </DropdownMenuItem>
             )}
             {can('delete') && (
@@ -202,7 +206,7 @@ export function Positions({ base, changed }: { base: string; changed?: () => voi
                 }}
               >
                 <Trash2 />
-                删除
+                {t('action.delete')}
               </DropdownMenuItem>
             )}
           </RowActions>,

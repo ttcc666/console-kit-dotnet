@@ -26,7 +26,7 @@
 .console-content .badge { display: inline-block; margin-inline-start: .35rem; padding: .125rem .45rem; border-radius: 10rem; background: var(--secondary); color: var(--secondary-foreground); font-size: .75rem; vertical-align: middle; }
 
 .console-content [data-slot='label'] { display: block; margin: .55rem 0 .8rem; line-height: 1.4; }
-.console-content [data-slot='label'] :is([data-slot='input']:not([type=hidden]),[data-slot='select-trigger'],[data-slot='textarea']) { margin-block: .3rem .48rem; }
+.console-content [data-slot='label'] :is([data-slot='input']:not([type=hidden]),[data-slot='select-trigger'],[data-slot='textarea'],[data-field-control='true']) { margin-block: .3rem .48rem; }
 .console-content fieldset { border: 1px solid var(--border); border-radius: var(--radius-md); padding: .4rem .7rem; margin-block-end: .85rem; }
 .console-content .check { display: flex; align-items: start; gap: .5rem; font-weight: 500; }
 .console-content .check [data-slot='checkbox'] { margin-block-start: .13rem; }

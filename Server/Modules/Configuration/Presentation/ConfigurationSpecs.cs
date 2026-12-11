@@ -16,7 +16,7 @@ internal static class ConfigurationSpecs
 
     /// <summary>描述菜单节点编辑参数。</summary>
     internal sealed record MenuNodeInput(string Kind, string Label, string? ParentId = null, string? RouteKey = null, string? Permission = null, int? Order = null, bool? Visible = null, string? Icon = null,
-        string? ComponentKey = null, string? RoutePath = null, bool? Enabled = null, int? ExpectedVersion = null, string? ActionKey = null, string[]? RoleIds = null, MenuActionInput[]? NewActions = null);
+        string? ComponentKey = null, string? RoutePath = null, bool? Enabled = null, int? ExpectedVersion = null, string? ActionKey = null, string[]? RoleIds = null, MenuActionInput[]? NewActions = null, Dictionary<string, string>? Labels = null);
     internal sealed record MenuActionInput(string Key, string[]? RoleIds = null);
 
     /// <summary>描述配置版本变更。</summary>
@@ -29,7 +29,7 @@ internal static class ConfigurationSpecs
     internal sealed record LocaleResult(string Locale);
 
     /// <summary>描述当前与支持的语言。</summary>
-    internal sealed record Preferences(string Locale, KeyLabel[] Locales);
+    internal sealed record Preferences(string Locale, KeyLabel[] Locales, bool IsExplicit);
 
     /// <summary>描述本地化消息目录。</summary>
     internal sealed record LocaleMessages(string Locale, KeyLabel[] Locales, [property: JsonPropertyName("messages")] Dictionary<string, string> Text);

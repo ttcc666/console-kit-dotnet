@@ -112,8 +112,8 @@ static partial class NotificationIntegrations
             if (member is null) return Results.NotFound();
             if (!member.Owner) return Results.StatusCode(403);
             if (!Fresh(h)) return ApiContract.Error(428, "发送外部通知前需要重新进行双因素验证。", code: "mfa_recent_required");
-            if (!configured) return ApiContract.Error(409, "该外部通知渠道未启用。");
-            if (!PayloadValid()) return ApiContract.Error(400, "收件地址或消息格式不符合要求。");
+            if (!configured) return ApiContract.Error(409, "该外部通知渠道未启用。", "integrations.channel_disabled");
+            if (!PayloadValid()) return ApiContract.Error(400, "收件地址或消息格式不符合要求。", "integrations.invalid_notification_payload");
             string list = channel == "mail" ? "Email" : "Sms";
             // Tenant recipients must be provisioned by the operator; never let an API client whitelist itself.
             var permitted = cfg.GetSection("Integrations:Notify:Recipients:" + tenant + ":" + list)
@@ -127,7 +127,7 @@ static partial class NotificationIntegrations
             if (previous is not null)
             {
                 if (previous.Actor != uid || previous.PayloadHash != hash)
-                    return ApiContract.Error(409, "幂等编号已用于另一个请求。");
+                    return ApiContract.Error(409, "幂等编号已用于另一个请求。", "integrations.idempotency_conflict");
                 return Results.Ok(new { status = previous.Status, requestId = id });
             }
             NotificationRepository.Insert(orm, new ProviderDeliveryRecord { Tenant = tenant, Channel = channel, RequestId = id, Actor = uid, PayloadHash = hash, Status = "submitting", Created = Now() });

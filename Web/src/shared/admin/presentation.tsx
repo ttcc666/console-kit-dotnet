@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { MoreHorizontal, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslator } from '@/shared/workspace-context';
 
 type Close = () => void;
 
@@ -77,7 +78,7 @@ export function Panel({
 export function FetchState({
   resource,
   empty = false,
-  emptyText = '暂无记录。',
+  emptyText,
   children,
 }: {
   resource: { data?: unknown; error?: Error | null; reload?: Close };
@@ -85,6 +86,8 @@ export function FetchState({
   emptyText?: ReactNode;
   children?: ReactNode;
 }) {
+  const t = useTranslator();
+  const resolvedEmptyText = emptyText ?? t('shell.empty_records');
   const { data, error, reload } = resource;
   if (error && !data)
     return (
@@ -95,7 +98,7 @@ export function FetchState({
           {!(error instanceof ApiError && [401, 403].includes(error.status)) && (
             <Button type="button" size="sm" className="mt-2" variant="outline" onClick={reload}>
               <RefreshCw />
-              重试
+              {t('shell.retry')}
             </Button>
           )}
         </AlertDescription>
@@ -103,7 +106,7 @@ export function FetchState({
     );
   if (!data)
     return (
-      <div aria-busy="true" role="status" aria-label="正在加载" className="space-y-3">
+      <div aria-busy="true" role="status" aria-label={t('shell.loading')} className="space-y-3">
         <Skeleton className="h-6 w-3/5" />
         <Skeleton className="h-6 w-4/5" />
         <Skeleton className="h-6 w-2/3" />
@@ -111,13 +114,23 @@ export function FetchState({
     );
   return (
     <>
-      {error && <ErrorAlert>刷新失败，以下是上次获取的数据。{error.message}</ErrorAlert>}
-      {empty ? <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p> : children}
+      {error && (
+        <ErrorAlert>
+          {t('shell.stale_data_error')}
+          {error.message}
+        </ErrorAlert>
+      )}
+      {empty ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{resolvedEmptyText}</p>
+      ) : (
+        children
+      )}
     </>
   );
 }
 
 export function RowActions({ name, children }: { name: string; children: ReactNode }) {
+  const t = useTranslator();
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu modal={false}>
@@ -128,7 +141,7 @@ export function RowActions({ name, children }: { name: string; children: ReactNo
           variant="ghost"
           size="icon"
           className="size-8"
-          aria-label={name + '的操作'}
+          aria-label={name + t('shell.row_actions_suffix')}
         >
           <MoreHorizontal />
         </Button>

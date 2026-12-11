@@ -28,6 +28,9 @@ import {
   unbindPackageTenants,
   type TenantPackageItem,
 } from './api';
+import { useTenancyT } from './localization';
+import { menuNodeLabel } from '@/shared/locale';
+import { useWorkspace } from '@/shared/workspace-context';
 
 type PackageDraft = {
   id?: string;
@@ -43,6 +46,8 @@ type PackageDraft = {
 };
 
 export default function TenantPackagesPage() {
+  const { locale } = useWorkspace();
+  const t = useTenancyT();
   const [page, setPage] = useState(1);
   const search = usePageSearch(page, setPage);
   const [editor, setEditor] = useState<PackageDraft | null>(null);
@@ -77,7 +82,7 @@ export default function TenantPackagesPage() {
       setNotice(msg);
       resource.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '操作失败。');
+      setError(e instanceof Error ? e.message : t('error.operation_failed'));
     } finally {
       setBusy(false);
     }
@@ -86,9 +91,23 @@ export default function TenantPackagesPage() {
   function flattenMenu(
     nodes: MenuTreeNode[],
     depth = 0,
-  ): { id: string; label: string; kind: string; depth: number }[] {
+  ): {
+    id: string;
+    label: string;
+    labelKey: string | null;
+    labels: Record<string, string> | null;
+    kind: string;
+    depth: number;
+  }[] {
     return nodes.flatMap((n) => [
-      { id: n.id, label: String(n.label ?? ''), kind: String(n.kind ?? 'menu'), depth },
+      {
+        id: n.id,
+        label: String(n.label ?? ''),
+        labelKey: typeof n.labelKey === 'string' ? n.labelKey : null,
+        labels: (n.labels as Record<string, string> | null | undefined) ?? null,
+        kind: String(n.kind ?? 'menu'),
+        depth,
+      },
       ...flattenMenu(n.children, depth + 1),
     ]);
   }
@@ -96,8 +115,8 @@ export default function TenantPackagesPage() {
 
   return (
     <Panel
-      title="租户套餐"
-      description="管理租户套餐及其菜单权限，支持批量添加或移除套餐企业。"
+      title={t('packages.title')}
+      description={t('packages.description')}
       action={
         <Button
           type="button"
@@ -116,7 +135,7 @@ export default function TenantPackagesPage() {
             });
           }}
         >
-          新增套餐
+          {t('packages.create')}
         </Button>
       }
     >
@@ -124,19 +143,27 @@ export default function TenantPackagesPage() {
       {notice && <StatusAlert>{notice}</StatusAlert>}
 
       <RecordsTable
-        toolbar={<PageSearch search={search} label="套餐名称或编码" />}
+        toolbar={<PageSearch search={search} label={t('packages.search')} />}
         resource={resource}
-        name="租户套餐"
-        emptyText="暂无租户套餐。"
-        headers={['名称', '编码', '成员上限', '已选菜单数', '绑定企业数', '状态', '操作']}
+        name={t('packages.title')}
+        emptyText={t('packages.empty')}
+        headers={[
+          t('field.name'),
+          t('packages.code'),
+          t('lifecycle.member_limit_short'),
+          t('packages.menu_count'),
+          t('packages.tenant_count'),
+          t('field.status'),
+          t('field.actions'),
+        ]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           row.name,
           row.code,
-          row.maxMembers ?? '不限',
+          row.maxMembers ?? t('value.unlimited'),
           row.menuNodeIds.length,
           row.tenantIds.length,
-          <Badge variant="outline">{row.enabled ? '启用' : '停用'}</Badge>,
+          <Badge variant="outline">{row.enabled ? t('status.enabled') : t('status.disabled')}</Badge>,
           <RowActions name={row.name}>
             <DropdownMenuItem
               onSelect={() => {
@@ -150,7 +177,7 @@ export default function TenantPackagesPage() {
                 });
               }}
             >
-              编辑与菜单权限
+              {t('packages.edit_menu_permissions')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
@@ -159,7 +186,7 @@ export default function TenantPackagesPage() {
                 setSelectedTenants(row.tenantIds);
               }}
             >
-              管理套餐企业
+              {t('packages.manage_tenants')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
@@ -167,7 +194,7 @@ export default function TenantPackagesPage() {
                 setRemoving(row);
               }}
             >
-              删除套餐
+              {t('packages.delete')}
             </DropdownMenuItem>
           </RowActions>,
         ]}
@@ -176,7 +203,7 @@ export default function TenantPackagesPage() {
 
       {editor && (
         <AdminDialog
-          title={editor.isNew ? '新增租户套餐' : '编辑租户套餐'}
+          title={editor.isNew ? t('packages.create_title') : t('packages.edit_title')}
           wide
           busy={busy}
           onClose={() => setEditor(null)}
@@ -200,13 +227,13 @@ export default function TenantPackagesPage() {
                   await saveTenantPackage(editor.isNew ? null : (editor.id ?? null), body);
                   setEditor(null);
                 },
-                editor.isNew ? '租户套餐已创建。' : '租户套餐已更新。',
+                editor.isNew ? t('packages.created') : t('packages.updated'),
               );
             }}
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <Label>
-                套餐编码
+                {t('packages.code')}
                 <Input
                   required
                   maxLength={40}
@@ -215,7 +242,7 @@ export default function TenantPackagesPage() {
                 />
               </Label>
               <Label>
-                套餐名称
+                {t('field.tenant_name')}
                 <Input
                   required
                   maxLength={100}
@@ -224,7 +251,7 @@ export default function TenantPackagesPage() {
                 />
               </Label>
               <Label>
-                成员上限（留空不限）
+                {t('lifecycle.member_limit')}
                 <Input
                   type="number"
                   min={1}
@@ -234,7 +261,7 @@ export default function TenantPackagesPage() {
                 />
               </Label>
               <Label>
-                说明
+                {t('field.description')}
                 <Input
                   maxLength={240}
                   value={editor.description ?? ''}
@@ -244,7 +271,9 @@ export default function TenantPackagesPage() {
             </div>
             <div>
               <div className="mb-1 flex items-center justify-between text-sm font-medium">
-                <span>套餐菜单权限（已选 {editor.menuNodeIds.length} 项）</span>
+                <span>
+                  {t('packages.menu_permissions_count', { count: String(editor.menuNodeIds.length) })}
+                </span>
                 <div className="flex gap-1">
                   <Button
                     type="button"
@@ -252,7 +281,7 @@ export default function TenantPackagesPage() {
                     variant="outline"
                     onClick={() => setEditor({ ...editor, menuNodeIds: menuTreeNodes.map((n) => n.id) })}
                   >
-                    全选
+                    {t('action.select_all')}
                   </Button>
                   <Button
                     type="button"
@@ -260,7 +289,7 @@ export default function TenantPackagesPage() {
                     variant="outline"
                     onClick={() => setEditor({ ...editor, menuNodeIds: [] })}
                   >
-                    清空
+                    {t('action.clear')}
                   </Button>
                 </div>
               </div>
@@ -282,9 +311,13 @@ export default function TenantPackagesPage() {
                         })
                       }
                     />
-                    <span>{node.label}</span>
+                    <span>{menuNodeLabel(node, locale.activeLocale, t)}</span>
                     <Badge variant="outline" className="text-[10px]">
-                      {node.kind === 'directory' ? '目录' : node.kind === 'button' ? '按钮' : '菜单'}
+                      {node.kind === 'directory'
+                        ? t('field.directory')
+                        : node.kind === 'button'
+                          ? t('field.button')
+                          : t('field.menu')}
                     </Badge>
                   </Label>
                 ))}
@@ -297,7 +330,7 @@ export default function TenantPackagesPage() {
                     checked={editor.enabled}
                     onChange={(e) => setEditor({ ...editor, enabled: e.target.checked })}
                   />
-                  已启用
+                  {t('status.enabled')}
                 </Label>
                 {!editor.isNew && editor.tenantIds.length > 0 && (
                   <Label className="check relative">
@@ -305,12 +338,12 @@ export default function TenantPackagesPage() {
                       checked={editor.syncBoundMaxMembers}
                       onChange={(e) => setEditor({ ...editor, syncBoundMaxMembers: e.target.checked })}
                     />
-                    同步更新已绑定企业（{editor.tenantIds.length} 家）的成员上限
+                    {t('packages.sync_bound_limit', { count: String(editor.tenantIds.length) })}
                   </Label>
                 )}
               </div>
               <Button type="submit" disabled={busy}>
-                保存
+                {t('action.save')}
               </Button>
             </div>
           </form>
@@ -318,7 +351,11 @@ export default function TenantPackagesPage() {
       )}
 
       {bindPkg && (
-        <AdminDialog title={`管理套餐企业 · ${bindPkg.name}`} busy={busy} onClose={() => setBindPkg(null)}>
+        <AdminDialog
+          title={t('packages.manage_tenants_title', { name: bindPkg.name })}
+          busy={busy}
+          onClose={() => setBindPkg(null)}
+        >
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <div className="relative max-h-64 space-y-2 overflow-y-auto rounded border p-2">
             {(tenantsRes.data?.items ?? []).map((t) => (
@@ -345,10 +382,10 @@ export default function TenantPackagesPage() {
                 act(async () => {
                   await bindPackageTenants(bindPkg.id, selectedTenants);
                   setBindPkg(null);
-                }, '已批量添加套餐企业。')
+                }, t('packages.tenants_added'))
               }
             >
-              批量绑定选中企业
+              {t('packages.bind_selected')}
             </Button>
             <Button
               type="button"
@@ -358,10 +395,10 @@ export default function TenantPackagesPage() {
                 act(async () => {
                   await unbindPackageTenants(bindPkg.id, selectedTenants);
                   setBindPkg(null);
-                }, '已批量移除套餐企业。')
+                }, t('packages.tenants_removed'))
               }
             >
-              批量移除选中企业
+              {t('packages.unbind_selected')}
             </Button>
           </div>
         </AdminDialog>
@@ -369,8 +406,8 @@ export default function TenantPackagesPage() {
 
       {removing && (
         <ConfirmDialog
-          title={`删除租户套餐「${removing.name}」？`}
-          description="删除后将同时解绑该套餐下的企业关联。"
+          title={t('packages.delete_title', { name: removing.name })}
+          description={t('packages.delete_description')}
           busy={busy}
           error={error}
           onClose={() => setRemoving(null)}
@@ -378,7 +415,7 @@ export default function TenantPackagesPage() {
             act(async () => {
               await removeTenantPackage(removing.id);
               setRemoving(null);
-            }, '租户套餐已删除。')
+            }, t('packages.deleted'))
           }
         />
       )}

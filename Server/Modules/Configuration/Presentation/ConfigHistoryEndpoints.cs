@@ -50,19 +50,19 @@ static partial class ConfigHistory {
                 switch(decision)
                 {
                     case RollbackDecision.InvalidVersion:
-                        return ApiContract.Error(400,"需要有效的目标版本和当前版本。");
+                        return ApiContract.Error(400,"需要有效的目标版本和当前版本。","configuration.invalid_rollback_versions");
                     case RollbackDecision.NoHistory:
-                        return ApiContract.Error(409,"此配置还没有可回滚的历史版本。");
+                        return ApiContract.Error(409,"此配置还没有可回滚的历史版本。","configuration.no_rollback_history");
                     case RollbackDecision.CurrentChanged:
-                        return ApiContract.Error(412,"配置已更新。请刷新历史后再回滚。",currentVersion:latest);
+                        return ApiContract.Error(412,"配置已更新。请刷新历史后再回滚。","version_conflict",currentVersion:latest);
                     case RollbackDecision.AlreadyCurrent:
-                        return ApiContract.Error(409,"所选版本已是当前版本。",currentVersion:latest);
+                        return ApiContract.Error(409,"所选版本已是当前版本。","configuration.rollback_already_current",currentVersion:latest);
                 }
                 var row=ConfigHistoryRepository.Version(c,tx,tenant,id,version);
                 if(row is null)return Results.NotFound();
                 var restored=new Snapshot(row.name,row.value);
                 if(!Allowed(restored.Name,restored.Value))
-                    return ApiContract.Error(409,"此历史配置不符合当前的非机密配置要求，不能回滚。");
+                    return ApiContract.Error(409,"此历史配置不符合当前的非机密配置要求，不能回滚。","configuration.rollback_non_secret_violation");
                 if(ConfigurationRepository.UpdateConfig(c,tx,tenant,id,restored.Name,restored.Value)!=1)return Results.NotFound();
                 var next=ConfigurationRules.NextVersion(latest);
                 Insert(c,tx,tenant,id,next,restored,a.User,"rollback",Now(),version);

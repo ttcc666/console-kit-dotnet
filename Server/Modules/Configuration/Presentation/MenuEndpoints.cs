@@ -100,7 +100,11 @@ static class MenuEndpoints
     /// <returns>路由键到本租户显示名的映射。</returns>
     internal static IReadOnlyDictionary<string,string> RouteLabels(DbConnection c,string tenant)
         =>MenuRepository.Stored(c,null,tenant).Where(n=>n.Kind=="menu"&&n.RouteKey is not null)
-            .GroupBy(n=>n.RouteKey!,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>g.First().Label,StringComparer.Ordinal);
+            .GroupBy(n=>n.RouteKey!,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>{
+                var n=g.First();
+                var lang=System.Globalization.CultureInfo.CurrentUICulture.Name;
+                return n.Labels is not null && n.Labels.TryGetValue(lang, out var localized) ? localized : n.Label;
+            },StringComparer.Ordinal);
     /// <summary>检查路由所属模块是否支持写操作。</summary>
     /// <param name="module">所属资源模块的标识。</param>
     /// <returns>模块属于可变资源或支持写入的 positions、menus、notify 模块时为 true。</returns>
@@ -189,72 +193,72 @@ static class MenuEndpoints
         var local=tenant is not (MenuRepository.Platform or MenuTemplates.Draft);
         var hasRoleIds=raw.RoleIds is not null;
         var roleIds=raw.RoleIds;
-        if(hasRoleIds&&(!local||roleIds is null||kind=="directory"))return Bad("请选择当前租户内的可授予角色。");
+        if(hasRoleIds&&(!local||roleIds is null||kind=="directory"))return Bad("请选择当前租户内的可授予角色。","configuration.menu_invalid_roles");
         var owner=local&&IsTenantOwner(c,tx,tenant,actor);
         if(hasRoleIds&&!owner)return Results.StatusCode(403);
         if(kind is not ("directory" or "menu" or "button")||label is not {Length:>0 and <=60})
-            return Bad("请选择目录、菜单或按钮，标题长度为 1–60 字符。");
+            return Bad("请选择目录、菜单或按钮，标题长度为 1–60 字符。","configuration.menu_invalid_node_title");
 
         Node? prior=null;
         if(requestedId!="new")
         {
             if(!ConsoleKit.Infrastructure.Foundation.SnowflakeId.IsEntityId(requestedId)||!lookup.TryGetValue(requestedId,out prior))return Results.NotFound();
             if(raw.ExpectedVersion.HasValue&&raw.ExpectedVersion.Value!=prior.Version)
-                return ApiContract.Error(409,"节点已变更，请刷新后重新编辑。");
+                return ApiContract.Error(409,"节点已变更，请刷新后重新编辑。","configuration.menu_node_conflict");
         }
         var enabled=raw.Enabled??prior?.Enabled??true;
         var path=raw.RoutePath is not null?Clean(raw.RoutePath):prior?.RoutePath??(kind=="menu"?route:null);
-        if(prior?.Kind=="menu" && prior.RouteKey is ("menus" or "platform-menus") && route!=prior.RouteKey)return Bad("管理入口不能更换页面。");
-        if(prior is not null&&prior.Kind!=kind)return Bad("不能改变已存在的节点类型。");
-        if(prior is null&&current.Length>=550)return Bad("菜单树最多支持 550 个节点。");
+        if(prior?.Kind=="menu" && prior.RouteKey is ("menus" or "platform-menus") && route!=prior.RouteKey)return Bad("管理入口不能更换页面。","configuration.menu_admin_page_locked");
+        if(prior is not null&&prior.Kind!=kind)return Bad("不能改变已存在的节点类型。","configuration.menu_kind_immutable");
+        if(prior is null&&current.Length>=550)return Bad("菜单树最多支持 550 个节点。","configuration.menu_max_nodes");
         var id=prior?.Id??Key();
         Node? parent=null;
         if(parentId is not null&&!lookup.TryGetValue(parentId,out parent))
-            return Bad("父节点必须属于当前菜单树。");
+            return Bad("父节点必须属于当前菜单树。","configuration.menu_parent_not_found");
         if(kind=="directory")
         {
             if(path is not null||route is not null||permission is not null||parent is not null&&parent.Kind!="directory")
-                return Bad("目录不绑定路由或权限，只能放在根节点或目录下。");
+                return Bad("目录不绑定路由或权限，只能放在根节点或目录下。","configuration.menu_directory_parent_invalid");
         }
         else if(kind=="menu")
         {
-            if(parent is not null&&parent.Kind!="directory")return Bad("菜单只能放在根节点或目录下。");
-            if(route is null||!(tenant==MenuRepository.Platform?PublishedPages.Platform:PublishedPages.Tenant).ContainsKey(route))return Bad("路由必须选择已注册的模块。");
+            if(parent is not null&&parent.Kind!="directory")return Bad("菜单只能放在根节点或目录下。","configuration.menu_parent_must_be_directory");
+            if(route is null||!(tenant==MenuRepository.Platform?PublishedPages.Platform:PublishedPages.Tenant).ContainsKey(route))return Bad("路由必须选择已注册的模块。","configuration.menu_route_not_registered");
             if(path is not { Length: >0 and <=200 }||path.Split('/').Any(s=>s.Length==0||
                 !s.All(ch=>char.IsAsciiLetterLower(ch)||char.IsAsciiDigit(ch)||ch is '-' or '_')))
-                return Bad("路径须为 1–200 个字符，各段可用小写字母、数字、短横线或下划线，以 / 分隔。");
+                return Bad("路径须为 1–200 个字符，各段可用小写字母、数字、短横线或下划线，以 / 分隔。","configuration.menu_invalid_path");
             if((path is "menus" or "platform-menus" or "tenant-picker"||route is "menus" or "platform-menus" or "tenant-picker")&&path!=route)
-                return Bad("系统管理与租户选择入口须使用原路径。");
+                return Bad("系统管理与租户选择入口须使用原路径。","configuration.menu_system_path_locked");
             if(route is ("menus" or "platform-menus")&&(parent is not null||permission is not null||!enabled))
-                return Bad("菜单管理入口必须保留在根节点，不允许设置额外权限。");
-            if(permission is not null&&!AllowedPermission(tenant,route,permission))return Bad("权限码必须属于该菜单对应的模块。");
+                return Bad("菜单管理入口必须保留在根节点，不允许设置额外权限。","configuration.menu_root_required");
+            if(permission is not null&&!AllowedPermission(tenant,route,permission))return Bad("权限码必须属于该菜单对应的模块。","configuration.menu_invalid_permission");
             if(current.Any(n=>n.Kind=="menu"&&n.RoutePath==path&&n.Id!=id))
-                return ApiContract.Error(409,"该路径已被其他菜单使用。");
+                return ApiContract.Error(409,"该路径已被其他菜单使用。","configuration.menu_path_in_use");
             if(prior is not null&&prior.RouteKey!=route&&current.Any(n=>n.ParentId==id))
-                return ApiContract.Error(409,"该菜单下已有按钮，请先移除按钮再切换模块。");
+                return ApiContract.Error(409,"该菜单下已有按钮，请先移除按钮再切换模块。","configuration.menu_remove_buttons_first");
         }
         else
         {
-            if(path is not null)return Bad("按钮不能配置路由路径。");
+            if(path is not null)return Bad("按钮不能配置路由路径。","configuration.menu_button_no_path");
             if(parent is not {Kind:"menu",RouteKey:not null})
-                return Bad("按钮必须挂在一个菜单节点下。");
+                return Bad("按钮必须挂在一个菜单节点下。","configuration.menu_button_parent_required");
             if(route is not null&&route!=parent.RouteKey||permission is null||
                 !AllowedPermission(tenant,parent.RouteKey,permission)&&PublishedPages.Get(tenant,parent.RouteKey)?.Actions.Any(a=>a.Key==permission)!=true)
-                return Bad("按钮必须使用父菜单对应的模块及权限码。");
+                return Bad("按钮必须使用父菜单对应的模块及权限码。","configuration.menu_button_parent_mismatch");
             route=parent.RouteKey;
         }
         var visited=new HashSet<string>(StringComparer.Ordinal){id};
         var depth=0;
         for(var p=parent;p is not null;p=p.ParentId is not null?lookup.GetValueOrDefault(p.ParentId):null)
         {
-            if(!visited.Add(p.Id))return Bad("菜单树不能形成循环。");
-            if(++depth>20)return Bad("菜单树最多支持 20 层父节点。");
+            if(!visited.Add(p.Id))return Bad("菜单树不能形成循环。","configuration.menu_cycle_detected");
+            if(++depth>20)return Bad("菜单树最多支持 20 层父节点。","configuration.menu_max_depth");
         }
         if(prior is not null && prior.ParentId!=parentId){
             var children=current.ToLookup(n=>n.ParentId);
             var level=children[id].ToArray();
             while(level.Length>0){
-                if(++depth>20)return Bad("移动后子菜单超过 20 层父节点。");
+                if(++depth>20)return Bad("移动后子菜单超过 20 层父节点。","configuration.menu_children_max_depth");
                 level=level.SelectMany(n=>children[n.Id]).ToArray();
             }
         }
@@ -262,17 +266,37 @@ static class MenuEndpoints
         if(pkg is not null)
         {
             if(prior is not null&&!pkg.AllowsNode(prior.Id,prior.Kind,prior.RouteKey,prior.Permission))
-                return ApiContract.Error(403,"当前租户套餐未包含该菜单或操作权限。");
+                return ApiContract.Error(403,"当前租户套餐未包含该菜单或操作权限。","configuration.menu_plan_missing_node");
             if(kind=="menu"&&!pkg.AllowsPage(route!))
-                return ApiContract.Error(403,"当前租户套餐未包含该页面权限。");
+                return ApiContract.Error(403,"当前租户套餐未包含该页面权限。","configuration.menu_plan_missing_page");
             if(kind=="button"&&(!pkg.AllowsPage(parent!.RouteKey!)||!pkg.AllowsAction(parent.RouteKey!,permission!)))
-                return ApiContract.Error(403,"当前租户套餐未包含该操作权限。");
+                return ApiContract.Error(403,"当前租户套餐未包含该操作权限。","configuration.menu_plan_missing_action");
         }
         var order=Math.Clamp(raw.Order??100,0,10000);
         var visible=route is ("menus" or "platform-menus")&&kind=="menu"||(raw.Visible??true);
         var icon=Clean(raw.Icon);
-        if(icon is not (null or "folder" or "settings" or "users" or "shield" or "file" or "activity" or "home" or "bell"))return Bad("请选择有效图标。");
-        var labelKey=prior?.Label==label && prior.RouteKey==route?prior.LabelKey:null;
+        if(icon is not (null or "folder" or "settings" or "users" or "shield" or "file" or "activity" or "home" or "bell"))return Bad("请选择有效图标。","configuration.menu_invalid_icon");
+        Dictionary<string,string>? labels=null;
+        if(raw.Labels is {Count:>0})
+        {
+            var cleaned=new Dictionary<string,string>(StringComparer.Ordinal);
+            foreach(var (localeKey,localeValue) in raw.Labels)
+            {
+                var k=Clean(localeKey);
+                var v=Clean(localeValue);
+                if(v is null)continue;
+                if(k is null||!SharedResource.IsSupported(k)||v.Length>60)
+                    return Bad("语言译文仅支持已启用语言，且每项不超过 60 字符。","configuration.menu_invalid_labels");
+                cleaned[k]=v;
+            }
+            if(cleaned.Count>0)labels=cleaned;
+        }
+        var labelKey=prior?.Label==label && prior.RouteKey==route
+            ? prior.LabelKey
+            : prior is null && kind=="button" && route is not null && permission is not null &&
+              PublishedPages.Get(tenant,route)?.Actions.FirstOrDefault(x=>x.Key==permission)?.Label==label
+                ? $"pageAction.{route}.{permission}"
+                : null;
         if(local&&!owner&&prior is not null&&(prior.RouteKey!=route||prior.Permission!=permission||prior.ParentId!=parentId||!prior.Enabled&&enabled))
         {
             var assigned=RoleAssignments(c,tx,tenant);
@@ -280,24 +304,25 @@ static class MenuEndpoints
                 for(Node? cursor=n;cursor is not null;cursor=cursor.ParentId is null?null:lookup.GetValueOrDefault(cursor.ParentId))
                     if(cursor.Id==id)return Results.StatusCode(403);
         }
-        var row=new MenuNodeRow{t=tenant,id=id,kind=kind,label=label,label_key=labelKey,icon=icon,parent_id=parentId,route_key=kind=="menu"?path:route,permission=permission,sort_order=order,visible=visible?1:0};
+        var labelsJson=labels is null?null:JsonSerializer.Serialize(labels);
+        var row=new MenuNodeRow{t=tenant,id=id,kind=kind,label=label,label_key=labelKey,labels_json=labelsJson,icon=icon,parent_id=parentId,route_key=kind=="menu"?path:route,permission=permission,sort_order=order,visible=visible?1:0};
         MenuRepository.Save(c,tx,row,prior is null);
         var version=(prior?.Version??0)+1;
         MenuRepository.SaveSettings(c,tx,new(){t=tenant,id=id,component_key=route,enabled=enabled?1:0,version=version});
-        var saved=new Node(id,kind,label,parentId,route,permission,order,visible,icon,labelKey,path,enabled,version);
-        var definitionChanged=prior is null||prior with {Version=version}!=saved;
+        var saved=new Node(id,kind,label,parentId,route,permission,order,visible,icon,labelKey,path,enabled,version,labels);
+        var definitionChanged=prior is null||(prior with {Version=version,Labels=null})!=(saved with {Labels=null})||!Node.LabelsEqual(prior.Labels,saved.Labels);
         if(roleIds is not null&&prior is not null)prior=prior with {RoleIds=RoleIds(c,tx,tenant,id)};
         if(roleIds is not null&&ReplaceNodeRoles(c,tx,tenant,id,roleIds,actor) is {} denied)return denied;
         if(raw.NewActions is { } additions)
         {
-            if(kind!="menu")return Bad("只有菜单可以添加按钮列表。");
+            if(kind!="menu")return Bad("只有菜单可以添加按钮列表。","configuration.menu_only_menu_accepts_buttons");
             var page=PublishedPages.Get(tenant,route!)!;
-            if(additions.Length>page.Actions.Length)return Bad("按钮数量超过当前页面的可用动作。");
+            if(additions.Length>page.Actions.Length)return Bad("按钮数量超过当前页面的可用动作。","configuration.menu_too_many_buttons");
             var used=current.Where(n=>n.Kind=="button"&&n.ParentId==id).Select(n=>n.Permission).ToHashSet();
             foreach(var addition in additions)
             {
                 var action=page.Actions.SingleOrDefault(a=>a.Key==Clean(addition.Key));
-                if(action is null||!used.Add(action.Key))return Bad("按钮动作不存在或已添加。");
+                if(action is null||!used.Add(action.Key))return Bad("按钮动作不存在或已添加。","configuration.menu_button_action_invalid");
                 var child=new ConfigurationSpecs.MenuNodeInput("button",action.Label,id,Order:Array.IndexOf(page.Actions,action),
                     ActionKey:action.Key,RoleIds:addition.RoleIds);
                 var result=Upsert(c,tx,tenant,actor,"new",child);
@@ -325,9 +350,9 @@ static class MenuEndpoints
         var all=MenuRepository.Stored(c,tx,tenant);
         var node=all.SingleOrDefault(n=>n.Id==id);
         if(node is null)return Results.NotFound();
-        if(expectedVersion.HasValue&&expectedVersion!=node.Version)return ApiContract.Error(409,"节点已变更，请刷新后再删除。");
-        if(node.Kind=="menu" && node.RouteKey is ("menus" or "platform-menus"))return Bad("请保留菜单管理入口。");
-        if(all.Any(n=>n.ParentId==id))return ApiContract.Error(409,"该节点还有子节点，请先移动或删除子节点。");
+        if(expectedVersion.HasValue&&expectedVersion!=node.Version)return ApiContract.Error(409,"节点已变更，请刷新后再删除。","configuration.menu_node_conflict");
+        if(node.Kind=="menu" && node.RouteKey is ("menus" or "platform-menus"))return Bad("请保留菜单管理入口。","configuration.menu_admin_node_protected");
+        if(all.Any(n=>n.ParentId==id))return ApiContract.Error(409,"该节点还有子节点，请先移动或删除子节点。","configuration.menu_node_has_children");
         var local=tenant is not (MenuRepository.Platform or MenuTemplates.Draft);
         if(local)
         {

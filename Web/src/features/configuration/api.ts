@@ -523,6 +523,7 @@ export const menuTreeItemSchema = z.object({
   kind: z.string(),
   label: z.string(),
   labelKey: z.string().nullable().optional(),
+  labels: z.record(z.string(), z.string()).nullable().optional(),
   parentId: z.string().nullable(),
   routeKey: z.string().nullable(),
   routePath: z.string().nullable().optional(),

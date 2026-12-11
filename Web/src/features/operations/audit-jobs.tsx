@@ -17,8 +17,15 @@ import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FieldSelect, FieldOption, ErrorAlert, StatusAlert } from '@/components/console-fields';
+import {
+  DateTimeRangePicker,
+  FieldSelect,
+  FieldOption,
+  ErrorAlert,
+  StatusAlert,
+} from '@/components/console-fields';
 import { usePageActions } from '@/shared/page-actions';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 import { Button } from '@/components/ui/button';
 import {
   type AuditChange,
@@ -26,22 +33,19 @@ import {
   exportAuditCsv,
   fetchAuditEvents,
   fetchJobRuns,
+  formatIpLocation,
   type ListAuditEventsParams,
   retryJobRun,
   triggerJobRun,
 } from './api';
 
-const date = (v: number | null | undefined) => (v ? new Date(v * 1000).toLocaleString() : '—');
-const statuses: Record<string, string> = {
-  queued: '排队中',
-  running: '运行中',
-  succeeded: '成功',
-  failed: '失败',
-  cancelled: '已取消',
-  skipped: '已跳过',
-};
-const triggers: Record<string, string> = { scheduled: '定时', manual: '手动', retry: '重试' };
-
+const date = (v: number | null | undefined) =>
+  v
+    ? new Intl.DateTimeFormat(document.documentElement.lang || 'zh-CN', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }).format(new Date(v * 1000))
+    : '—';
 function LoadError({ error }: { error: string }) {
   return error ? <ErrorAlert>{error}</ErrorAlert> : null;
 }
@@ -56,11 +60,33 @@ function readJSON(x: unknown) {
 }
 
 const pretty = (v: string | null | undefined) => v ?? '—';
+const statusText = (value: string, t: (key: string) => string) => {
+  const labels: Record<string, string> = {
+    queued: 'operations.job_status.queued',
+    running: 'operations.job_status.running',
+    succeeded: 'operations.job_status.succeeded',
+    failed: 'operations.job_status.failed',
+    cancelled: 'operations.job_status.cancelled',
+    skipped: 'operations.job_status.skipped',
+  };
+  const key = labels[value];
+  return key ? t(key) : value;
+};
+const triggerText = (value: string, t: (key: string) => string) => {
+  const labels: Record<string, string> = {
+    scheduled: 'operations.trigger.scheduled',
+    manual: 'operations.trigger.manual',
+    retry: 'operations.trigger.retry',
+  };
+  const key = labels[value];
+  return key ? t(key) : value;
+};
 
 /**
  * 分页查看租户审计事件，按操作、时间和结果筛选，并使用相同条件导出 CSV。
  */
 export function AuditExplorer({ base }: { base: string }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
@@ -95,7 +121,7 @@ export function AuditExplorer({ base }: { base: string }) {
     if (fromRaw) next.from = Math.floor(new Date(fromRaw).getTime() / 1000);
     if (toRaw) next.to = Math.floor(new Date(toRaw).getTime() / 1000);
     if (next.from != null && next.to != null && next.from > next.to) {
-      setError('开始时间不能晚于结束时间。');
+      setError(t('operations.start_after_end'));
       return;
     }
     setError('');
@@ -115,54 +141,51 @@ export function AuditExplorer({ base }: { base: string }) {
     }
   }
 
-  const outcomeText = (value: string) => (value === 'failure' ? '失败' : '已记录');
+  const outcomeText = (value: string) =>
+    value === 'failure' ? t('operations.failed') : t('operations.recorded');
   return (
     <Panel
-      title="操作审计"
-      description="按筛选条件查询当前租户。导出包含最近至多 1000 条匹配记录。"
+      title={t('operations.audit.title')}
+      description={t('operations.audit.description')}
       action={
         can('export') && (
           <Button type="button" variant="outline" disabled={exportBusy || !data} onClick={exportCsv}>
-            导出筛选结果
+            {t('operations.export_filtered')}
           </Button>
         )
       }
     >
       <form onSubmit={query} className="filter-grid">
         <Label>
-          关键词
+          {t('operations.keyword')}
           <Input name="q" type="search" maxLength={120} />
         </Label>
         <Label>
-          操作者
-          <Input name="actor" maxLength={120} placeholder="邮箱或部分文字" />
+          {t('operations.actor')}
+          <Input name="actor" maxLength={120} placeholder={t('operations.email_or_text')} />
         </Label>
         <Label>
-          操作
-          <Input name="action" maxLength={120} placeholder="例如 roles.update" />
+          {t('operations.action')}
+          <Input name="action" maxLength={120} placeholder={t('operations.action_example')} />
         </Label>
         <Label>
-          模块
-          <Input name="module" maxLength={60} placeholder="例如 roles" />
+          {t('operations.module')}
+          <Input name="module" maxLength={60} placeholder={t('operations.module_example')} />
         </Label>
         <Label>
-          结果
+          {t('operations.result')}
           <FieldSelect name="outcome">
-            <FieldOption value="">所有结果</FieldOption>
-            <FieldOption value="recorded">已记录</FieldOption>
-            <FieldOption value="failure">失败</FieldOption>
+            <FieldOption value="">{t('operations.all_results')}</FieldOption>
+            <FieldOption value="recorded">{t('operations.recorded')}</FieldOption>
+            <FieldOption value="failure">{t('operations.failed')}</FieldOption>
           </FieldSelect>
         </Label>
-        <Label>
-          开始时间
-          <Input name="from" type="datetime-local" />
-        </Label>
-        <Label>
-          结束时间
-          <Input name="to" type="datetime-local" />
+        <Label className="sm:col-span-2">
+          {t('operations.time_range')}
+          <DateTimeRangePicker fromName="from" toName="to" />
         </Label>
         <div className="actions">
-          <Button>筛选</Button>
+          <Button>{t('operations.filter')}</Button>
           <Button
             variant="outline"
             type="reset"
@@ -172,52 +195,59 @@ export function AuditExplorer({ base }: { base: string }) {
               setError('');
             }}
           >
-            清除
+            {t('operations.clear')}
           </Button>
         </div>
       </form>
       <LoadError error={error} />
       {selected && (
-        <AdminDialog title="审计变更详情" wide onClose={() => setSelected(null)}>
+        <AdminDialog title={t('operations.audit.details')} wide onClose={() => setSelected(null)}>
           <Details
             items={[
-              ['操作', selected.name ?? selected.action],
-              ['时间', date(selected.at)],
-              ['操作人', selected.actor],
-              ['目标', selected.target],
-              ['模块', selected.module],
-              ['结果', outcomeText(selected.outcome)],
+              [t('operations.action'), selected.name ?? selected.action],
+              [t('operations.time'), date(selected.at)],
+              [t('operations.actor'), selected.actor],
+              [t('operations.target'), selected.target],
+              [t('operations.module'), selected.module],
+              [t('operations.result'), outcomeText(selected.outcome)],
               ['IP', selected.ip || '—'],
-              ['IP 归属地', selected.ipLocation || '—'],
+              [t('operations.ip_location'), formatIpLocation(selected.ipLocation, t)],
             ]}
           />
           {selected.changes.length ? (
             <div className="mt-4">
               <RecordsTable
-                name="字段变更"
-                headers={['字段', '变更前', '变更后']}
+                name={t('operations.field_changes')}
+                headers={[t('operations.field'), t('operations.before'), t('operations.after')]}
                 rows={selected.changes}
                 render={(row: AuditChange) => [row.field, readJSON(row.before), readJSON(row.after)]}
               />
             </div>
           ) : (
-            <p className="mt-4 text-sm text-muted-foreground">未记录结构化的字段变更。</p>
+            <p className="mt-4 text-sm text-muted-foreground">{t('operations.no_structured_changes')}</p>
           )}
         </AdminDialog>
       )}
       <RecordsTable
         resource={resource}
-        name="审计记录"
-        headers={['时间', '操作', '操作者', 'IP 归属地', '结果', '操作详情']}
+        name={t('operations.audit.records')}
+        headers={[
+          t('operations.time'),
+          t('operations.action'),
+          t('operations.actor'),
+          t('operations.ip_location'),
+          t('operations.result'),
+          t('operations.action_details'),
+        ]}
         rows={data?.items ?? []}
         render={(x) => [
           date(x.at),
           x.name ?? x.action,
           x.actor,
-          x.ipLocation ? `${x.ip || ''} (${x.ipLocation})` : x.ip || '—',
+          x.ipLocation ? `${x.ip || ''} (${formatIpLocation(x.ipLocation, t)})` : x.ip || '—',
           outcomeText(x.outcome),
           <RowActions name={x.name}>
-            <DropdownMenuItem onSelect={() => setSelected(x)}>查看</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSelected(x)}>{t('operations.view')}</DropdownMenuItem>
           </RowActions>,
         ]}
       />
@@ -242,6 +272,7 @@ export function JobHistory({
   onClose: () => void;
   changed?: () => void;
 }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -264,7 +295,7 @@ export function JobHistory({
     try {
       await fn();
       setPage(1);
-      setInfo('已提交，等待工作器处理。');
+      setInfo(t('operations.submitted'));
       resource.reload();
       changed?.();
     } catch (e: unknown) {
@@ -275,26 +306,39 @@ export function JobHistory({
   }
 
   return (
-    <AdminDialog title={'运行历史 · ' + row.name} wide busy={busy} onClose={onClose}>
+    <AdminDialog
+      title={t('operations.run_history_title', { name: row.name })}
+      wide
+      busy={busy}
+      onClose={onClose}
+    >
       <div className="row">
         {editable && can('run') && (
           <Button disabled={busy} onClick={() => execute(() => triggerJobRun(base, row.id))}>
-            手动运行
+            {t('operations.run_now')}
           </Button>
         )}
       </div>
       <LoadError error={error} />
       {info && <StatusAlert>{info}</StatusAlert>}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="状态、触发方式或操作者" />}
-        emptyText="暂无运行记录。"
+        toolbar={<PageSearch search={search} label={t('operations.search_runs')} />}
+        emptyText={t('operations.no_runs')}
         resource={resource}
-        name="运行历史"
-        headers={['状态', '触发方式', '开始时间', '结束时间', '错误', '操作者', '操作']}
+        name={t('operations.run_history')}
+        headers={[
+          t('operations.status'),
+          t('operations.trigger'),
+          t('operations.start_time'),
+          t('operations.end_time'),
+          t('operations.error'),
+          t('operations.actor'),
+          t('operations.actions'),
+        ]}
         rows={data?.items ?? []}
         render={(x) => [
-          statuses[x.status] || pretty(x.status),
-          triggers[x.trigger] || pretty(x.trigger),
+          statusText(x.status, t),
+          triggerText(x.trigger, t),
           date(x.started || x.created),
           x.finished ? date(x.finished) : null,
           x.error,
@@ -305,7 +349,7 @@ export function JobHistory({
                 disabled={busy}
                 onSelect={() => execute(() => retryJobRun(base, row.id, x.id))}
               >
-                重试
+                {t('operations.retry')}
               </DropdownMenuItem>
             </RowActions>
           ),

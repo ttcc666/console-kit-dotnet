@@ -44,6 +44,7 @@ internal class MenuNodeRow {
     public string kind {get;set;}="";
     public string label {get;set;}="";
     [SugarColumn(IsNullable=true)] public string? label_key {get;set;}
+    [SugarColumn(ColumnDataType="text",IsNullable=true)] public string? labels_json {get;set;}
     [SugarColumn(IsNullable=true)] public string? icon {get;set;}
     [SugarColumn(IsNullable=true)] public string? parent_id {get;set;}
     [SugarColumn(IsNullable=true)] public string? route_key {get;set;}

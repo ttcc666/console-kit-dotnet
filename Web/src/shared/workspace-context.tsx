@@ -58,8 +58,9 @@ export type WorkspaceSession = {
 
 export type WorkspaceLocale = {
   activeLocale: string;
+  supportedLocales: { key: string; label: string }[];
   profileLocale: Resource<{ locale: string; locales: { key: string; label: string }[] }>;
-  t: (key: string, fallback: string) => string;
+  t: (key: string, args?: Record<string, unknown>) => string;
   change: (locale: string) => Promise<void>;
 };
 
@@ -69,7 +70,7 @@ export type WorkspaceValue = {
   nav: WorkspaceNav | null;
   heading: string;
   editable: boolean;
-  t: (key: string, fallback: string) => string;
+  t: (key: string, args?: Record<string, unknown>) => string;
   liveRevision: number;
   security: WorkspaceSecurity;
   refreshSecurity: (reload?: boolean) => Promise<void>;
@@ -93,6 +94,21 @@ export const WorkspaceProvider = WorkspaceContext.Provider;
 export function useWorkspace(): WorkspaceValue {
   const value = useContext(WorkspaceContext);
   if (!value) throw new Error('useWorkspace must be used inside WorkspaceProvider.');
+  return value;
+}
+
+export type Translator = WorkspaceValue['t'];
+
+const TranslatorContext = createContext<Translator | null>(null);
+
+export const TranslatorProvider = TranslatorContext.Provider;
+
+/**
+ * 读取当前作用域名下的统一翻译函数；必须在 TranslatorProvider 内部调用。
+ */
+export function useTranslator(): Translator {
+  const value = useContext(TranslatorContext);
+  if (!value) throw new Error('useTranslator must be used inside TranslatorProvider.');
   return value;
 }
 

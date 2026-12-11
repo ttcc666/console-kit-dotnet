@@ -37,7 +37,7 @@ static partial class DeliveryModule
             var a = Gate(c, null, tenant, Uid(h), h); if (a is null) return Results.NotFound();
             if (!a.Can("notify")) return Results.Forbid();
             var ok = validation.Validate(query);
-            if (!ok.IsValid) return ApiContract.Error(400, "分页或筛选参数无效。", errors: ok.ToDictionary());
+            if (!ok.IsValid) return ApiContract.Error(400, "分页或筛选参数无效。", "validation_failed", errors: ok.ToDictionary());
             var list = DeliveryRepository.SummaryRows(c, tenant, query).ReadPage(query).ConvertAll(DeliveryMapping.Summarize);
             return ApiContract.Page(list, query);
         })
@@ -82,7 +82,7 @@ static partial class DeliveryModule
             if (input.Audience != "user" && !a.Owner) return Results.Forbid();
             input = input with { Title = input.Title?.Trim(), Body = input.Body?.Trim(), Target = input.Target?.Trim() };
             var validated = validator.Validate(input);
-            if (!validated.IsValid) return ApiContract.Error(400, "通知参数无效。", errors: validated.ToDictionary());
+            if (!validated.IsValid) return ApiContract.Error(400, "通知参数无效。", "validation_failed", errors: validated.ToDictionary());
             var max = store.Settings.RequireValue<int>("Delivery:MaxRecipients");
             var target = input.Target?.Trim();
             var unit = Orm(c, tx);
@@ -96,16 +96,17 @@ static partial class DeliveryModule
                     var sameTarget = original is not null ? original.TargetId == (input.Audience == "all" ? "" : target) :
                         input.Audience == "all" || input.Audience == "user" && previous.Recipients == JsonSerializer.Serialize(new[] { target });
                     if (previous.CreatedBy != a.User || previous.Title != input.Title || previous.Body != input.Body || previous.Audience != input.Audience || !sameTarget)
-                        return ApiContract.Error(409, "该编号已被使用，无法确认是同一通知。");
+                        return ApiContract.Error(409, "该编号已被使用，无法确认是同一通知。", "integrations.delivery_idempotency_conflict");
                     return Results.Accepted($"/api/t/{tenant}/delivery/{previous.Id}", DeliveryMapping.Summarize(previous));
                 }
             }
             var recipients = DeliveryRepository.Recipients(unit, tenant, input.Audience, target, max);
-            if (recipients.Count is 0 || recipients.Count > max) return ApiContract.Error(422, "没有收件人，或已超过每批收件人数上限。");
+            if (recipients.Count is 0 || recipients.Count > max)
+                return ApiContract.Error(422, "没有收件人，或已超过每批收件人数上限。", "integrations.delivery_recipient_limit", args: new Dictionary<string, object?> { ["max"] = max });
             var now = Now();
             var categoryId = string.IsNullOrWhiteSpace(input.CategoryId) ? null : input.CategoryId.Trim();
             if (categoryId is not null && MessageCategoryRepository.Find(c, tx, tenant, categoryId) is not { Enabled: 1 })
-                return ApiContract.Error(400, "所选消息分类不存在或已停用。");
+                return ApiContract.Error(400, "所选消息分类不存在或已停用。", "integrations.delivery_category_invalid");
             var row = new DeliveryBatch { SubmissionKey = submissionKey, Title = input.Title!.Trim(), Body = input.Body!.Trim(), Audience = input.Audience!, Recipients = JsonSerializer.Serialize(recipients), Status = "queued", NextAt = now };
             row.Created(ids, tenant, a.User, now);
             DeliveryRepository.Insert(unit, row, target);
@@ -122,7 +123,7 @@ static partial class DeliveryModule
             var a = Gate(c, null, tenant, Uid(h), h); if (a is null) return Results.NotFound();
             if (!a.Owner) return Results.Forbid();
             var changed = DeliveryRepository.Retry(c, tenant, id, Now());
-            return changed == 0 ? ApiContract.Error(409, "只可重试失败或部分失败的通知。") : Results.Accepted();
+            return changed == 0 ? ApiContract.Error(409, "只可重试失败或部分失败的通知。", "integrations.delivery_retry_invalid_state") : Results.Accepted();
         })
             .WithMetadata(IntegrationsSpecs.RetryDelivery);
     }

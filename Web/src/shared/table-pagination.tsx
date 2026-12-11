@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { FieldCheckbox, FieldSelect, FieldOption } from '@/components/console-fields';
+import { useTranslator } from './workspace-context';
 import type { PageResult } from './api/contracts';
 
 // Only table density and rows per page are durable. Drafts, searches and selected rows never are.
@@ -154,11 +155,12 @@ export function useTablePreferences() {
  * @returns 以 Label 为根的界面节点。
  */
 export function TableDensity() {
+  const t = useTranslator();
   const { compact, setCompact, ready } = useContext(DensityContext);
   return (
     <Label className="check">
       <FieldCheckbox checked={compact} disabled={!ready} onChange={(e) => setCompact(e.target.checked)} />
-      紧凑表格
+      {t('shell.compact_table')}
     </Label>
   );
 }
@@ -175,6 +177,7 @@ export function Pager({
   select: (page: number) => void;
   busy?: boolean;
 }) {
+  const t = useTranslator();
   const preferences = useTablePreferences();
   const sizeId = React.useId();
   const pages = result?.totalPages ?? 0;
@@ -187,10 +190,13 @@ export function Pager({
     .sort((a, b) => a - b);
   const disabled = busy || !result;
   return (
-    <nav aria-label="列表分页" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+    <nav
+      aria-label={t('shell.pagination')}
+      className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"
+    >
       <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
         <Label htmlFor={sizeId} className="sr-only">
-          每页条数
+          {t('shell.page_size')}
         </Label>
         <FieldSelect
           id={sizeId}
@@ -208,20 +214,22 @@ export function Pager({
             </FieldOption>
           ))}
         </FieldSelect>
-        <span>条 / 页</span>
-        {result && <span className="text-muted-foreground">共 {result.total} 条</span>}
+        <span>{t('shell.per_page')}</span>
+        {result && (
+          <span className="text-muted-foreground">{t('shell.total_items', { count: result.total })}</span>
+        )}
       </div>
       {pages > 0 && (
         <div className="flex flex-wrap items-center gap-1">
           <span className="me-2 whitespace-nowrap text-muted-foreground">
-            第 {page} / {pages} 页
+            {t('shell.page_number', { page, pages })}
           </span>
           <Button
             type="button"
             size="icon"
             className="size-8"
             variant="outline"
-            aria-label="首页"
+            aria-label={t('shell.first_page')}
             disabled={disabled || page <= 1}
             onClick={() => select(1)}
           >
@@ -232,7 +240,7 @@ export function Pager({
             size="icon"
             className="size-8"
             variant="outline"
-            aria-label="上一页"
+            aria-label={t('shell.previous_page')}
             disabled={disabled || page <= 1}
             onClick={() => select(page - 1)}
           >
@@ -249,7 +257,7 @@ export function Pager({
                 type="button"
                 size="icon"
                 className="size-8"
-                aria-label={'第 ' + n + ' 页'}
+                aria-label={t('shell.page_aria', { page: n })}
                 aria-current={n === page ? 'page' : undefined}
                 variant={n === page ? 'default' : 'outline'}
                 disabled={disabled}
@@ -264,7 +272,7 @@ export function Pager({
             size="icon"
             className="size-8"
             variant="outline"
-            aria-label="下一页"
+            aria-label={t('shell.next_page')}
             disabled={disabled || page >= pages}
             onClick={() => select(page + 1)}
           >
@@ -275,7 +283,7 @@ export function Pager({
             size="icon"
             className="size-8"
             variant="outline"
-            aria-label="末页"
+            aria-label={t('shell.last_page')}
             disabled={disabled || page >= pages}
             onClick={() => select(pages)}
           >
@@ -324,7 +332,7 @@ export function usePageSearch(page: number, setPage: (n: number) => void) {
  */
 export function PageSearch({
   search,
-  label = '关键词',
+  label,
   filtered = false,
   clear,
 }: {
@@ -333,7 +341,9 @@ export function PageSearch({
   filtered?: boolean;
   clear?: () => void;
 }) {
+  const t = useTranslator();
   const id = React.useId();
+  const resolvedLabel = label ?? t('shell.keyword');
   return (
     <form
       className="flex flex-wrap items-center gap-2"
@@ -344,15 +354,22 @@ export function PageSearch({
       }}
     >
       <Label htmlFor={id} className="sr-only">
-        {label}
+        {resolvedLabel}
       </Label>
-      <Input id={id} name="q" type="search" maxLength={120} placeholder={label} className="h-8 w-52" />
+      <Input
+        id={id}
+        name="q"
+        type="search"
+        maxLength={120}
+        placeholder={resolvedLabel}
+        className="h-8 w-52"
+      />
       <Button size="sm" variant="outline">
-        筛选
+        {t('shell.filter')}
       </Button>
       {(search.params.q || filtered) && (
         <Button type="reset" size="sm" variant="ghost">
-          重置
+          {t('shell.reset')}
         </Button>
       )}
     </form>

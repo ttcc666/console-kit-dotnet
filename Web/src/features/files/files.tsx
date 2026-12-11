@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { bytes } from '@/shared/format';
+import { useTenantWorkspace } from '@/shared/workspace-context';
 import {
   downloadTenantDictionaryPdf,
   downloadTenantFile,
@@ -47,6 +48,7 @@ export function Files({
   editable: boolean;
   changed?: () => void;
 }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState(false);
@@ -61,9 +63,9 @@ export function Files({
     const full = url.startsWith('http') ? url : location.origin + url;
     try {
       await navigator.clipboard.writeText(full);
-      setNotice(`已复制${label}：${full}`);
+      setNotice(t('files.copied_link', { label, url: full }));
     } catch {
-      setNotice(`${label}：${full}`);
+      setNotice(t('files.link_value', { label, url: full }));
     }
   }
 
@@ -103,15 +105,15 @@ export function Files({
     const body = new FormData(form);
     const file = body.get('file');
     if (!(file instanceof File) || !file.size) {
-      setError('请选择文件。');
+      setError(t('files.select_file'));
       return;
     }
     if (data?.maxFileBytes != null && file.size > data.maxFileBytes) {
-      setError('此文件超出单次上传大小限制。');
+      setError(t('files.file_too_large'));
       return;
     }
     const provider = String(body.get('provider') ?? '');
-    if (await act(() => uploadTenantFile(base, file, provider || undefined), '文件已上传。')) {
+    if (await act(() => uploadTenantFile(base, file, provider || undefined), t('files.uploaded'))) {
       form.reset();
       setUploading(false);
     }
@@ -119,8 +121,8 @@ export function Files({
 
   return (
     <Panel
-      title="文件管理"
-      description="文件按租户和权限隔离；下载只通过受保护的服务端接口。"
+      title={t('files.title')}
+      description={t('files.description')}
       action={
         data &&
         can('upload') &&
@@ -133,7 +135,7 @@ export function Files({
             }}
           >
             <Upload />
-            上传文件
+            {t('files.upload_file')}
           </Button>
         )
       }
@@ -144,14 +146,19 @@ export function Files({
         <div className="mb-4 flex flex-wrap gap-3 text-sm text-muted-foreground">
           <Badge variant="outline">
             <HardDrive />
-            {data.usageIsScoped ? '可见文件用量' : '租户用量'} {bytes(data.usageBytes)}
+            {data.usageIsScoped ? t('files.visible_usage') : t('files.tenant_usage')} {bytes(data.usageBytes)}
             {!data.usageIsScoped ? ' / ' + bytes(data.quotaBytes) : ''}
           </Badge>
-          <Badge variant="outline">单文件上限 {bytes(data.maxFileBytes)}</Badge>
+          <Badge variant="outline">
+            {t('files.max_file_size')} {bytes(data.maxFileBytes)}
+          </Badge>
         </div>
       )}
       {preview && (
-        <AdminDialog title={`查看大图 · ${preview.name}`} onClose={() => setPreview(null)}>
+        <AdminDialog
+          title={t('files.preview_title', { name: preview.name })}
+          onClose={() => setPreview(null)}
+        >
           <div className="flex max-h-[70vh] items-center justify-center overflow-auto">
             <img
               src={base + '/files/' + esc(preview.id) + '/download?inline=true'}
@@ -162,30 +169,30 @@ export function Files({
         </AdminDialog>
       )}
       {detail && (
-        <AdminDialog title="查看文件" onClose={() => setDetail(null)}>
+        <AdminDialog title={t('files.view_file')} onClose={() => setDetail(null)}>
           <Details
             items={[
-              ['文件名', detail.name],
-              ['大小', bytes(detail.size)],
-              ['存储', detail.provider],
-              ['上传时间', timestamp(detail.createdAt)],
+              [t('files.name'), detail.name],
+              [t('files.size'), bytes(detail.size)],
+              [t('files.storage'), detail.provider],
+              [t('files.upload_time'), timestamp(detail.createdAt)],
             ]}
           />
         </AdminDialog>
       )}
       {uploading && data && can('upload') && (data.canUpload ?? editable) && (
-        <AdminDialog title="上传文件" busy={pending} onClose={() => setUploading(false)}>
+        <AdminDialog title={t('files.upload_file')} busy={pending} onClose={() => setUploading(false)}>
           <form onSubmit={upload}>
             {error && <ErrorAlert>{error}</ErrorAlert>}
             <Label>
-              选择文件
+              {t('files.choose_file')}
               <Input type="file" name="file" required />
             </Label>
             {providers.length > 0 && (
               <Label>
-                存储位置
+                {t('files.storage_location')}
                 <FieldSelect name="provider">
-                  <FieldOption value="">使用服务器默认存储</FieldOption>
+                  <FieldOption value="">{t('files.default_storage')}</FieldOption>
                   {providers.filter(Boolean).map((name) => (
                     <FieldOption key={name} value={name}>
                       {name}
@@ -196,30 +203,36 @@ export function Files({
             )}
             <Button disabled={pending}>
               <Upload />
-              上传
+              {t('files.upload')}
             </Button>
           </form>
         </AdminDialog>
       )}
       {remove && (
         <ConfirmDialog
-          title={`永久删除「${remove.name}」？`}
-          description="删除后无法通过管理界面恢复此文件。"
+          title={t('files.delete_title', { name: remove.name })}
+          description={t('files.delete_description')}
           busy={pending}
           error={error}
           onClose={() => {
             setRemove(null);
             setError('');
           }}
-          onConfirm={() => act(() => removeTenantFile(base, remove.id), '文件已删除。')}
+          onConfirm={() => act(() => removeTenantFile(base, remove.id), t('files.deleted'))}
         />
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="文件名" />}
-        emptyText="暂无记录。"
+        toolbar={<PageSearch search={search} label={t('files.search_name')} />}
+        emptyText={t('files.empty')}
         resource={resource}
-        name="文件"
-        headers={['名称', '大小', '存储', '上传时间', '操作']}
+        name={t('files.records')}
+        headers={[
+          t('files.name'),
+          t('files.size'),
+          t('files.storage'),
+          t('files.upload_time'),
+          t('files.actions'),
+        ]}
         rows={items}
         render={(row) => [
           row.name,
@@ -227,11 +240,11 @@ export function Files({
           row.provider,
           timestamp(row.createdAt),
           <RowActions name={row.name}>
-            <DropdownMenuItem onSelect={() => setDetail(row)}>查看</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDetail(row)}>{t('files.view')}</DropdownMenuItem>
             {row.isImage && (
               <DropdownMenuItem onSelect={() => setPreview(row)}>
                 <Eye />
-                查看大图
+                {t('files.view_image')}
               </DropdownMenuItem>
             )}
             {can('download') && (
@@ -239,23 +252,26 @@ export function Files({
                 <DropdownMenuItem
                   disabled={pending}
                   onSelect={() =>
-                    copyText(row.protectedUrl || base + '/files/' + esc(row.id) + '/download', '受保护地址')
+                    copyText(
+                      row.protectedUrl || base + '/files/' + esc(row.id) + '/download',
+                      t('files.protected_link'),
+                    )
                   }
                 >
                   <Copy />
-                  复制受保护地址
+                  {t('files.copy_protected_link')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={pending}
                   onSelect={() =>
                     act(async () => {
                       const res = await issueFileShareLink(base, row.id, 15);
-                      await copyText(res.url, '临时签名地址（15分钟有效）');
+                      await copyText(res.url, t('files.signed_link_15m'));
                     })
                   }
                 >
                   <Link2 />
-                  复制临时签名链接
+                  {t('files.copy_signed_link')}
                 </DropdownMenuItem>
               </>
             )}
@@ -265,7 +281,7 @@ export function Files({
                 onSelect={() => act(() => downloadTenantFile(base, row.id, row.name))}
               >
                 <FileDown />
-                下载
+                {t('files.download')}
               </DropdownMenuItem>
             )}
             {can('delete') && (row.canDelete ?? editable) && (
@@ -277,7 +293,7 @@ export function Files({
                 }}
               >
                 <Trash2 />
-                删除
+                {t('files.delete')}
               </DropdownMenuItem>
             )}
           </RowActions>,
@@ -292,6 +308,7 @@ export function Files({
  * 展示字典报表导出入口，并通过下载适配器获取报表。
  */
 export function DictionaryReport({ base, transfersHref }: { base: string; transfersHref?: string }) {
+  const { t } = useTenantWorkspace();
   const can = usePageActions();
   const [error, setError] = useState('');
   return (
@@ -307,16 +324,16 @@ export function DictionaryReport({ base, transfersHref }: { base: string; transf
               try {
                 await downloadTenantDictionaryPdf(base);
               } catch (cause: unknown) {
-                setError(cause instanceof Error ? cause.message : 'PDF 下载失败。');
+                setError(cause instanceof Error ? cause.message : t('files.pdf_download_failed'));
               }
             }}
           >
-            <FileDown /> 字典 PDF
+            <FileDown /> {t('files.dictionary_pdf')}
           </Button>
         )}
         {transfersHref && (
           <Button variant="outline" size="lg" className="h-11" asChild>
-            <a href={transfersHref}>打开导入导出中心</a>
+            <a href={transfersHref}>{t('files.open_transfers')}</a>
           </Button>
         )}
       </div>

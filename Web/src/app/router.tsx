@@ -1,7 +1,20 @@
 // 创建应用路由器，将地址变化交给对应的页面组件。
 import { Button } from '@/components/ui/button';
+import { useTranslator } from '@/shared/workspace-context';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { App, WorkspaceOutlet } from './App';
+
+function NotFoundPage() {
+  const t = useTranslator();
+  return (
+    <main className="mx-auto max-w-lg p-8">
+      <h1 className="mb-3 text-xl font-semibold">{t('shell.not_found_title')}</h1>
+      <Button asChild>
+        <Link to="/">{t('shell.not_found_home')}</Link>
+      </Button>
+    </main>
+  );
+}
 
 const root = createRootRoute({
   component: App,
@@ -9,14 +22,7 @@ const root = createRootRoute({
    * 提供未知地址的回退视图，并给出返回工作区的链接。
    * @returns 传给 React 渲染的界面内容。
    */
-  notFoundComponent: () => (
-    <main className="mx-auto max-w-lg p-8">
-      <h1 className="mb-3 text-xl font-semibold">找不到这个页面</h1>
-      <Button asChild>
-        <Link to="/">返回工作空间</Link>
-      </Button>
-    </main>
-  ),
+  notFoundComponent: NotFoundPage,
 });
 const consoleRoute = createRoute({
   /**

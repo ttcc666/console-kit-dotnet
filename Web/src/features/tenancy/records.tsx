@@ -9,21 +9,16 @@ import { ErrorAlert, FieldCheckbox, FieldSelect, FieldOption } from '@/component
 import { AdminDialog, asArray } from '@/shared/admin';
 import { useSchemaForm } from '@/shared/forms/useSchemaForm';
 import { asError } from '@/shared/api/client';
-import { useTenantWorkspace } from '@/shared/workspace-context';
+import { menuNodeLabel } from '@/shared/locale';
+import { useTenantWorkspace, useWorkspace } from '@/shared/workspace-context';
 import { RecordsPage, type RecordFieldsProps } from '@/shared/records/RecordsPage';
 import { recordFields } from '@/shared/records/fields';
-import {
-  splitIds,
-  readGrants,
-  readData,
-  onOff,
-  type RecordOptions,
-  type RecordRow,
-} from '@/shared/records/api';
-import { issueInvitation, inviteSchema, type InviteForm } from './api';
+import { splitIds, readGrants, readData, type RecordOptions, type RecordRow } from '@/shared/records/api';
+import { issueInvitation, createInviteSchema, type InviteForm } from './api';
 import { Invitations } from './invitations';
 import { PermissionPreview, OwnershipPanel } from './access';
-import { OrganizationTree, scopeLabels } from './OrganizationTree';
+import { OrganizationTree, scopeKeys, scopeKeySet } from './OrganizationTree';
+import { useTenancyT } from './localization';
 
 type OptionChoice = { id: string; name: string };
 type MenuNodeChoice = NonNullable<RecordOptions['menuNodes']>[number];
@@ -47,23 +42,25 @@ function positionNames(row: RecordRow) {
 }
 
 function MemberFields({ editor, setEditor, options }: RecordFieldsProps) {
-  const { check, select, multi } = recordFields(editor, setEditor);
+  const t = useTenancyT();
+  const { check, select, multi } = recordFields(editor, setEditor, t);
   return (
     <>
       <p>{String(editor.name ?? '')}</p>
-      {check('active', '已启用')}
-      {select('department', '所属组织', options.departments || [])}
-      {multi('positionIds', '所属岗位', options.positions || [])}
-      {multi('roleIds', '角色', options.roles || [])}
+      {check('active', t('status.enabled'))}
+      {select('department', t('members.department'), options.departments || [])}
+      {multi('positionIds', t('members.positions'), options.positions || [])}
+      {multi('roleIds', t('field.role'), options.roles || [])}
     </>
   );
 }
 
-const memberStatus = (row: RecordRow) => (row.owner ? '所有者' : onOff(row.active));
+const memberStatus = (row: RecordRow, t: (key: string) => string) =>
+  row.owner ? t('role.owner') : row.active ? t('status.enabled') : t('status.disabled');
 
-const members = {
+const memberRecord = (t: (key: string) => string) => ({
   key: 'members',
-  title: '成员',
+  title: t('records.members.title'),
   allowCreate: false,
   Fields: MemberFields as ComponentType<RecordFieldsProps>,
   prepare: (row: RecordRow | null) => ({
@@ -74,11 +71,14 @@ const members = {
     positionIds: asArray<OptionChoice>(row?.positions).map((x) => x.id),
   }),
   columns: [
-    { label: '账号状态', cell: (r: RecordRow) => <Badge variant="outline">{memberStatus(r)}</Badge> },
-    { label: '部门', cell: (r: RecordRow) => String(r.departmentName ?? '—') },
-    { label: '岗位', cell: (r: RecordRow) => positionNames(r).join('、') },
     {
-      label: '角色',
+      label: t('members.account_status'),
+      cell: (r: RecordRow) => <Badge variant="outline">{memberStatus(r, t)}</Badge>,
+    },
+    { label: t('field.department'), cell: (r: RecordRow) => String(r.departmentName ?? '—') },
+    { label: t('members.positions'), cell: (r: RecordRow) => positionNames(r).join('、') },
+    {
+      label: t('field.role'),
       cell: (r: RecordRow) =>
         asArray<OptionChoice>(r.roles)
           .map((role) => role.name)
@@ -86,17 +86,17 @@ const members = {
     },
   ],
   details: (r: RecordRow) => [
-    ['账号状态', memberStatus(r)],
-    ['部门', String(r.departmentName ?? '—')],
-    ['岗位', positionNames(r).join('、')],
+    [t('members.account_status'), memberStatus(r, t)],
+    [t('field.department'), String(r.departmentName ?? '—')],
+    [t('members.positions'), positionNames(r).join('、')],
     [
-      '角色',
+      t('field.role'),
       asArray<OptionChoice>(r.roles)
         .map((x) => x.name)
         .join('、'),
     ],
   ],
-};
+});
 
 function InviteDialog({
   base,
@@ -107,6 +107,7 @@ function InviteDialog({
   refresh: () => void;
   onClose: () => void;
 }) {
+  const t = useTenancyT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
@@ -114,7 +115,7 @@ function InviteDialog({
     register,
     handleSubmit,
     formState: { errors },
-  } = useSchemaForm(inviteSchema, { email: '' });
+  } = useSchemaForm(createInviteSchema(t), { email: '' });
 
   async function submit(data: InviteForm) {
     setBusy(true);
@@ -131,19 +132,24 @@ function InviteDialog({
   }
 
   return (
-    <AdminDialog title="生成邀请" description="请仅将邀请链接交给受邀人。" busy={busy} onClose={onClose}>
+    <AdminDialog
+      title={t('members.generate_invite')}
+      description={t('members.invite_warning')}
+      busy={busy}
+      onClose={onClose}
+    >
       {error && <ErrorAlert>{error}</ErrorAlert>}
       <form noValidate onSubmit={handleSubmit(submit)}>
         <Label>
-          成员邮箱
+          {t('field.member_email')}
           <Input {...register('email')} type="email" aria-invalid={!!errors.email} />
         </Label>
         {errors.email?.message && <ErrorAlert>{errors.email.message}</ErrorAlert>}
-        <Button disabled={busy}>生成</Button>
+        <Button disabled={busy}>{t('action.generate')}</Button>
       </form>
       {url && (
         <Label>
-          邀请链接（过期时间见邀请列表）
+          {t('members.invite_link_expiration')}
           <Input readOnly value={url} onFocus={(e) => e.target.select()} />
         </Label>
       )}
@@ -157,6 +163,7 @@ function InviteDialog({
 export function MembersPage() {
   const { base, heading, editable, nav, security, refreshSecurity, t, refreshNavigation } =
     useTenantWorkspace();
+  const local = (key: string, args?: Record<string, unknown>) => t(`tenancy.${key}`, args);
   const [dialog, setDialog] = useState<
     ({ kind: 'invite' | 'owner' | 'invitations' } | { kind: 'preview'; member: RecordRow }) | null
   >(null);
@@ -165,7 +172,7 @@ export function MembersPage() {
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={members}
+      record={memberRecord(local)}
       hasEditOptions
       onSaved={refreshNavigation}
       toolbar={({ refresh, revision }) => (
@@ -174,16 +181,16 @@ export function MembersPage() {
             <div className="actions">
               {editable && (
                 <Button type="button" onClick={() => setDialog({ kind: 'invite' })}>
-                  邀请成员
+                  {local('members.invite')}
                 </Button>
               )}
               {nav.owner && (
                 <>
                   <Button variant="outline" onClick={() => setDialog({ kind: 'owner' })}>
-                    交接所有者
+                    {local('members.transfer_owner')}
                   </Button>
                   <Button variant="outline" onClick={() => setDialog({ kind: 'invitations' })}>
-                    管理邀请
+                    {local('members.manage_invitations')}
                   </Button>
                 </>
               )}
@@ -204,7 +211,7 @@ export function MembersPage() {
       rowActions={(row) =>
         nav.owner && (
           <DropdownMenuItem onSelect={() => setDialog({ kind: 'preview', member: row })}>
-            查看有效权限
+            {local('access.view_effective_permissions')}
           </DropdownMenuItem>
         )
       }
@@ -213,7 +220,9 @@ export function MembersPage() {
 }
 
 function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
-  const { name, multi, set } = recordFields(editor, setEditor);
+  const { locale } = useWorkspace();
+  const t = useTenancyT();
+  const { name, multi, set } = recordFields(editor, setEditor, t);
   const nodes = options.menuNodes ?? [];
   const nodeIds = splitIds(editor.nodeIds);
   const grants = readGrants(editor.grants);
@@ -231,14 +240,37 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
     set('nodeIds', [...selected]);
   };
 
+  const choiceLabel = (node: MenuNodeChoice) => {
+    const label = menuNodeLabel(
+      { label: node.name, labelKey: node.labelKey, labels: node.labels },
+      locale.activeLocale,
+      t,
+    );
+    if (node.kind !== 'button' || !node.menuName) return label;
+    const actionLabel = node.name.startsWith(node.menuName + ' / ')
+      ? node.name.slice(node.menuName.length + 3)
+      : node.name;
+    const translatedMenu = menuNodeLabel(
+      { label: node.menuName, labelKey: node.menuLabelKey, labels: node.menuLabels },
+      locale.activeLocale,
+      t,
+    );
+    const translatedAction = menuNodeLabel(
+      { label: actionLabel, labelKey: node.labelKey, labels: node.labels },
+      locale.activeLocale,
+      t,
+    );
+    return `${translatedMenu} / ${translatedAction}`;
+  };
+
   const choice = (node: MenuNodeChoice) => (
     <Label key={node.id} className="check">
       <FieldCheckbox
         checked={nodeIds.includes(node.id)}
         onChange={(event) => toggle(node, event.target.checked)}
       />
-      {node.name}
-      {!node.enabled && '（已停用）'}
+      {choiceLabel(node)}
+      {!node.enabled && t('status.disabled_parenthesized')}
     </Label>
   );
 
@@ -246,7 +278,7 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
     <>
       {name()}
       <fieldset>
-        <legend>菜单与按钮</legend>
+        <legend>{t('role_fields.menus_buttons')}</legend>
         {nodeIds
           .filter((id) => !nodes.some((node) => node.id === id))
           .map((id) => (
@@ -260,7 +292,7 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
                   )
                 }
               />
-              已失效的授权项（{id}）
+              {t('role_fields.invalid_grant', { id: id })}
             </Label>
           ))}
         {nodes
@@ -275,11 +307,11 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
       {grants.length > 0 &&
         multi(
           'retainedGrants',
-          '保留的历史授权',
+          t('role_fields.retained_grants'),
           grants.map((key) => ({ id: key, name: key })),
         )}
       <Label>
-        成员目录的数据范围
+        {t('role_fields.directory_scope')}
         <FieldSelect
           value={dataScope}
           onChange={(e) =>
@@ -293,23 +325,24 @@ function RoleFields({ editor, setEditor, options }: RecordFieldsProps) {
             )
           }
         >
-          {Object.entries(scopeLabels)
-            .filter(([key]) => key !== 'union')
-            .map(([key, label]) => (
+          {scopeKeys
+            .filter((key) => key !== 'union')
+            .map((key) => (
               <FieldOption key={key} value={key}>
-                {label}
+                {t(`scope.${key}`)}
               </FieldOption>
             ))}
         </FieldSelect>
       </Label>
-      {dataScope === 'custom' && multi('dataDepartmentIds', '指定可见部门', options.departments || [])}
+      {dataScope === 'custom' &&
+        multi('dataDepartmentIds', t('role_fields.visible_departments'), options.departments || [])}
     </>
   );
 }
 
-const roles = {
+const roleRecord = (t: (key: string) => string) => ({
   key: 'roles',
-  title: '角色',
+  title: t('records.roles.title'),
   Fields: RoleFields as ComponentType<RecordFieldsProps>,
   prepare: (r: RecordRow | null) => ({
     name: r?.name ?? '',
@@ -320,29 +353,41 @@ const roles = {
     dataDepartmentIds: splitIds(r?.dataDepartmentIds),
   }),
   columns: [
-    { label: '数据范围', cell: (r: RecordRow) => scopeLabels[String(r.dataScope ?? '')] ?? '—' },
     {
-      label: '指定部门',
+      label: t('role_fields.directory_scope'),
+      cell: (r: RecordRow) =>
+        scopeKeySet.has(String(r.dataScope ?? ''))
+          ? t(`scope.${String(r.dataScope ?? '')}`)
+          : String(r.dataScope ?? '') || '—',
+    },
+    {
+      label: t('role_fields.visible_departments'),
       cell: (r: RecordRow, o: RecordOptions) => names(o, 'departments', r.dataDepartmentIds),
     },
   ],
   details: (r: RecordRow, o: RecordOptions) => [
-    ['数据范围', scopeLabels[String(r.dataScope ?? '')] ?? '—'],
-    ['指定部门', names(o, 'departments', r.dataDepartmentIds)],
-    ['菜单与按钮', names(o, 'menuNodes', r.nodeIds)],
-    ['历史授权', readGrants(r.grants).join('、')],
+    [
+      t('role_fields.directory_scope'),
+      scopeKeySet.has(String(r.dataScope ?? ''))
+        ? t(`scope.${String(r.dataScope ?? '')}`)
+        : String(r.dataScope ?? '') || '—',
+    ],
+    [t('role_fields.visible_departments'), names(o, 'departments', r.dataDepartmentIds)],
+    [t('role_fields.menus_buttons'), names(o, 'menuNodes', r.nodeIds)],
+    [t('role_fields.retained_grants'), readGrants(r.grants).join('、')],
   ],
-};
+});
 
 /**
  * 根据租户可授予权限编辑角色，保存后刷新导航。
  */
 export function RolesPage() {
   const { base, heading, editable, nav, t, refreshNavigation } = useTenantWorkspace();
+  const local = (key: string, args?: Record<string, unknown>) => t(`tenancy.${key}`, args);
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={roles}
+      record={roleRecord(local)}
       onSaved={refreshNavigation}
       grants={nav.grants}
     />
@@ -350,22 +395,23 @@ export function RolesPage() {
 }
 
 function DepartmentFields({ editor, setEditor, options }: RecordFieldsProps) {
-  const { name, select } = recordFields(editor, setEditor);
+  const t = useTenancyT();
+  const { name, select } = recordFields(editor, setEditor, t);
   return (
     <>
       {name()}
       {select(
         'parent',
-        '上级组织',
+        t('departments.parent'),
         (options.departments || []).filter((x) => x.id !== editor.id),
       )}
     </>
   );
 }
 
-const departments = {
+const departmentRecord = (t: (key: string) => string) => ({
   key: 'departments',
-  title: '组织',
+  title: t('records.departments.title'),
   Fields: DepartmentFields as ComponentType<RecordFieldsProps>,
   prepare: (r: RecordRow | null) => ({
     name: r?.name ?? '',
@@ -373,36 +419,38 @@ const departments = {
   }),
   columns: [
     {
-      label: '上级组织',
-      cell: (r: RecordRow, o: RecordOptions) => names(o, 'departments', readData(r).parent) || '顶层组织',
+      label: t('departments.parent'),
+      cell: (r: RecordRow, o: RecordOptions) =>
+        names(o, 'departments', readData(r).parent) || t('departments.top_level'),
     },
   ],
   details: (r: RecordRow, o: RecordOptions) => [
-    ['上级组织', names(o, 'departments', readData(r).parent) || '—'],
+    [t('departments.parent'), names(o, 'departments', readData(r).parent) || '—'],
   ],
-};
+});
 
 /**
  * 在组织树和部门列表之间切换，新增和编辑共用弹窗编辑器。
  */
 export function DepartmentsPage() {
   const { base, heading, editable, t } = useTenantWorkspace();
+  const local = (key: string, args?: Record<string, unknown>) => t(`tenancy.${key}`, args);
   const [view, setView] = useState<'tree' | 'list'>('tree');
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={departments}
+      record={departmentRecord(local)}
       showList={view === 'list'}
       above={({ edit, revision }) => (
         <>
-          <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="组织展示方式">
+          <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={local('departments.view_mode')}>
             <Button
               type="button"
               variant={view === 'tree' ? 'default' : 'outline'}
               aria-pressed={view === 'tree'}
               onClick={() => setView('tree')}
             >
-              组织树
+              {local('departments.tree_view')}
             </Button>
             <Button
               type="button"
@@ -410,7 +458,7 @@ export function DepartmentsPage() {
               aria-pressed={view === 'list'}
               onClick={() => setView('list')}
             >
-              组织列表
+              {local('departments.list_view')}
             </Button>
           </div>
           {view === 'tree' && <OrganizationTree {...{ base, edit, revision }} />}

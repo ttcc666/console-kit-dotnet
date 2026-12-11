@@ -5,19 +5,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ErrorAlert, FieldCheckbox, FieldOption, FieldSelect } from '@/components/console-fields';
 import { AdminDialog } from '@/shared/admin';
-import { iconLabels, menuIcons } from '@/shared/menu-icons';
+import { menuIcons } from '@/shared/menu-icons';
+import { menuNodeLabel, pageActionLabel, pageRouteLabel } from '@/shared/locale';
 import type { TreeBranch } from '@/shared/tree';
 import type { MenuRoleOption, MenuRouteOption, MenuTreeItem } from './api';
+import { useWorkspace } from '@/shared/workspace-context';
 
-export const MENU_KIND_LABELS: Record<string, string> = {
-  directory: '目录',
-  menu: '菜单',
-  button: '操作',
+const menuKindKeys: Record<string, string> = {
+  directory: 'configuration.menu.kind.directory',
+  menu: 'configuration.menu.kind.menu',
+  button: 'configuration.menu.kind.action',
 };
 
 export type MenuDraft = {
   id: string;
   label: string;
+  labels?: Record<string, string> | null;
   kind: string;
   parentId?: string | null;
   routeKey?: string | null;
@@ -62,6 +65,8 @@ export function MenuNodeFormDialog({
   onSave: (e: FormEvent) => void;
   onClose: () => void;
 }) {
+  const { t, locale } = useWorkspace();
+  const menuKindLabel = (kind: string) => t(menuKindKeys[kind] ?? 'configuration.menu.kind.unknown');
   const isManagement = editor.kind === 'menu' && editor.routeKey === protectedKey;
   const parentKinds = editor.kind === 'button' ? ['menu'] : ['directory'];
   const parent = rows.find((row) => row.id === String(editor.parentId ?? ''));
@@ -78,12 +83,17 @@ export function MenuNodeFormDialog({
   }
 
   return (
-    <AdminDialog title={editor.id === 'new' ? '新建节点' : '编辑节点'} wide busy={pending} onClose={onClose}>
+    <AdminDialog
+      title={editor.id === 'new' ? t('configuration.menu.newNode') : t('configuration.menu.editNode')}
+      wide
+      busy={pending}
+      onClose={onClose}
+    >
       <form onSubmit={onSave}>
         {error && <ErrorAlert>{error}</ErrorAlert>}
         <div className="grid gap-4 md:grid-cols-2">
           <Label>
-            类型
+            {t('configuration.menu.type')}
             <FieldSelect
               value={editor.kind}
               disabled={editor.id !== 'new'}
@@ -106,15 +116,15 @@ export function MenuNodeFormDialog({
                 )
               }
             >
-              {Object.entries(MENU_KIND_LABELS).map(([key, label]) => (
+              {Object.entries(menuKindKeys).map(([key]) => (
                 <FieldOption key={key} value={key}>
-                  {label}
+                  {menuKindLabel(key)}
                 </FieldOption>
               ))}
             </FieldSelect>
           </Label>
           <Label>
-            名称
+            {t('configuration.menu.name')}
             <Input
               required
               maxLength={60}
@@ -122,8 +132,24 @@ export function MenuNodeFormDialog({
               onChange={(e) => set('label', e.target.value)}
             />
           </Label>
+          {locale.supportedLocales.map((item) => (
+            <Label key={item.key}>
+              {t('configuration.menu.localizedName', { locale: item.label })}
+              <Input
+                maxLength={60}
+                placeholder={t('configuration.menu.localizedPlaceholder')}
+                value={editor.labels?.[item.key] ?? ''}
+                onChange={(e) =>
+                  set('labels', {
+                    ...(editor.labels ?? {}),
+                    [item.key]: e.target.value,
+                  })
+                }
+              />
+            </Label>
+          ))}
           <Label>
-            上级节点
+            {t('configuration.menu.parentNode')}
             <FieldSelect
               disabled={isManagement}
               required={editor.kind === 'button'}
@@ -139,19 +165,23 @@ export function MenuNodeFormDialog({
                 )
               }
             >
-              <FieldOption value="">{editor.kind === 'button' ? '请指定上级菜单' : '顶层'}</FieldOption>
+              <FieldOption value="">
+                {editor.kind === 'button'
+                  ? t('configuration.menu.selectParentMenu')
+                  : t('configuration.menu.topLevel')}
+              </FieldOption>
               {rows
                 .filter((row) => parentKinds.includes(row.kind) && row.id !== editor.id)
                 .map((row) => (
                   <FieldOption key={row.id} value={row.id}>
-                    {row.label}
+                    {menuNodeLabel(row, locale.activeLocale, t)}
                   </FieldOption>
                 ))}
             </FieldSelect>
           </Label>
           {editor.kind === 'menu' && (
             <Label>
-              对应页面
+              {t('configuration.menu.page')}
               <FieldSelect
                 disabled={isManagement}
                 required
@@ -170,10 +200,10 @@ export function MenuNodeFormDialog({
                   )
                 }
               >
-                <FieldOption value="">请选择</FieldOption>
+                <FieldOption value="">{t('configuration.common.select')}</FieldOption>
                 {routes.map((row) => (
                   <FieldOption key={row.key} value={row.key}>
-                    {row.label}
+                    {pageRouteLabel(row.key, t)}
                   </FieldOption>
                 ))}
               </FieldSelect>
@@ -181,7 +211,7 @@ export function MenuNodeFormDialog({
           )}
           {editor.kind === 'menu' && (
             <Label>
-              访问路径
+              {t('configuration.menu.routePath')}
               <Input
                 required
                 disabled={isManagement}
@@ -193,18 +223,22 @@ export function MenuNodeFormDialog({
           )}
           {editor.kind !== 'directory' && (
             <Label>
-              入口权限
+              {t('configuration.menu.permission')}
               <FieldSelect
                 disabled={isManagement}
                 required={editor.kind === 'button'}
                 value={editor.permission || ''}
                 onChange={(e) => set('permission', e.target.value)}
               >
-                <FieldOption value="">{editor.kind === 'button' ? '请选择' : '沿用页面默认权限'}</FieldOption>
+                <FieldOption value="">
+                  {editor.kind === 'button'
+                    ? t('configuration.common.select')
+                    : t('configuration.menu.inheritPagePermission')}
+                </FieldOption>
                 {editor.kind === 'button' &&
                   actions.map((action) => (
                     <FieldOption value={action.key} key={action.key}>
-                      {action.label}
+                      {pageActionLabel(routeKey, action.key, t)}
                     </FieldOption>
                   ))}
                 {relevant
@@ -218,18 +252,18 @@ export function MenuNodeFormDialog({
             </Label>
           )}
           <Label>
-            菜单图标
+            {t('configuration.menu.icon')}
             <FieldSelect value={editor.icon || ''} onChange={(e) => set('icon', e.target.value)}>
-              <FieldOption value="">默认图标</FieldOption>
+              <FieldOption value="">{t('configuration.menu.defaultIcon')}</FieldOption>
               {Object.keys(menuIcons).map((key) => (
                 <FieldOption key={key} value={key}>
-                  {iconLabels[key]}
+                  {t(`configuration.menu.icon.${key}`)}
                 </FieldOption>
               ))}
             </FieldSelect>
           </Label>
           <Label>
-            排序
+            {t('configuration.common.sortOrder')}
             <Input
               type="number"
               min={0}
@@ -242,7 +276,7 @@ export function MenuNodeFormDialog({
         </div>
         {editor.kind === 'menu' && actions.length > 0 && (
           <fieldset className="my-3 space-y-2">
-            <legend>页面操作</legend>
+            <legend>{t('configuration.menu.pageActions')}</legend>
             {actions.map((action) => {
               const exists = rows.some((row) => row.parentId === editor.id && row.actionKey === action.key);
               const selected = editor.newActions?.find((item) => item.key === action.key);
@@ -257,7 +291,7 @@ export function MenuNodeFormDialog({
                         set('newActions', e.target.checked ? [...remaining, { key: action.key }] : remaining)
                       }
                     />
-                    {action.label}
+                    {pageActionLabel(routeKey, action.key, t)}
                   </Label>
                   {selected && action.grantable && roles.length > 0 && (
                     <div className="ms-6 flex flex-wrap gap-3">
@@ -289,7 +323,7 @@ export function MenuNodeFormDialog({
         )}
         {roles.length > 0 && editor.kind !== 'directory' && (Array.isArray(editor.roleIds) || grantable) && (
           <fieldset className="my-3 space-y-2">
-            <legend>授权角色</legend>
+            <legend>{t('configuration.menu.grantedRoles')}</legend>
             {roles.map((role) => (
               <Label className="check" key={role.key}>
                 <FieldCheckbox
@@ -314,7 +348,7 @@ export function MenuNodeFormDialog({
             checked={!!editor.visible}
             onChange={(e) => set('visible', e.target.checked)}
           />
-          显示
+          {t('configuration.common.visible')}
         </Label>
         <Label className="check">
           <FieldCheckbox
@@ -322,12 +356,12 @@ export function MenuNodeFormDialog({
             checked={!!editor.enabled}
             onChange={(e) => set('enabled', e.target.checked)}
           />
-          启用
+          {t('configuration.common.enabled')}
         </Label>
         <div className="actions">
-          <Button disabled={pending}>保存</Button>
+          <Button disabled={pending}>{t('configuration.common.save')}</Button>
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
-            取消
+            {t('configuration.common.cancel')}
           </Button>
         </div>
       </form>

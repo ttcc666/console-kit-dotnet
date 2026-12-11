@@ -2,6 +2,7 @@
  * Generated from ASP.NET Core OpenAPI by Orval. Do not edit.
  */
 import type { MenuActionInput } from './menuActionInput';
+import type { MenuNodeInputLabels } from './menuNodeInputLabels';
 
 export interface MenuNodeInput {
   /** @nullable */
@@ -16,6 +17,8 @@ export interface MenuNodeInput {
   icon?: string | null;
   kind: string;
   label: string;
+  /** @nullable */
+  labels?: MenuNodeInputLabels;
   /** @nullable */
   newActions?: MenuActionInput[] | null;
   /** @nullable */

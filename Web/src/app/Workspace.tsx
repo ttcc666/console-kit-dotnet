@@ -30,9 +30,10 @@ import { AdminPreferences, FetchState, Panel, useAdminPreferences } from '@/shar
 import { tenantPath } from '@/shared/api/contracts';
 import { operationPath } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
-import { useLocale } from '@/shared/locale';
+import { menuNodeLabel, useLocale } from '@/shared/locale';
+import { translateApiError } from '@/shared/i18n';
 import { PageActions } from '@/shared/page-actions';
-import { WorkspaceProvider } from '@/shared/workspace-context';
+import { TranslatorProvider, WorkspaceProvider } from '@/shared/workspace-context';
 import { useMatch, useNavigate } from '@tanstack/react-router';
 import { Building2, LogOut, UserRound } from 'lucide-react';
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
@@ -42,7 +43,10 @@ import { manifestVersion, platformRoutes, tenantRoutes } from './routes';
 import { workspaceContextSchema } from './workspace-contracts';
 import { createWorkspaceStore } from './workspace-state';
 
-class PageBoundary extends React.Component<{ children?: React.ReactNode }> {
+class PageBoundary extends React.Component<{
+  children?: React.ReactNode;
+  t: (key: string) => string;
+}> {
   state = { failed: false };
   /**
    * 子树渲染抛错后标记页面边界为失败状态。
@@ -57,10 +61,10 @@ class PageBoundary extends React.Component<{ children?: React.ReactNode }> {
    */
   render() {
     return this.state.failed ? (
-      <Panel title="无法加载页面">
-        <ErrorAlert>页面加载失败。可以刷新，或从菜单切换到其他页面。</ErrorAlert>
+      <Panel title={this.props.t('shell.page_load_failed.title')}>
+        <ErrorAlert>{this.props.t('shell.page_load_failed.description')}</ErrorAlert>
         <Button type="button" variant="outline" onClick={() => location.reload()}>
-          刷新页面
+          {this.props.t('shell.refresh')}
         </Button>
       </Panel>
     ) : (
@@ -82,36 +86,44 @@ function TenantPicker({
   platformPages,
   choose,
   pageLink,
+  t,
 }: {
   me: Identity;
   platformPages: ResponseMenuTreeAccessibleItemsItem[];
   choose: (id: string) => void;
   pageLink: (key: string, stay?: boolean) => void;
+  t: (key: string) => string;
 }) {
   return (
     <section className="panel">
-      <span className="eyebrow">工作空间</span>
-      <h1>选择租户</h1>
+      <span className="eyebrow">{t('shell.workspace')}</span>
+      <h1>{t('shell.select_tenant')}</h1>
       <div className="tiles">
-        {(me.tenants ?? []).map((t) => (
-          <Button type="button" variant="outline" className="tile" key={t.id} onClick={() => choose(t.id)}>
-            <strong>{t.name}</strong>
+        {(me.tenants ?? []).map((tenantItem) => (
+          <Button
+            type="button"
+            variant="outline"
+            className="tile"
+            key={tenantItem.id}
+            onClick={() => choose(tenantItem.id)}
+          >
+            <strong>{tenantItem.name}</strong>
             <span>
-              {t.owner ? '所有者' : '成员'} · {t.id}
+              {tenantItem.owner ? t('shell.owner') : t('shell.member')} · {tenantItem.id}
             </span>
           </Button>
         ))}
       </div>
-      {!me.tenants?.length && <p>暂无可访问的租户，请向管理员获取邀请。</p>}
+      {!me.tenants?.length && <p>{t('shell.no_tenants')}</p>}
       <div className="actions mt-3">
         {platformPages.some((node) => node.componentKey === 'profile') && (
           <Button type="button" variant="outline" onClick={() => pageLink('profile')}>
-            个人资料与会话
+            {t('auth.profile.title')}
           </Button>
         )}
         {platformPages.some((node) => node.componentKey === 'tenants') && (
           <Button type="button" variant="outline" onClick={() => pageLink('tenants')}>
-            平台租户管理
+            {t('shell.platform_tenants')}
           </Button>
         )}
       </div>
@@ -251,7 +263,7 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
   const onForcedOut = useCallback(
     () =>
       window.dispatchEvent(
-        new CustomEvent('ck:session-ended', { detail: '该会话已由租户管理员注销，请重新登录。' }),
+        new CustomEvent('ck:session-ended', { detail: translateApiError('session_revoked', 401) }),
       ),
     [],
   );
@@ -268,10 +280,16 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
   const kind = activeMenu?.componentKey ?? '';
   const entry = nav?.modules?.find((m) => m.key === kind);
   const current = (platform ? platformRoutes : tenantRoutes)[kind];
-  const menuTitle = (row: { labelKey?: string | null; label?: string }) => {
-    const label = row.label ?? '';
-    return row.labelKey ? t(row.labelKey, label) : label;
-  };
+  const menuTitle = (row: {
+    labelKey?: string | null;
+    label?: string;
+    labels?: Record<string, string> | null;
+  }) =>
+    menuNodeLabel(
+      { label: row.label ?? '', labelKey: row.labelKey, labels: row.labels },
+      locale.activeLocale,
+      t,
+    );
   const heading = activeMenu ? menuTitle(activeMenu) : section;
   const View = current?.View;
   const catalog = (tree.data?.routes ?? []).find((item: ResponseMenuTreeRoutesItem) => item.key === kind);
@@ -300,37 +318,29 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
   const routeKey = (base || 'global') + ':' + (platform ? 'platform:' : 'tenant:') + activeMenu?.id;
   let screen;
   if ((!platform && !tenantRoute) || (platform && kind === 'tenant-picker'))
-    screen = <TenantPicker {...{ me, platformPages, choose, pageLink }} />;
-  else if (!platform && !scope) screen = <ErrorAlert>没有权限打开此租户。</ErrorAlert>;
+    screen = <TenantPicker {...{ me, platformPages, choose, pageLink, t }} />;
+  else if (!platform && !scope) screen = <ErrorAlert>{t('shell.no_tenant_access')}</ErrorAlert>;
   else if (!platform && context.error)
     screen = (
-      <Panel title="无法打开租户">
+      <Panel title={t('shell.tenant_open_failed')}>
         <FetchState resource={context} />
         <Button type="button" variant="outline" className="mt-3" onClick={() => choose('')}>
-          切换租户
+          {t('shell.switch_tenant')}
         </Button>
       </Panel>
     );
-  else if (!platform && !nav) screen = <p role="status">正在加载租户…</p>;
+  else if (!platform && !nav) screen = <p role="status">{t('shell.loading_tenant')}</p>;
   else if (!tree.data || tree.error) screen = <FetchState resource={tree} />;
   else if (tree.data.manifestVersion && tree.data.manifestVersion !== manifestVersion)
-    screen = <ErrorAlert>页面清单版本已更新，请刷新浏览器。</ErrorAlert>;
+    screen = <ErrorAlert>{t('shell.manifest_updated')}</ErrorAlert>;
   else if (platform && (kind === 'docs' || kind === 'integrations') && !flags)
     screen = <FetchState resource={integrationResource} />;
   else if (!View || !current.allowed(platform ? security : nav!, flags))
-    screen = <ErrorAlert>没有权限打开这个页面。</ErrorAlert>;
+    screen = <ErrorAlert>{t('shell.no_page_access')}</ErrorAlert>;
   else
     screen = (
-      <PageBoundary key={routeKey}>
+      <PageBoundary key={routeKey} t={t}>
         <Suspense fallback={<NavigationProgress />}>
-          {!platform && scope && kind === 'overview' && (
-            <TenantOverview {...{ scope, security, pick }} pages={tenantPages} />
-          )}
-          {!platform && kind !== 'overview' && !current.ownHeading && (
-            <div className="top">
-              <h1>{heading}</h1>
-            </div>
-          )}
           <WorkspaceProvider
             value={{
               base,
@@ -351,6 +361,14 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
               integrationStatus: integrationResource,
             }}
           >
+            {!platform && scope && kind === 'overview' && (
+              <TenantOverview {...{ scope, security, pick }} pages={tenantPages} />
+            )}
+            {!platform && kind !== 'overview' && !current.ownHeading && (
+              <div className="top">
+                <h1>{heading}</h1>
+              </div>
+            )}
             <PageActions.Provider value={canUseAction}>
               <View />
             </PageActions.Provider>
@@ -359,11 +377,11 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
       </PageBoundary>
     );
 
-  const teams = (me.tenants ?? []).map((t) => ({
-    id: t.id,
-    name: t.name,
+  const teams = (me.tenants ?? []).map((tenantItem) => ({
+    id: tenantItem.id,
+    name: tenantItem.name,
     logo: Building2,
-    plan: t.owner ? '所有者' : '成员',
+    plan: tenantItem.owner ? t('shell.owner') : t('shell.member'),
   }));
   const navigation: NavGroup[] = [];
   if (scope && nav && menu.data) {
@@ -376,7 +394,7 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
   if (platformMenu.data)
     navigation.push({
       id: ':platform',
-      title: t('nav.workspace', '工作空间'),
+      title: t('nav.workspace'),
       items: menuNavigation(
         platformMenu.data.items,
         (path, key) => platformPath(path, ['integrations', 'docs', 'profile'].includes(key)),
@@ -386,106 +404,116 @@ export function Workspace({ session, notices }: { session: SignedInSession; noti
       ),
     });
   return (
-    <AdminPreferences value={preferences}>
-      <AuthenticatedLayout
-        sidebar={{
-          teams,
-          teamId: tenant,
-          chooseTeam: choose,
-          groups: navigation,
-          active: (platform ? 'platform/' : 'tenant/') + section,
-          footer: (
-            <div className="px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-              Console Kit · 管理控制台
-            </div>
-          ),
-        }}
-      >
-        <Header fixed className="border-b border-border bg-background/95">
-          <CommandMenu groups={navigation} />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
-            {scope && <span className="hidden text-muted-foreground sm:inline">{scope.name} / </span>}
-            {platform || scope ? heading : '选择租户'}
-          </span>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            {(me as { impersonatedBy?: string | null }).impersonatedBy && (
-              <div className="flex items-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-xs text-amber-700 dark:text-amber-300">
-                <span>代登中（原账号：{(me as { impersonatedBy?: string | null }).impersonatedBy}）</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-6 px-2 text-xs"
-                  onClick={async () => {
-                    await exitImpersonation();
-                    location.reload();
-                  }}
-                >
-                  退出代登
-                </Button>
+    <TranslatorProvider value={t}>
+      <AdminPreferences value={preferences}>
+        <AuthenticatedLayout
+          sidebar={{
+            teams,
+            teamId: tenant,
+            chooseTeam: choose,
+            groups: navigation,
+            active: (platform ? 'platform/' : 'tenant/') + section,
+            footer: (
+              <div className="px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+                Console Kit · {t('shell.admin_console')}
               </div>
-            )}
-            <LiveState state={liveState} />
-            <ThemeSwitch />
-            <ConfigDrawer />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="overflow-hidden rounded-full p-0"
-                  aria-label="账号菜单"
-                >
-                  {profile.data?.avatarUrl ? (
-                    <img
-                      src={String(profile.data.avatarUrl)}
-                      alt="头像"
-                      className="size-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className="text-xs font-semibold">
-                      {Array.from(me.email.split('@')[0]).slice(0, 2).join('').toLocaleUpperCase()}
-                    </span>
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>
-                  {profile.data?.displayName ? (
-                    <span className="block truncate font-semibold">{String(profile.data.displayName)}</span>
-                  ) : null}
-                  <span className="block truncate text-xs font-normal text-muted-foreground" title={me.email}>
-                    {me.email}
+            ),
+            t,
+          }}
+        >
+          <Header fixed className="border-b border-border bg-background/95">
+            <CommandMenu groups={navigation} t={t} />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">
+              {scope && <span className="hidden text-muted-foreground sm:inline">{scope.name} / </span>}
+              {platform || scope ? heading : t('shell.select_tenant')}
+            </span>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              {(me as { impersonatedBy?: string | null }).impersonatedBy && (
+                <div className="flex items-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-xs text-amber-700 dark:text-amber-300">
+                  <span>
+                    {t('shell.impersonating', {
+                      email: (me as { impersonatedBy?: string | null }).impersonatedBy ?? '',
+                    })}
                   </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {platformPages.some((node) => node.componentKey === 'profile') && (
-                  <DropdownMenuItem onSelect={() => pageLink('profile', true)}>
-                    <UserRound />
-                    个人资料与会话
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-xs"
+                    onClick={async () => {
+                      await exitImpersonation();
+                      location.reload();
+                    }}
+                  >
+                    {t('shell.exit_impersonation')}
+                  </Button>
+                </div>
+              )}
+              <LiveState state={liveState} />
+              <ThemeSwitch t={t} />
+              <ConfigDrawer t={t} />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="overflow-hidden rounded-full p-0"
+                    aria-label={t('shell.account_menu')}
+                  >
+                    {profile.data?.avatarUrl ? (
+                      <img
+                        src={String(profile.data.avatarUrl)}
+                        alt={t('shell.account_avatar')}
+                        className="size-full rounded-full object-cover"
+                      />
+                    ) : (
+                      <span aria-hidden="true" className="text-xs font-semibold">
+                        {Array.from(me.email.split('@')[0]).slice(0, 2).join('').toLocaleUpperCase()}
+                      </span>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>
+                    {profile.data?.displayName ? (
+                      <span className="block truncate font-semibold">{String(profile.data.displayName)}</span>
+                    ) : null}
+                    <span
+                      className="block truncate text-xs font-normal text-muted-foreground"
+                      title={me.email}
+                    >
+                      {me.email}
+                    </span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {platformPages.some((node) => node.componentKey === 'profile') && (
+                    <DropdownMenuItem onSelect={() => pageLink('profile', true)}>
+                      <UserRound />
+                      {t('auth.profile.title')}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onSelect={() => choose('')}>
+                    <Building2 />
+                    {t('shell.select_tenant')}
                   </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={() => choose('')}>
-                  <Building2 />
-                  选择租户
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem disabled={pending} onSelect={() => leave()}>
-                  <LogOut />
-                  退出登录
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </Header>
-        <Main id="content" className="console-content w-full min-w-0">
-          {(!platformMenu.data || platformMenu.error) && <FetchState resource={platformMenu} />}
-          {scope && (!menu.data || menu.error) && <FetchState resource={menu} />}
-          {notices}
-          {screen}
-        </Main>
-      </AuthenticatedLayout>
-    </AdminPreferences>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={pending} onSelect={() => leave()}>
+                    <LogOut />
+                    {t('shell.logout')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </Header>
+          <Main id="content" className="console-content w-full min-w-0">
+            {(!platformMenu.data || platformMenu.error) && <FetchState resource={platformMenu} />}
+            {scope && (!menu.data || menu.error) && <FetchState resource={menu} />}
+            {notices}
+            {screen}
+          </Main>
+        </AuthenticatedLayout>
+      </AdminPreferences>
+    </TranslatorProvider>
   );
 }

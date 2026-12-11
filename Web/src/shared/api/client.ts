@@ -2,18 +2,7 @@
 import axios, { type AxiosResponse } from 'axios';
 import type { z } from 'zod';
 import { problemSchema, type ApiProblem, type Method } from './contracts';
-
-const messages: Record<number, string> = {
-  400: '请求无效，请刷新页面后再试。',
-  401: '登录信息不正确或会话已过期。',
-  403: '没有操作权限。',
-  404: '找不到该页面或记录。',
-  409: '数据发生冲突，请刷新后再试。',
-  412: '这条记录已被修改，请刷新后重新编辑。',
-  413: '文件大小超过服务器限制。',
-  428: '请先完成身份验证。',
-  429: '尝试太频繁，请稍后再试。',
-};
+import { detectLocale, setErrorLocale, translateApiError } from '@/shared/i18n';
 
 export class ApiError extends Error {
   readonly code?: string;
@@ -45,10 +34,15 @@ export class ApiError extends Error {
  * @returns 原 Error 或含默认中文消息的新 Error。
  */
 export function asError(value: unknown): Error {
-  return value instanceof Error ? value : new Error('操作未完成。');
+  return value instanceof Error ? value : new Error(translateApiError('unknown_error', 0));
 }
 
 let csrf = '';
+let apiLocale: string = detectLocale();
+export function setApiLocale(locale: string) {
+  apiLocale = locale;
+  setErrorLocale(locale);
+}
 /**
  * 更新当前会话的 CSRF 令牌，供后续写请求构造请求头。
  * @param token - 此会话供写请求附带的 CSRF 令牌。
@@ -103,9 +97,9 @@ function localTarget(path: string) {
     path.includes('\\') ||
     Array.from(path).some((character) => character.charCodeAt(0) < 32)
   )
-    throw new ApiError('API 地址必须是站内路径。', 0);
+    throw new ApiError(translateApiError('invalid_api_path', 0), 0);
   const url = new URL(path, origin);
-  if (url.origin !== origin) throw new ApiError('API 地址必须是站内路径。', 0);
+  if (url.origin !== origin) throw new ApiError(translateApiError('invalid_api_path', 0), 0);
   return url.href;
 }
 /**
@@ -151,6 +145,7 @@ async function exchange(
       responseType: raw ? 'blob' : 'text',
       data: body === undefined || multipart ? body : JSON.stringify(body),
       headers: {
+        'Accept-Language': apiLocale,
         'Content-Type': body !== undefined && !multipart ? 'application/json' : false,
         ...(method !== 'GET' && method !== 'HEAD' ? { 'X-CSRF-TOKEN': csrf } : {}),
       },
@@ -158,7 +153,7 @@ async function exchange(
   } catch (error) {
     if (signal?.aborted || axios.isCancel(error) || asError(error).name === 'AbortError')
       throw new DOMException('请求已取消。', 'AbortError');
-    throw new ApiError('暂时无法连接到服务器，请检查网络后重试。', 0);
+    throw new ApiError(translateApiError('network', 0), 0);
   }
   const ok = res.status >= 200 && res.status < 300;
   if (raw && ok) return res;
@@ -186,7 +181,7 @@ async function exchange(
     )
       globalThis.window?.dispatchEvent(new Event('ck:security-check'));
     throw new ApiError(
-      problem?.error || problem?.detail || messages[res.status] || '请求失败。',
+      translateApiError(problem?.code, res.status, problem?.args),
       res.status,
       problem,
       header(res, 'retry-after'),
@@ -194,11 +189,14 @@ async function exchange(
   }
   // 仅明确约定空响应的操作跳过正文解析；其余成功响应仍要验证数据。
   if (res.status === 204 || (res.status === emptyStatus && !res.data)) return null;
-  if (json == null) throw new ApiError('服务器未返回预期数据。', res.status);
+  if (json == null)
+    throw new ApiError(translateApiError('unexpected_empty_response', res.status), res.status);
   if (!schema) return json;
   const decoded = schema.safeParse(json);
   if (!decoded.success)
-    throw new ApiError('响应格式与接口约定不符。', res.status, { code: 'invalid_response' });
+    throw new ApiError(translateApiError('invalid_response', res.status), res.status, {
+      code: 'invalid_response',
+    });
   return decoded.data;
 }
 
@@ -285,7 +283,7 @@ export function saveBlob(blob: Blob, name = 'download') {
 async function readBinary(path: string, signal?: AbortSignal) {
   const res = (await exchange(path, 'GET', undefined, { signal }, true)) as AxiosResponse<Blob>;
   if (!header(res, 'content-disposition') && (header(res, 'content-type') || '').includes('text/html'))
-    throw new ApiError('无法下载：服务器未返回文件。', res.status);
+    throw new ApiError(translateApiError('download_empty', res.status), res.status);
   return res;
 }
 /**

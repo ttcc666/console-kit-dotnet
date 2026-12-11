@@ -9,7 +9,20 @@ public sealed record PermissionResourceMetadata(string Resource, string Security
 public sealed record SessionTenant(string Id, string Name, int Owner);
 
 /// <summary>描述可按角色授权的菜单节点或按钮选项。</summary>
-public sealed record MenuChoiceDto(string Id, string Name, string Kind, string? ParentId, string Component, string[] Operations, bool Enabled, string? MenuRequirement);
+public sealed record MenuChoiceDto(
+    string Id,
+    string Name,
+    string Kind,
+    string? ParentId,
+    string Component,
+    string[] Operations,
+    bool Enabled,
+    string? MenuRequirement,
+    string? LabelKey = null,
+    Dictionary<string, string>? Labels = null,
+    string? MenuName = null,
+    string? MenuLabelKey = null,
+    Dictionary<string, string>? MenuLabels = null);
 
 /// <summary>描述键值对显示选项。</summary>
 public sealed record KeyLabelDto(string Key, string Label);

@@ -112,4 +112,18 @@ internal sealed class ConfigurationExchangeService : IConfigurationExchangeServi
 
     public string? Preference(DbConnection c, DbTransaction? tx, string tenant, string name)
         => ConfigurationRepository.ForTenant(c, tx, tenant).Queryable<ConfigEntryRecord>().Where(x => x.name == name).Select(x => x.value).First();
+
+    public string ResolveLocale(DbConnection c, DbTransaction? tx, string tenant, string? accountId)
+    {
+        if (!string.IsNullOrWhiteSpace(accountId))
+        {
+            var saved = Orm(c, tx).Queryable<LocalePreference>()
+                .Where(row => row.account == accountId)
+                .Select(row => row.locale)
+                .First();
+            if (LocaleCatalog.Contains(saved)) return saved!;
+        }
+        var tenantDefault = Preference(c, tx, tenant, "locale.default");
+        return LocaleCatalog.Contains(tenantDefault) ? tenantDefault! : LocaleCatalog.DefaultLocale;
+    }
 }

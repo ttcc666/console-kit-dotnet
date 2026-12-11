@@ -56,10 +56,16 @@ export const securitySchema = z.object({
   recent: z.boolean(),
   platformAdmin: z.boolean(),
 });
-export const loginSchema = z.object({
-  email: z.email('请输入有效的邮箱。'),
-  password: z.string().min(1, '请输入密码。').max(20, '密码长度不能超过 20 位。'),
-});
+export function createLoginSchema(t: (key: string) => string = (key) => key) {
+  return z.object({
+    email: z.email(t('auth.validation.email_invalid')),
+    password: z
+      .string()
+      .min(1, t('auth.validation.password_required'))
+      .max(20, t('auth.validation.password_max')),
+  });
+}
+export const loginSchema = createLoginSchema();
 const joinedSchema = z.object({ tenant: z.string() });
 export const profileSchema = z.object({
   id: z.string(),

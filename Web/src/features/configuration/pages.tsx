@@ -17,7 +17,7 @@ export { DictionaryPage } from './DictionaryPage';
  * 将平台菜单和租户默认菜单模板接入工作区，保存后通知导航刷新。
  */
 export function PlatformMenusPage() {
-  const { refreshNavigation } = useWorkspace();
+  const { refreshNavigation, t: translate } = useWorkspace();
   const [template, setTemplate] = useState(false);
   const [preview, setPreview] = useState<MenuPublicationPreview | null>(null);
   const [error, setError] = useState('');
@@ -44,14 +44,14 @@ export function PlatformMenusPage() {
   return (
     <div className="menu-admin-page">
       <div className="menu-admin-toolbar">
-        <div className="menu-admin-tabs" role="group" aria-label="菜单范围">
+        <div className="menu-admin-tabs" role="group" aria-label={translate('configuration.menu.scope')}>
           <Button
             className="h-10 px-4"
             variant={template ? 'outline' : 'default'}
             aria-pressed={!template}
             onClick={() => setTemplate(false)}
           >
-            平台自身导航
+            {translate('configuration.menu.platformNavigation')}
           </Button>
           <Button
             className="h-10 px-4"
@@ -59,12 +59,12 @@ export function PlatformMenusPage() {
             aria-pressed={template}
             onClick={() => setTemplate(true)}
           >
-            租户默认菜单
+            {translate('configuration.menu.tenantDefault')}
           </Button>
         </div>
         {template && (
           <Button className="h-10 px-4" variant="outline" disabled={busy} onClick={() => publication(false)}>
-            预览发布
+            {translate('configuration.menu.previewPublish')}
           </Button>
         )}
       </div>
@@ -82,12 +82,22 @@ export function PlatformMenusPage() {
         />
       </div>
       {preview && (
-        <AdminDialog title="发布租户默认菜单" busy={busy} onClose={() => setPreview(null)}>
+        <AdminDialog
+          title={translate('configuration.menu.publishTenantDefault')}
+          busy={busy}
+          onClose={() => setPreview(null)}
+        >
           {preview.tenants.map((t) => (
             <div key={t.tenant} className="border-b py-2">
-              <strong>{t.tenant}</strong> · 新增 {t.added} · 更新 {t.updated} · 移除 {t.removed} · 保留自定义{' '}
-              {t.preserved}
-              {t.roles.length > 0 && <p>涉及角色：{t.roles.join('、')}</p>}
+              <strong>{t.tenant}</strong> · {translate('configuration.menu.addedCount')} {t.added} ·{' '}
+              {translate('configuration.menu.updatedCount')} {t.updated} ·{' '}
+              {translate('configuration.menu.removedCount')} {t.removed} ·{' '}
+              {translate('configuration.menu.preservedCount')} {t.preserved}
+              {t.roles.length > 0 && (
+                <p>
+                  {translate('configuration.menu.affectedRoles')}: {t.roles.join(', ')}
+                </p>
+              )}
               {t.conflicts.map((c) => (
                 <p key={c}>{c}</p>
               ))}
@@ -97,7 +107,7 @@ export function PlatformMenusPage() {
             disabled={busy || preview.tenants.some((t) => t.conflicts.length > 0)}
             onClick={() => publication(true)}
           >
-            确认发布
+            {translate('configuration.menu.confirmPublish')}
           </Button>
         </AdminDialog>
       )}

@@ -202,3 +202,16 @@ export function markTenantInboxItemRead(base: string, id: string) {
 export function removeTenantInboxItem(base: string, id: string) {
   return deleteInbox(tenantFromBase(base), id);
 }
+
+const ipLocationKeys: Record<string, string> = {
+  本机回环: 'operations.ip_location.loopback',
+  '内网 IP': 'operations.ip_location.private_ipv4',
+  运营商内网: 'operations.ip_location.cgnat',
+  '内网 IPv6': 'operations.ip_location.private_ipv6',
+};
+
+export function formatIpLocation(value: string | null | undefined, t: (key: string) => string) {
+  if (!value) return '—';
+  const key = ipLocationKeys[value];
+  return key ? t(key) : value;
+}

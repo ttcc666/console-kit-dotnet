@@ -22,23 +22,30 @@ import {
   removeTenantJob,
 } from './api';
 import { recordFields } from '@/shared/records/fields';
-import { onOff, showTime, type RecordDraft, type RecordOptions, type RecordRow } from '@/shared/records/api';
+import { showTime, type RecordDraft, type RecordOptions, type RecordRow } from '@/shared/records/api';
 import { JobHistory } from './audit-jobs';
 
-const taskLabels: Record<string, string> = {
-  notification: '站内通知',
-  tenant_summary: '租户摘要',
-  readiness_check: '就绪检查',
-};
-const misfireLabels: Record<string, string> = {
-  coalesce: '合并补跑一次',
-  skip: '跳过错过的任务',
-};
+function taskLabel(value: string, t: (key: string, args?: Record<string, unknown>) => string) {
+  const labels: Record<string, string> = {
+    notification: t('operations.task.notification'),
+    tenant_summary: t('operations.task.tenant_summary'),
+    readiness_check: t('operations.task.readiness_check'),
+  };
+  return labels[value] ?? value;
+}
 
-function schedule(r: RecordRow) {
+function misfireLabel(value: string, t: (key: string, args?: Record<string, unknown>) => string) {
+  const labels: Record<string, string> = {
+    coalesce: t('operations.misfire.coalesce'),
+    skip: t('operations.misfire.skip'),
+  };
+  return labels[value] ?? value;
+}
+
+function schedule(r: RecordRow, t: (key: string, args?: Record<string, unknown>) => string) {
   return r.schedule_mode === 'cron'
     ? String(r.cron || '—') + ' · ' + String(r.time_zone || 'UTC')
-    : '每 ' + String(r.minutes ?? '') + ' 分钟';
+    : t('operations.schedule.minutes', { minutes: String(r.minutes ?? '') });
 }
 
 function JobRecipient({
@@ -50,6 +57,7 @@ function JobRecipient({
   value: string;
   onChange: (id: string) => void;
 }) {
+  const { t } = useTenantWorkspace();
   const id = useId();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -63,7 +71,7 @@ function JobRecipient({
   return (
     <fieldset>
       <Label>
-        搜索邮箱
+        {t('operations.recipient.search_email')}
         <Input
           value={search}
           maxLength={120}
@@ -73,13 +81,13 @@ function JobRecipient({
           }}
         />
       </Label>
-      <Label htmlFor={id}>收件成员</Label>
+      <Label htmlFor={id}>{t('operations.recipient.member')}</Label>
       <FieldSelect id={id} required value={value} onChange={(event) => onChange(event.target.value)}>
-        <FieldOption value="">请选择</FieldOption>
+        <FieldOption value="">{t('operations.select')}</FieldOption>
         {value && !items.some((item) => item.id === value) && (
           <FieldOption value={value} disabled={selected?.active === false}>
             {selected?.name ?? value}
-            {selected?.active === false ? '（已停用）' : ''}
+            {selected?.active === false ? t('operations.inactive_suffix') : ''}
           </FieldOption>
         )}
         {items.map((item) => (
@@ -105,7 +113,8 @@ function JobFields({
   setEditor: Dispatch<SetStateAction<RecordDraft | null>>;
   options: RecordOptions;
 }) {
-  const { name, input, check, set } = recordFields(editor, setEditor);
+  const { t } = useTenantWorkspace();
+  const { name, input, check, set } = recordFields(editor, setEditor, t);
   const taskType = String(editor.taskType ?? 'notification');
   const scheduleMode = String(editor.scheduleMode ?? 'interval');
   const misfirePolicy = String(editor.misfirePolicy ?? 'coalesce');
@@ -113,11 +122,11 @@ function JobFields({
     <>
       {name()}
       <Label>
-        任务类型
+        {t('operations.task_type')}
         <FieldSelect value={taskType} onChange={(e) => set('taskType', e.target.value)}>
           {(options.taskTypes ?? []).map((value) => (
             <FieldOption key={value} value={value}>
-              {taskLabels[value] ?? value}
+              {taskLabel(value, t)}
             </FieldOption>
           ))}
         </FieldSelect>
@@ -131,7 +140,7 @@ function JobFields({
       )}
       {taskType === 'notification' && (
         <Label>
-          内容
+          {t('operations.content')}
           <Textarea
             required
             maxLength={2000}
@@ -141,47 +150,63 @@ function JobFields({
         </Label>
       )}
       <Label>
-        调度方式
+        {t('operations.schedule_mode')}
         <FieldSelect value={scheduleMode} onChange={(e) => set('scheduleMode', e.target.value)}>
           {(options.scheduleModes ?? []).map((value) => (
             <FieldOption key={value} value={value}>
-              {({ interval: '固定间隔', cron: 'Cron 表达式' } as Record<string, string>)[value] ?? value}
+              {value === 'interval'
+                ? t('operations.schedule.interval')
+                : value === 'cron'
+                  ? t('operations.schedule.cron')
+                  : value}
             </FieldOption>
           ))}
         </FieldSelect>
       </Label>
       {scheduleMode === 'interval' ? (
-        input('minutes', '间隔（分钟）', { type: 'number', min: 1, max: 43200, required: true })
+        input('minutes', t('operations.interval_minutes'), {
+          type: 'number',
+          min: 1,
+          max: 43200,
+          required: true,
+        })
       ) : (
         <>
-          {input('cron', 'Cron（5 段）', { required: true, maxLength: 120, placeholder: '0 9 * * 1-5' })}
-          {input('timeZone', 'IANA 时区', { required: true, maxLength: 80, list: 'job-time-zones' })}
+          {input('cron', t('operations.cron_five_parts'), {
+            required: true,
+            maxLength: 120,
+            placeholder: '0 9 * * 1-5',
+          })}
+          {input('timeZone', t('operations.iana_timezone'), {
+            required: true,
+            maxLength: 80,
+            list: 'job-time-zones',
+          })}
           <InputSuggestions id="job-time-zones" values={options.timeZones ?? []} />
         </>
       )}
       <Label>
-        错过调度
+        {t('operations.misfire_policy')}
         <FieldSelect value={misfirePolicy} onChange={(e) => set('misfirePolicy', e.target.value)}>
           {(options.misfirePolicies ?? []).map((value) => (
             <FieldOption key={value} value={value}>
-              {misfireLabels[value] ?? value}
+              {misfireLabel(value, t)}
             </FieldOption>
           ))}
         </FieldSelect>
       </Label>
-      {input('alertEmail', '失败告警邮箱（可选）', {
+      {input('alertEmail', t('operations.alert_email_optional'), {
         type: 'email',
         maxLength: 160,
         placeholder: 'ops@example.com',
       })}
-      {check('enabled', '启用任务')}
+      {check('enabled', t('operations.enable_task'))}
     </>
   );
 }
 
 const jobs = {
   key: 'jobs',
-  title: '定时任务',
   Fields: JobFields as unknown as NonNullable<React.ComponentType<RecordFieldsProps>>,
   prepare: (r: RecordRow | null) => ({
     name: r?.name ?? '',
@@ -196,24 +221,6 @@ const jobs = {
     misfirePolicy: r?.misfire_policy || 'coalesce',
     alertEmail: r?.alert_email ?? '',
   }),
-  columns: [
-    {
-      label: '类型',
-      cell: (r: RecordRow) => taskLabels[String(r.task_type ?? '')] ?? String(r.task_type ?? ''),
-    },
-    { label: '调度', cell: (r: RecordRow) => schedule(r) },
-    { label: '状态', cell: (r: RecordRow) => onOff(r.enabled) },
-    { label: '下次执行', cell: (r: RecordRow) => showTime(r.due) },
-  ],
-  details: (r: RecordRow) => [
-    ['类型', taskLabels[String(r.task_type ?? '')] ?? String(r.task_type ?? '')],
-    ['调度', schedule(r)],
-    ['状态', onOff(r.enabled)],
-    ['下次执行', showTime(r.due)],
-    ['错过调度', misfireLabels[String(r.misfire_policy ?? '')] ?? String(r.misfire_policy ?? '')],
-    ['告警邮箱', String(r.alert_email || '未配置')],
-    ['最近状态', String(r.last_status ?? '—')],
-  ],
 };
 
 /**
@@ -229,7 +236,31 @@ export function JobsPage() {
   return (
     <RecordsPage
       {...{ base, heading, editable, t }}
-      record={jobs}
+      record={{
+        ...jobs,
+        title: t('operations.jobs.title'),
+        columns: [
+          {
+            label: t('operations.task_type'),
+            cell: (r: RecordRow) => taskLabel(String(r.task_type ?? ''), t),
+          },
+          { label: t('operations.schedule_label'), cell: (r: RecordRow) => schedule(r, t) },
+          {
+            label: t('operations.status'),
+            cell: (r: RecordRow) => (r.enabled ? t('operations.enabled') : t('operations.disabled')),
+          },
+          { label: t('operations.next_run'), cell: (r: RecordRow) => showTime(r.due) },
+        ],
+        details: (r: RecordRow) => [
+          [t('operations.task_type'), taskLabel(String(r.task_type ?? ''), t)],
+          [t('operations.schedule_label'), schedule(r, t)],
+          [t('operations.status'), r.enabled ? t('operations.enabled') : t('operations.disabled')],
+          [t('operations.next_run'), showTime(r.due)],
+          [t('operations.misfire_policy'), misfireLabel(String(r.misfire_policy ?? ''), t)],
+          [t('operations.alert_email'), String(r.alert_email || t('operations.not_configured'))],
+          [t('operations.latest_status'), String(r.last_status ?? '—')],
+        ],
+      }}
       toolbar={({ refresh }) => (
         <>
           {row && (
@@ -243,8 +274,8 @@ export function JobsPage() {
           )}
           {removing && (
             <ConfirmDialog
-              title={`删除定时任务「${removing.name}」？`}
-              description="删除后该任务及其历史运行记录将永久移除。"
+              title={t('operations.delete_job_title', { name: removing.name })}
+              description={t('operations.delete_job_description')}
               busy={busy}
               error={deleteError}
               onClose={() => {
@@ -270,7 +301,9 @@ export function JobsPage() {
       )}
       rowActions={(r) => (
         <>
-          {can('history') && <DropdownMenuItem onSelect={() => setRow(r)}>运行历史</DropdownMenuItem>}
+          {can('history') && (
+            <DropdownMenuItem onSelect={() => setRow(r)}>{t('operations.run_history')}</DropdownMenuItem>
+          )}
           {editable && (
             <DropdownMenuItem
               onSelect={() => {
@@ -278,7 +311,7 @@ export function JobsPage() {
                 setRemoving(r);
               }}
             >
-              删除任务
+              {t('operations.delete_task')}
             </DropdownMenuItem>
           )}
         </>
@@ -289,16 +322,6 @@ export function JobsPage() {
 
 const inbox = {
   key: 'inbox',
-  title: '记录',
-  columns: [
-    { label: '状态', cell: (r: RecordRow) => (r.seen ? '已读' : '未读') },
-    { label: '发送时间', cell: (r: RecordRow) => showTime(r.at) },
-  ],
-  details: (r: RecordRow) => [
-    ['状态', r.seen ? '已读' : '未读'],
-    ['发送时间', showTime(r.at)],
-    ['内容', String(r.body ?? '—')],
-  ],
 };
 
 /**
@@ -310,7 +333,22 @@ export function InboxPage() {
   return (
     <RecordsPage
       {...{ base, heading, t }}
-      record={inbox}
+      record={{
+        ...inbox,
+        title: t('operations.inbox.title'),
+        columns: [
+          {
+            label: t('operations.status'),
+            cell: (r: RecordRow) => (r.seen ? t('operations.read') : t('operations.unread')),
+          },
+          { label: t('operations.sent_time'), cell: (r: RecordRow) => showTime(r.at) },
+        ],
+        details: (r: RecordRow) => [
+          [t('operations.status'), r.seen ? t('operations.read') : t('operations.unread')],
+          [t('operations.sent_time'), showTime(r.at)],
+          [t('operations.content'), String(r.body ?? '—')],
+        ],
+      }}
       editable={false}
       toolbar={({ refresh }) =>
         can('read') && (
@@ -323,7 +361,7 @@ export function InboxPage() {
                 refresh();
               }}
             >
-              全部标为已读
+              {t('operations.mark_all_read')}
             </Button>
           </div>
         )
@@ -335,14 +373,14 @@ export function InboxPage() {
               disabled={busy}
               onSelect={() => perform(() => markTenantInboxItemRead(base, row.id))}
             >
-              标为已读
+              {t('operations.mark_read')}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
             disabled={busy}
             onSelect={() => perform(() => removeTenantInboxItem(base, row.id))}
           >
-            删除
+            {t('operations.delete')}
           </DropdownMenuItem>
         </>
       )}

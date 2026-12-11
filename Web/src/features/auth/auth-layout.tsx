@@ -3,6 +3,7 @@ import { Logo } from '@/assets/logo';
 
 type AuthLayoutProps = {
   children: React.ReactNode;
+  t: (key: string) => string;
 };
 
 /**
@@ -11,13 +12,13 @@ type AuthLayoutProps = {
  * @param props.children - 放置在布局或面板中的子内容。
  * @returns 传给 React 渲染的界面内容。
  */
-export function AuthLayout({ children }: AuthLayoutProps) {
+export function AuthLayout({ children, t }: AuthLayoutProps) {
   return (
     <div className="grid min-h-svh place-items-center bg-muted/30 px-4 py-16">
       <div className="flex w-full min-w-0 max-w-[25rem] flex-col gap-2">
         <div className="mb-4 flex items-center justify-center">
           <Logo className="me-2" />
-          <span className="text-xl font-medium">Console Kit</span>
+          <span className="text-xl font-medium">{t('auth.product_name')}</span>
         </div>
         {children}
       </div>

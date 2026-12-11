@@ -519,6 +519,8 @@ internal sealed class MenuNodesV1
     public string Kind { get; set; } = "";
     [SugarColumn(ColumnName = "label", ColumnDataType = "TEXT", IsNullable = false)]
     public string Label { get; set; } = "";
+    [SugarColumn(ColumnName = "labels_json", ColumnDataType = "TEXT", IsNullable = true)]
+    public string? LabelsJson { get; set; }
     [SugarColumn(ColumnName = "parent_id", ColumnDataType = "TEXT", IsNullable = true)]
     public string? ParentId { get; set; }
     [SugarColumn(ColumnName = "route_key", ColumnDataType = "TEXT", IsNullable = true)]

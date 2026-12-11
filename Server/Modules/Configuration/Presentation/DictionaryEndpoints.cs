@@ -22,10 +22,10 @@ static class DictionaryEndpoints
 
         group.MapPost("/types",(HttpContext h,string tenant,DictionaryTypeInput input)=>{
             var code=(input.Code??"").Trim();var name=(input.Name??"").Trim();
-            if(code.Length is <1 or >64)return ApiContract.Error(400,"字典大类编码应为 1–64 个字符。");
-            if(name.Length is <1 or >100)return ApiContract.Error(400,"字典大类名称应为 1–100 个字符。");
+            if(code.Length is <1 or >64)return ApiContract.Error(400,"字典大类编码应为 1–64 个字符。","configuration.invalid_dictionary_type_code");
+            if(name.Length is <1 or >100)return ApiContract.Error(400,"字典大类名称应为 1–100 个字符。","configuration.invalid_dictionary_type_name");
             return WithWrite(h,tenant,(c,tx,a)=>{
-                if(DictionaryRepository.TypeCodeExists(c,tx,tenant,code))return ApiContract.Error(409,"字典大类编码已存在。");
+                if(DictionaryRepository.TypeCodeExists(c,tx,tenant,code))return ApiContract.Error(409,"字典大类编码已存在。","configuration.dictionary_type_exists");
                 var row=new DictionaryTypeRow{Tenant=tenant,Id=Key(),Code=code,Name=name,Description=input.Description?.Trim(),SortOrder=input.SortOrder??0,Active=input.Active==false?0:1};
                 DictionaryRepository.InsertType(c,tx,row);
                 Audit(c,tx,tenant,a.User,"dictionary_type.created",row.Id);
@@ -35,12 +35,12 @@ static class DictionaryEndpoints
 
         group.MapPut("/types/{id}",(HttpContext h,string tenant,string id,DictionaryTypeInput input)=>{
             var code=(input.Code??"").Trim();var name=(input.Name??"").Trim();
-            if(code.Length is <1 or >64)return ApiContract.Error(400,"字典大类编码应为 1–64 个字符。");
-            if(name.Length is <1 or >100)return ApiContract.Error(400,"字典大类名称应为 1–100 个字符。");
+            if(code.Length is <1 or >64)return ApiContract.Error(400,"字典大类编码应为 1–64 个字符。","configuration.invalid_dictionary_type_code");
+            if(name.Length is <1 or >100)return ApiContract.Error(400,"字典大类名称应为 1–100 个字符。","configuration.invalid_dictionary_type_name");
             return WithWrite(h,tenant,(c,tx,a)=>{
                 var existing=DictionaryRepository.FindType(c,tx,tenant,id);
                 if(existing is null)return Results.NotFound();
-                if(DictionaryRepository.TypeCodeExists(c,tx,tenant,code,id))return ApiContract.Error(409,"字典大类编码已存在。");
+                if(DictionaryRepository.TypeCodeExists(c,tx,tenant,code,id))return ApiContract.Error(409,"字典大类编码已存在。","configuration.dictionary_type_exists");
                 existing.Code=code;existing.Name=name;existing.Description=input.Description?.Trim();existing.SortOrder=input.SortOrder??existing.SortOrder;existing.Active=input.Active==false?0:1;
                 DictionaryRepository.UpdateType(c,tx,existing);
                 Audit(c,tx,tenant,a.User,"dictionary_type.updated",id);
@@ -50,7 +50,7 @@ static class DictionaryEndpoints
 
         group.MapDelete("/types/{id}",(HttpContext h,string tenant,string id)=>
             WithWrite(h,tenant,(c,tx,a)=>{
-                if(DictionaryRepository.HasItems(c,tx,tenant,id))return ApiContract.Error(409,"请先删除该大类下的字典小类。");
+                if(DictionaryRepository.HasItems(c,tx,tenant,id))return ApiContract.Error(409,"请先删除该大类下的字典小类。","configuration.dictionary_type_has_entries");
                 if(!DictionaryRepository.DeleteType(c,tx,tenant,id))return Results.NotFound();
                 Audit(c,tx,tenant,a.User,"dictionary_type.deleted",id);
                 return Results.NoContent();
@@ -67,12 +67,12 @@ static class DictionaryEndpoints
 
         group.MapPost("/items",(HttpContext h,string tenant,DictionaryItemInput input)=>{
             var typeId=(input.TypeId??"").Trim();var code=(input.Code??"").Trim();var label=(input.Label??"").Trim();
-            if(typeId.Length==0)return ApiContract.Error(400,"请选择字典大类。");
-            if(code.Length is <1 or >80)return ApiContract.Error(400,"字典小类编码应为 1–80 个字符。");
-            if(label.Length is <1 or >120)return ApiContract.Error(400,"字典小类名称应为 1–120 个字符。");
+            if(typeId.Length==0)return ApiContract.Error(400,"请选择字典大类。","configuration.dictionary_type_required");
+            if(code.Length is <1 or >80)return ApiContract.Error(400,"字典小类编码应为 1–80 个字符。","configuration.invalid_dictionary_entry_code");
+            if(label.Length is <1 or >120)return ApiContract.Error(400,"字典小类名称应为 1–120 个字符。","configuration.invalid_dictionary_entry_label");
             return WithWrite(h,tenant,(c,tx,a)=>{
-                if(DictionaryRepository.FindType(c,tx,tenant,typeId) is null)return ApiContract.Error(400,"所属字典大类不存在。");
-                if(DictionaryRepository.ItemCodeExists(c,tx,tenant,typeId,code))return ApiContract.Error(409,"同一大类下小类编码已存在。");
+                if(DictionaryRepository.FindType(c,tx,tenant,typeId) is null)return ApiContract.Error(400,"所属字典大类不存在。","configuration.dictionary_type_not_found");
+                if(DictionaryRepository.ItemCodeExists(c,tx,tenant,typeId,code))return ApiContract.Error(409,"同一大类下小类编码已存在。","configuration.dictionary_entry_exists");
                 var row=new DictionaryItemRow{Tenant=tenant,Id=Key(),TypeId=typeId,Code=code,Label=label,Value=input.Value?.Trim(),SortOrder=input.SortOrder??0,Active=input.Active==false?0:1};
                 DictionaryRepository.InsertItem(c,tx,row);
                 Audit(c,tx,tenant,a.User,"dictionary_item.created",row.Id);
@@ -82,14 +82,14 @@ static class DictionaryEndpoints
 
         group.MapPut("/items/{id}",(HttpContext h,string tenant,string id,DictionaryItemInput input)=>{
             var typeId=(input.TypeId??"").Trim();var code=(input.Code??"").Trim();var label=(input.Label??"").Trim();
-            if(typeId.Length==0)return ApiContract.Error(400,"请选择字典大类。");
-            if(code.Length is <1 or >80)return ApiContract.Error(400,"字典小类编码应为 1–80 个字符。");
-            if(label.Length is <1 or >120)return ApiContract.Error(400,"字典小类名称应为 1–120 个字符。");
+            if(typeId.Length==0)return ApiContract.Error(400,"请选择字典大类。","configuration.dictionary_type_required");
+            if(code.Length is <1 or >80)return ApiContract.Error(400,"字典小类编码应为 1–80 个字符。","configuration.invalid_dictionary_entry_code");
+            if(label.Length is <1 or >120)return ApiContract.Error(400,"字典小类名称应为 1–120 个字符。","configuration.invalid_dictionary_entry_label");
             return WithWrite(h,tenant,(c,tx,a)=>{
                 var existing=DictionaryRepository.FindItem(c,tx,tenant,id);
                 if(existing is null)return Results.NotFound();
-                if(DictionaryRepository.FindType(c,tx,tenant,typeId) is null)return ApiContract.Error(400,"所属字典大类不存在。");
-                if(DictionaryRepository.ItemCodeExists(c,tx,tenant,typeId,code,id))return ApiContract.Error(409,"同一大类下小类编码已存在。");
+                if(DictionaryRepository.FindType(c,tx,tenant,typeId) is null)return ApiContract.Error(400,"所属字典大类不存在。","configuration.dictionary_type_not_found");
+                if(DictionaryRepository.ItemCodeExists(c,tx,tenant,typeId,code,id))return ApiContract.Error(409,"同一大类下小类编码已存在。","configuration.dictionary_entry_exists");
                 existing.TypeId=typeId;existing.Code=code;existing.Label=label;existing.Value=input.Value?.Trim();existing.SortOrder=input.SortOrder??existing.SortOrder;existing.Active=input.Active==false?0:1;
                 DictionaryRepository.UpdateItem(c,tx,existing);
                 Audit(c,tx,tenant,a.User,"dictionary_item.updated",id);

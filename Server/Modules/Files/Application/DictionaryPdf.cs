@@ -5,6 +5,8 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
 using static ConsoleKit.Infrastructure.Persistence.Store;
+using ConsoleKit.Infrastructure.Foundation;
+using Microsoft.Extensions.Localization;
 
 namespace ConsoleKit.Files;
 
@@ -12,7 +14,7 @@ namespace ConsoleKit.Files;
 /// <summary>初始化字典报表导出服务，使用配置指定渲染程序和资源上限。</summary>
 /// <param name="cfg">当前应用配置，从对应模块配置节读取所需选项。</param>
 /// <param name="log">记录当前模块运行与异常信息的日志服务。</param>
-sealed class DictionaryPdf(IConfiguration cfg,ILogger<DictionaryPdf> log){
+sealed class DictionaryPdf(IConfiguration cfg,ILogger<DictionaryPdf> log,IStringLocalizer<SharedResource> text){
 
     static readonly SemaphoreSlim Slots=new(2,2);
     /// <summary>校验租户读取权限并加载字典，在渲染时限及输出大小限制内生成 PDF。</summary>
@@ -32,35 +34,38 @@ sealed class DictionaryPdf(IConfiguration cfg,ILogger<DictionaryPdf> log){
             records=DictionaryTransfer.RowsToExport(c,t,MaxRows+1);
         }
         if(records.Count>MaxRows)
-            return ApiContract.Error(413,$"PDF 最多支持 {MaxRows} 行；更多记录请导出 XLSX。");
+            return ApiContract.Error(413,text["pdf.rows_limit",MaxRows].Value,"files.pdf_rows_limit",args:new Dictionary<string,object?>{{"maxRows",MaxRows}});
         string? executable=cfg["Files:PdfExecutable"];
         if(string.IsNullOrWhiteSpace(executable)||!Path.IsPathFullyQualified(executable)||!File.Exists(executable))
-            return ApiContract.Error(503,"尚未配置 HTML 到 PDF 渲染器。");
-        var template=Render(tenant,records);
+            return ApiContract.Error(503,text["pdf.renderer_unconfigured"].Value,"files.pdf_renderer_unconfigured");
+        var template=Render(tenant,records,text);
         if(!await Slots.WaitAsync(TimeSpan.FromSeconds(1),h.RequestAborted))
-            return ApiContract.Error(429,"PDF 渲染繁忙，请稍后再试。");
+            return ApiContract.Error(429,text["pdf.renderer_busy"].Value,"files.pdf_renderer_busy");
         try{
             return Results.File(await Convert(executable,template,Math.Clamp(cfg.RequireValue<int>("Files:PdfTimeoutSeconds"),1,120),Math.Clamp(cfg.RequireValue<int>("Files:PdfMaxBytes"),1024,64*1024*1024),h.RequestAborted),"application/pdf","dictionary.pdf");
         }catch(Exception e)when(e is not OutOfMemoryException){
             log.LogWarning("PDF generation failed ({FailureType})",e.GetType().Name);
-            return ApiContract.Error(503,"PDF 渲染暂时不可用。");
+            return ApiContract.Error(503,text["pdf.renderer_unavailable"].Value,"files.pdf_renderer_unavailable");
         }finally{Slots.Release();}
     }
     /// <summary>将租户与字典行编码到报表 HTML 中，避免单元格文本被解释为标签。</summary>
     /// <param name="tenant">显示在报表中的租户文本，写入 HTML 时会编码。</param>
     /// <param name="rows">按调用顺序传入的数据行。</param>
     /// <returns>供 PDF 转换器读取的 HTML。</returns>
-    static string Render(string tenant,IEnumerable<DictionarySheetRow> rows){
+    static string Render(string tenant,IEnumerable<DictionarySheetRow> rows,IStringLocalizer<SharedResource> text){
         var e=HtmlEncoder.Default;
-        var html=new StringBuilder("""
-            <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>数据字典</title>
+        var locale=System.Globalization.CultureInfo.CurrentUICulture.Name;
+        var html=new StringBuilder($$"""
+            <!doctype html><html lang="{{locale}}"><head><meta charset="utf-8"><title>{{e.Encode(text["pdf.dictionary.title"].Value)}}</title>
             <style>
             @page{size:A4;margin:18mm} body{font:11pt "Noto Sans CJK SC","Microsoft YaHei","PingFang SC",sans-serif;color:#17293c}
             table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #9eb4c1;padding:5pt;text-align:left;word-wrap:break-word}
             th{background:#dce8ef}tr{break-inside:avoid}h1{color:#075d70}
-            </style></head><body><h1>数据字典</h1><p>租户：
+            </style></head><body><h1>{{e.Encode(text["pdf.dictionary.title"].Value)}}</h1><p>{{e.Encode(text["pdf.dictionary.tenant"].Value)}}
             """);
-        html.Append(e.Encode(tenant)).Append("</p><table><thead><tr><th>分组</th><th>字典键</th><th>显示名称</th><th>启用</th></tr></thead><tbody>");
+        html.Append(e.Encode(tenant)).Append("</p><table><thead><tr><th>").Append(e.Encode(text["pdf.dictionary.group"].Value))
+            .Append("</th><th>").Append(e.Encode(text["pdf.dictionary.key"].Value)).Append("</th><th>")
+            .Append(e.Encode(text["pdf.dictionary.label"].Value)).Append("</th><th>").Append(e.Encode(text["pdf.dictionary.active"].Value)).Append("</th></tr></thead><tbody>");
         foreach(var r in rows)
             html.Append("<tr><td>").Append(e.Encode(r.Group)).Append("</td><td>").Append(e.Encode(r.Key))
                 .Append("</td><td>").Append(e.Encode(r.Label)).Append("</td><td>").Append(e.Encode(r.Active)).Append("</td></tr>");

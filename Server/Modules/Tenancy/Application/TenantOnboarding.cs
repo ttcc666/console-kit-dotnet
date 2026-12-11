@@ -24,8 +24,8 @@ internal static partial class TenantLifecycle
         var tenant = (input.Slug ?? "").Trim(); var name = (input.Name ?? "").Trim();
         var email = (input.OwnerEmail ?? "").Trim().ToLowerInvariant();
         if (!Regex.IsMatch(tenant, "^[a-z0-9][a-z0-9-]{0,39}$") || name.Length is < 1 or > 120)
-            return Fail("租户标识或名称不符合格式。");
-        if (!Email(email)) return Fail("请输入有效的租户负责人邮箱。");
+            return Fail("租户标识或名称不符合格式。", "tenancy.invalid_tenant_id_or_name");
+        if (!Email(email)) return Fail("请输入有效的租户负责人邮箱。", "tenancy.invalid_owner_email");
         if (input.MaxMembers is < 1 or > 100000 || input.ExpiresAt is <= 0 or > 253402300799L || (input.ExpiresAt is long elapsed && elapsed <= Now()))
             return InvalidPlan();
         using var c = store.Open(); using var tx = c.BeginTransaction();
@@ -33,7 +33,7 @@ internal static partial class TenantLifecycle
         if (TenantAdministration.PlatformGate(c, tx, h, true) is { } denied) return denied;
         Lock(c, tx, "tenant:" + tenant);
         var db = Orm(c, tx);
-        if (db.Queryable<TnTenant>().Any(t => t.Id == tenant)) return Conflict("该租户标识已被使用。");
+        if (db.Queryable<TnTenant>().Any(t => t.Id == tenant)) return Conflict("该租户标识已被使用。", "tenancy.tenant_id_exists");
         var (plan, planError) = ResolvePlan(c, tx, input.Plan, input.MaxMembers, input.ExpiresAt, defaultPackageMaxOnCreate: true);
         if (planError is not null) return planError;
         db.Insertable(new TnTenant { Id = tenant, Name = name }).ExecuteCommand();
@@ -76,7 +76,7 @@ internal static partial class TenantLifecycle
         if (row is null) return Results.NotFound();
         var state = S(row, "state");
         if (state is not ("invited" or "claimed") || Expired(row))
-            return Conflict("仅有效期内且尚未完成的入驻邀请可以重新生成。");
+            return Conflict("仅有效期内且尚未完成的入驻邀请可以重新生成。", "tenancy.onboarding_reissue_unavailable");
         var invite = NewLink(store.Settings);
         var now = Now(); var digest = Digest(invite.Token); var expiry = invite.Expires;
         Orm(c, tx).Updateable<TenantLifecycleRecord>().SetColumns(l => new TenantLifecycleRecord { InviteDigest = digest, InviteExpiresAt = expiry, UpdatedAt = now })
@@ -111,8 +111,10 @@ internal static partial class TenantLifecycle
                 return ApiContract.Error(409, "请登录入驻邀请指定的账号，再继续。", code: "tenant_onboarding_login_required");
             if (account is null)
             {
+                var min = PasswordMin(store.Settings);
+                var max = PasswordMax(store.Settings);
                 if (signed || !Password(input.Password, store.Settings))
-                    return Fail($"请退出其他账号，并设置 {PasswordMin(store.Settings)}–{PasswordMax(store.Settings)} 位密码。");
+                    return Fail($"请退出其他账号，并设置 {min}–{max} 位密码。", "tenancy.onboarding_password_required", new Dictionary<string, object?> { ["min"] = min, ["max"] = max });
                 account = new Account(Key(), email, new PasswordHasher<string>().HashPassword(email, input.Password!), 0);
                 CreateAccount(c, tx, account);
             }
@@ -151,7 +153,7 @@ internal static partial class TenantLifecycle
         if (!Enrolled(c, tx, uid)) return Challenge(false);
         if (!Verified(h)) return Challenge(true);
         if (!Fresh(h)) return RecentRequired();
-        if (MemberCount(c, tx, tenant) != 0) return Conflict("租户已有成员，不能通过入驻流程提升负责人。");
+        if (MemberCount(c, tx, tenant) != 0) return Conflict("租户已有成员，不能通过入驻流程提升负责人。", "tenancy.tenant_already_has_members");
         var root = Key();
         var db = Orm(c, tx); var now = Now();
         db.Insertable(new TnDepartment { Tenant = tenant, Id = root, Name = "默认部门", ParentId = null })
@@ -190,7 +192,7 @@ internal static partial class TenantLifecycle
         => row is not null && !Expired(row) && (S(row, "state") is "invited" or "claimed") && Long(row, "invite_expires_at") is long expiry && expiry > Now();
     /// <summary>对归属不符、尚未认领或已过期的邀请返回统一失败结果。</summary>
     /// <returns>与业务状态对应的错误响应。</returns>
-    static IResult InvalidInvite() => Fail("入驻邀请已失效、尚未认领或不属于当前账号。");
+    static IResult InvalidInvite() => Fail("入驻邀请已失效、尚未认领或不属于当前账号。", "tenancy.onboarding_invite_invalid");
     /// <summary>生成一次性所有者令牌，并按配置计算其到期时间。</summary>
     /// <param name="cfg">已加载的应用配置。</param>
     /// <returns>明文一次性令牌及其绝对失效时间。</returns>

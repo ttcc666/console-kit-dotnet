@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { ArrowUpDown, ListFilter, SlidersHorizontal } from 'lucide-react';
+import { useTranslator } from '../workspace-context';
 import { Pager, useTablePreferences } from '../table-pagination';
 import { FetchState } from './presentation';
 import { asArray } from './utils';
@@ -27,6 +28,7 @@ export function FacetFilter({
   selected: string[];
   onChange: (values: string[]) => void;
 }) {
+  const t = useTranslator();
   const [query, setQuery] = useState('');
   const matches = options.filter((option) =>
     option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
@@ -47,8 +49,8 @@ export function FacetFilter({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
         <Input
-          aria-label={'搜索' + label}
-          placeholder={'搜索' + label}
+          aria-label={t('shell.search_prefix') + label}
+          placeholder={t('shell.search_prefix') + label}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -70,9 +72,14 @@ export function FacetFilter({
           </DropdownMenuCheckboxItem>
         ))}
         {selected.length > 0 && (
-          <DropdownMenuItem onSelect={() => onChange([])}>清除{label}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onChange([])}>
+            {t('shell.clear_prefix')}
+            {label}
+          </DropdownMenuItem>
         )}
-        {!matches.length && <span className="px-2 py-1 text-sm text-muted-foreground">暂无选项</span>}
+        {!matches.length && (
+          <span className="px-2 py-1 text-sm text-muted-foreground">{t('shell.no_options')}</span>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -98,7 +105,7 @@ export function RecordsTable<T>({
   toolbar,
   resource,
   sort,
-  emptyText = '暂无数据。',
+  emptyText,
 }: {
   name: string;
   headers: string[];
@@ -110,10 +117,12 @@ export function RecordsTable<T>({
   sort?: { column: string; direction: 'asc' | 'desc'; change: (direction: 'asc' | 'desc') => void };
   emptyText?: ReactNode;
 }) {
+  const t = useTranslator();
   const { compact, pageSize } = useTablePreferences();
   const [search, setSearch] = useState('');
   const [hidden, setHidden] = useState<string[]>([]);
-  const optional = headers.filter((header, index) => index > 0 && header !== '操作');
+  const resolvedEmptyText = emptyText ?? t('shell.empty_data');
+  const optional = headers.filter((header, index) => index > 0 && header !== t('shell.actions'));
   const columns = headers
     .map((label, index) => ({ label, index }))
     .filter(({ label }) => !hidden.includes(label));
@@ -151,7 +160,7 @@ export function RecordsTable<T>({
                   <DropdownMenuContent align="start">
                     {(['asc', 'desc'] as const).map((dir) => (
                       <DropdownMenuItem key={dir} onSelect={() => sort.change(dir)}>
-                        {dir === 'asc' ? '升序' : '降序'}
+                        {dir === 'asc' ? t('shell.sort_ascending') : t('shell.sort_descending')}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -186,7 +195,7 @@ export function RecordsTable<T>({
         {!visible.length && (
           <TableRow>
             <TableCell colSpan={columns.length} className="py-7 text-center text-muted-foreground">
-              {normalized ? '未找到匹配的记录。' : emptyText}
+              {normalized ? t('shell.no_matching_records') : resolvedEmptyText}
             </TableCell>
           </TableRow>
         )}
@@ -200,7 +209,7 @@ export function RecordsTable<T>({
         {searchable && (
           <div className="mb-3 flex flex-wrap items-end gap-x-3">
             <Label>
-              搜索记录
+              {t('shell.search_records')}
               <Input
                 type="search"
                 value={search}
@@ -222,7 +231,7 @@ export function RecordsTable<T>({
                   setLocalPage(1);
                 }}
               >
-                清除搜索
+                {t('shell.clear_search')}
               </Button>
             )}
           </div>
@@ -232,7 +241,7 @@ export function RecordsTable<T>({
             <DropdownMenuTrigger asChild>
               <Button className="ms-auto" type="button" variant="outline" size="sm">
                 <SlidersHorizontal />
-                显示列
+                {t('shell.show_columns')}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

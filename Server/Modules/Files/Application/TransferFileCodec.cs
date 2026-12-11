@@ -31,7 +31,15 @@ internal static class TransferFileCodec
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(data.ToString())];
     }
 
-    internal static IEnumerable<TransferSourceRow> ReadCsv(Stream data, string[] columns)
+    internal static bool MatchesHeader(string[] found, string[] columns, IEnumerable<string[]>? acceptedHeaders = null)
+    {
+        var normalized = found.Select(value => value.Trim()).ToArray();
+        if (normalized.SequenceEqual(columns, StringComparer.OrdinalIgnoreCase))
+            return true;
+        return acceptedHeaders is not null && acceptedHeaders.Any(candidate => normalized.SequenceEqual(candidate, StringComparer.OrdinalIgnoreCase));
+    }
+
+    internal static IEnumerable<TransferSourceRow> ReadCsv(Stream data, string[] columns, IEnumerable<string[]>? acceptedHeaders = null)
     {
         using var reader = new StreamReader(data, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: false, 4096, leaveOpen: true);
         using var csv = new TextFieldParser(reader) { TextFieldType = FieldType.Delimited, HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = false };
@@ -39,7 +47,7 @@ internal static class TransferFileCodec
         var header = (csv.ReadFields() ?? []).Select(value => value.TrimStart('\uFEFF').Trim()).ToArray();
         var versioned = header.Length > 0 && header[0].StartsWith(CsvHeaderPrefix, StringComparison.Ordinal);
         if (versioned) header[0] = header[0][CsvHeaderPrefix.Length..];
-        if (!header.SequenceEqual(columns, StringComparer.OrdinalIgnoreCase))
+        if (!MatchesHeader(header, columns, acceptedHeaders))
             throw new InvalidDataException("Header does not match provider.");
         while (!csv.EndOfData)
         {
@@ -58,11 +66,11 @@ internal static class TransferFileCodec
         }
     }
 
-    internal static IEnumerable<T> ReadSheet<T>(Stream stream, string[] columns) where T : class, new()
+    internal static IEnumerable<T> ReadSheet<T>(Stream stream, string[] columns, IEnumerable<string[]>? acceptedHeaders = null) where T : class, new()
     {
         string[] found;
         using (var reader = new XlsxReader(stream, true)) found = reader.ReadHeader();
-        if (!found.Select(value => value.Trim()).SequenceEqual(columns, StringComparer.OrdinalIgnoreCase))
+        if (!MatchesHeader(found, columns, acceptedHeaders))
             throw new InvalidDataException("Header does not match provider.");
         stream.Position = 0;
         var mapped = new XlsxReadOptions<T>();

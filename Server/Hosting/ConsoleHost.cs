@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Data.Common;
@@ -60,6 +62,16 @@ static class ConsoleHost
             });
         }
         b.Services.AddAuthorization();
+        b.Services.AddLocalization();
+        var cultures = SharedResource.SupportedCultures.ToList();
+        b.Services.Configure<RequestLocalizationOptions>(options =>
+        {
+            options.DefaultRequestCulture = new RequestCulture(SharedResource.DefaultLocale);
+            options.SupportedCultures = cultures;
+            options.SupportedUICultures = cultures;
+            options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+            options.ApplyCurrentCultureToResponseHeaders = true;
+        });
         b.Services.ConfigureHttpJsonOptions(o=>o.SerializerOptions.NumberHandling=System.Text.Json.Serialization.JsonNumberHandling.Strict);
         OpenApiContract.Configure(b);
         b.Services.AddRateLimiter(x=>{
@@ -77,6 +89,12 @@ static class ConsoleHost
         var dev=app.Environment.IsDevelopment();
         if(app.Configuration.RequireValue<bool>("Hosting:ForwardedHeaders:Enabled"))app.UseForwardedHeaders();
         app.UseHostFiltering();
+        app.UseRequestLocalization();
+        app.Use(async (ctx, next) =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.Headers.Append("Vary", "Accept-Language");
+            await next();
+        });
         app.UseMiddleware<RequestDiagnostics>();
         if(!dev && app.Configuration.RequireValue<bool>("Hosting:EnableHsts")) app.UseHsts();
         app.Use(async(ctx,next)=>{

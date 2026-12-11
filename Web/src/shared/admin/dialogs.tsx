@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { TriangleAlert, X } from 'lucide-react';
+import { useTranslator } from '@/shared/workspace-context';
 
 type Close = () => void;
 
@@ -50,6 +51,7 @@ export function AdminDialog({
   wide?: boolean;
   children?: ReactNode;
 }) {
+  const t = useTranslator();
   const originalFocus = useRef<HTMLElement | null>(null);
   if (
     originalFocus.current === null &&
@@ -84,7 +86,7 @@ export function AdminDialog({
         <DialogHeader className="mb-4 flex-row items-start justify-between gap-3 text-start">
           <div className="min-w-0">
             <DialogTitle className="!mt-0 max-w-full break-words">{title}</DialogTitle>
-            <DialogDescription>{description || '完成操作后可关闭此弹窗，返回列表。'}</DialogDescription>
+            <DialogDescription>{description || t('shell.dialog_default_description')}</DialogDescription>
           </div>
           <DialogClose asChild>
             <Button
@@ -92,7 +94,7 @@ export function AdminDialog({
               variant="ghost"
               size="icon"
               className="-me-1 shrink-0"
-              aria-label="关闭弹窗"
+              aria-label={t('shell.close_dialog')}
               disabled={busy}
             >
               <X />
@@ -128,6 +130,7 @@ export function ConfirmBar({
   busy?: boolean;
   children?: ReactNode;
 }) {
+  const t = useTranslator();
   return (
     <Alert variant="destructive" className="my-3">
       <TriangleAlert aria-hidden="true" />
@@ -136,10 +139,10 @@ export function ConfirmBar({
         {children && <p className="text-sm">{children}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={confirm}>
-            确认
+            {t('shell.confirm')}
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={close}>
-            取消
+            {t('shell.cancel')}
           </Button>
         </div>
       </AlertDescription>
@@ -173,6 +176,7 @@ export function ConfirmDialog({
   onConfirm: Close;
   busy?: boolean;
 }) {
+  const t = useTranslator();
   const origin = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   return (
     <AlertDialog
@@ -199,9 +203,9 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {error && <ErrorAlert>{error}</ErrorAlert>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{t('shell.cancel')}</AlertDialogCancel>
           <Button type="button" variant="destructive" disabled={busy} onClick={onConfirm}>
-            确认删除
+            {t('shell.confirm_delete')}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

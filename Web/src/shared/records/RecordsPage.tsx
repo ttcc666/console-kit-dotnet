@@ -69,7 +69,7 @@ type Props = {
   heading: string;
   editable: boolean;
   grants?: RecordFieldsProps['grants'];
-  t: (key: string, fallback: string) => string;
+  t: (key: string, args?: Record<string, unknown>) => string;
   hasEditOptions?: boolean;
   onSaved?: () => void;
   toolbar?: (tools: Tools) => ReactNode;
@@ -171,7 +171,7 @@ export function RecordsPage({
         }
         throw e;
       }
-    }, '已保存。');
+    }, t('records.saved'));
   }
 
   const tools: Tools = { edit, refresh, revision, busy, perform, options };
@@ -182,7 +182,7 @@ export function RecordsPage({
         <h1>{heading}</h1>
         {editable && can('create') && Fields && record.allowCreate !== false && (
           <Button type="button" disabled={!data.data} onClick={() => edit(null)}>
-            {t('action.add', '新建')}
+            {t('action.add')}
           </Button>
         )}
         {toolbar?.(tools)}
@@ -192,16 +192,20 @@ export function RecordsPage({
       {info && <StatusAlert>{info}</StatusAlert>}
       {detail && (
         <AdminDialog
-          title={'查看' + record.title}
-          description="只读详情，不会更改数据。"
+          title={t('records.view_title', { title: record.title })}
+          description={t('records.read_only_description')}
           onClose={() => setDetail(null)}
         >
-          <Details items={[['名称', detail.name], ...record.details(detail, options)]} />
+          <Details items={[[t('records.name'), detail.name], ...record.details(detail, options)]} />
         </AdminDialog>
       )}
       {editor && Fields && (
         <AdminDialog
-          title={(editor.id === 'new' ? '新建' : '编辑') + record.title}
+          title={
+            editor.id === 'new'
+              ? t('records.create_title', { title: record.title })
+              : t('records.edit_title', { title: record.title })
+          }
           busy={busy}
           onClose={close}
         >
@@ -215,9 +219,9 @@ export function RecordsPage({
               <FetchState resource={editOptions} />
             )}
             <div className="actions">
-              <Button disabled={busy || editor.stale || !editorReady}>{t('action.save', '保存')}</Button>
+              <Button disabled={busy || editor.stale || !editorReady}>{t('action.save')}</Button>
               <Button type="button" variant="outline" disabled={busy} onClick={close}>
-                {editor.stale ? '关闭并返回已刷新的列表' : t('action.cancel', '取消')}
+                {editor.stale ? t('records.close_refreshed') : t('action.cancel')}
               </Button>
             </div>
           </form>
@@ -232,7 +236,7 @@ export function RecordsPage({
               <>
                 <PageSearch
                   search={search}
-                  label={'搜索' + record.title}
+                  label={t('shell.search_prefix') + record.title}
                   filtered={!!(status.length || roles.length)}
                   clear={() => {
                     setStatus([]);
@@ -242,7 +246,7 @@ export function RecordsPage({
                 {members && (
                   <>
                     <FacetFilter
-                      label="状态"
+                      label={t('records.status')}
                       options={data.data?.facets?.status ?? []}
                       selected={status}
                       onChange={(values) => {
@@ -251,7 +255,7 @@ export function RecordsPage({
                       }}
                     />
                     <FacetFilter
-                      label="角色"
+                      label={t('records.role')}
                       options={data.data?.facets?.roles ?? []}
                       selected={roles}
                       onChange={(values) => {
@@ -266,7 +270,7 @@ export function RecordsPage({
             sort={
               members
                 ? {
-                    column: '名称',
+                    column: t('records.name'),
                     direction: sort,
                     change: (dir) => {
                       setSort(dir);
@@ -275,17 +279,21 @@ export function RecordsPage({
                   }
                 : undefined
             }
-            headers={['名称', ...record.columns.map((c) => c.label), '操作']}
+            headers={[t('records.name'), ...record.columns.map((c) => c.label), t('shell.actions')]}
             rows={data.data?.items ?? []}
-            emptyText={search.params.q || roles.length || status.length ? '未找到匹配的记录。' : '暂无数据。'}
+            emptyText={
+              search.params.q || roles.length || status.length
+                ? t('shell.no_matching_records')
+                : t('records.empty')
+            }
             render={(row) => [
               <strong>{row.name}</strong>,
               ...record.columns.map((c) => c.cell(row, options)),
               <RowActions name={row.name}>
-                <DropdownMenuItem onSelect={() => setDetail(row)}>查看</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setDetail(row)}>{t('records.view')}</DropdownMenuItem>
                 {rowActions?.(row, tools)}
                 {editable && can('edit') && Fields && !row.owner && (
-                  <DropdownMenuItem onSelect={() => edit(row)}>编辑</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => edit(row)}>{t('records.edit')}</DropdownMenuItem>
                 )}
               </RowActions>,
             ]}

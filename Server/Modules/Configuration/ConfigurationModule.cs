@@ -77,6 +77,7 @@ static class ConfigurationModule
         builder.Services.AddSingleton<IMenuContract>(service);
         var exchange = new ConfigurationExchangeService();
         ConfigurationExchange.Register(exchange);
+        LocaleLookup.Register(exchange.ResolveLocale);
         builder.Services.AddSingleton<IConfigurationExchangeService>(exchange);
     }
 

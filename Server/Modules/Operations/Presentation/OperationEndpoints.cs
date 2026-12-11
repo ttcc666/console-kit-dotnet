@@ -23,7 +23,7 @@ static class OperationEndpoints
         {
             if (!a.Can("jobs", true)) return Results.StatusCode(403);
             if (ApiContract.ValidatePage(query) is { } invalid) return invalid;
-            if (selected is not null && !SnowflakeId.IsEntityId(selected)) return Bad("收件成员编号无效。");
+            if (selected is not null && !SnowflakeId.IsEntityId(selected)) return Bad("收件成员编号无效。", "operations.invalid_recipient_id");
             return AuditJobs.RecipientOptions(c, tx, tenant, query, selected);
         }, db))
             .WithMetadata(OperationsSpecs.JobRecipients, new ConsoleKit.Tenancy.PermissionResourceMetadata("jobs", "tenant-permission", "jobs:write"));
@@ -60,7 +60,7 @@ static class OperationEndpoints
             {
                 if (!a.Can("audit")) return Results.StatusCode(403);
                 if (ApiContract.ValidatePage(query) is { } invalid) return invalid;
-                if (!ValidAuditQuery(actor, action, query.From, query.To, module, outcome)) return Bad("审计筛选参数无效。");
+                if (!ValidAuditQuery(actor, action, query.From, query.To, module, outcome)) return Bad("审计筛选参数无效。", "operations.invalid_audit_filter");
                 var rows = AuditJobs.AuditRows(c, tx, tenant, query.Offset, actor, action, query.From, query.To, module, outcome, query.Size, query.Q, query);
                 return ApiContract.Page(rows, query);
             }, db))
@@ -71,11 +71,12 @@ static class OperationEndpoints
             With(h, tenant, (c, tx, a) =>
             {
                 if (!a.Can("audit")) return Results.StatusCode(403);
-                if (!ValidAuditQuery(actor, action, from, to, module, outcome) || (q?.Length ?? 0) > 120) return Bad("审计筛选参数无效。");
+                if (!ValidAuditQuery(actor, action, from, to, module, outcome) || (q?.Length ?? 0) > 120) return Bad("审计筛选参数无效。", "operations.invalid_audit_filter");
                 var rows = AuditJobs.AuditRows(c, tx, tenant, 0, actor, action, from, to, module, outcome, 1001, q);
-                if (rows.Count > 1000) return Bad("筛选结果超过 1,000 条，请缩小日期或其他筛选范围后导出。");
+                if (rows.Count > 1000) return Bad("筛选结果超过 1,000 条，请缩小日期或其他筛选范围后导出。", "operations.audit_export_limit");
                 h.Response.Headers.CacheControl = "no-store";
-                return Results.File(FieldAudit.Csv(rows), "text/csv; charset=utf-8", "audit-" + DateTime.UtcNow.ToString("yyyyMMdd") + ".csv");
+                var text = h.RequestServices.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<SharedResource>>();
+                return Results.File(FieldAudit.Csv(rows, text), "text/csv; charset=utf-8", "audit-" + DateTime.UtcNow.ToString("yyyyMMdd") + ".csv");
             }, db))
             .WithMetadata(OperationsSpecs.ExportAudit, new ConsoleKit.Tenancy.PermissionResourceMetadata("audit", "tenant-permission", "audit:read"));
         // POST /jobs/{id}/run：手动为任务新建运行记录。
@@ -96,9 +97,9 @@ static class OperationEndpoints
             if (!a.Can("jobs", true)) return Results.StatusCode(403);
             var previous = AuditJobs.FindRun(c, tx!, tenant, id, runId);
             if (previous is null) return Results.NotFound();
-            if (!OperationRules.CanRetry(previous.Status)) return Bad("只能重试已失败的运行。");
+            if (!OperationRules.CanRetry(previous.Status)) return Bad("只能重试已失败的运行。", "operations.job_retry_requires_failed");
             if (AuditJobs.HasRetry(c, tx!, tenant, id, runId))
-                return ApiContract.Error(409, "这次失败已创建重试。请查看重试记录。");
+                return ApiContract.Error(409, "这次失败已创建重试。请查看重试记录。", "operations.job_retry_already_exists");
             var run = AuditJobs.Queue(c, tx!, ids, tenant, id, "retry", a.User, runId);
             AuditJobs.Track(c, tx!, tenant, a.User, "job.retry_queued", id, null, new { run, retryOf = runId });
             return Results.Accepted(value: new { id = run, status = "queued" });

@@ -110,11 +110,11 @@ static class EndpointTransactions
         }
         catch (DbException ex) when (Store.IsUniqueConflict(ex))
         {
-            return ApiContract.Error(409, uniqueConflictMessage ?? "记录已存在，请刷新后重试。");
+            return ApiContract.Error(409, uniqueConflictMessage ?? "记录已存在，请刷新后重试。", "unique_conflict");
         }
         catch (DbException ex) when (Store.IsReferenceConflict(ex))
         {
-            return ApiContract.Error(409, "关联记录已变更，请刷新后重试。");
+            return ApiContract.Error(409, "关联记录已变更，请刷新后重试。", "reference_conflict");
         }
     }
 }

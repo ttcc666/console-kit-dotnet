@@ -24,8 +24,11 @@ static class ConfigurationResources
         if (kind == "dictionary")
         {
             var group = Text(data, "group"); var label = Text(data, "label");
-            if (!ConfigurationRules.ValidDictionaryGroup(group) || !ConfigurationRules.ValidDictionaryLabel(label)) return Bad("分组应为 1–50 字符，显示名称应为 1–120 字符，且不得含控制字符。");
-            var key = name; if (!ConfigurationRules.ValidDictionaryKey(key)) return Bad("字典键只允许字母、数字、下划线和短横线。");
+            if (!ConfigurationRules.ValidDictionaryGroup(group) || !ConfigurationRules.ValidDictionaryLabel(label))
+                return Bad("分组应为 1–50 字符，显示名称应为 1–120 字符，且不得含控制字符。", "configuration.invalid_dictionary_group_or_label");
+            var key = name;
+            if (!ConfigurationRules.ValidDictionaryKey(key))
+                return Bad("字典键只允许字母、数字、下划线和短横线。", "configuration.invalid_dictionary_key");
             name = group + "/" + key;
             var active = Flag(data, "active", true);
             if (fresh) ConfigurationRepository.InsertDictionary(c, tx, t, id, name, group!, key, label!, active);
@@ -33,8 +36,10 @@ static class ConfigurationResources
             return null;
         }
         var value = Text(data, "value") ?? "";
+        if (name == "locale.default" && !LocaleCatalog.Contains(value))
+            return ApiContract.Error(400, "不支持此语言。", "locale_unsupported");
         if (!ConfigHistory.Allowed(name, value))
-            return Bad("配置项只用于非机密信息。");
+            return Bad("配置项只用于非机密信息。", "configuration.non_secret_only");
         if (fresh) ConfigurationRepository.InsertConfig(c, tx, t, id, name, value);
         else if (ConfigurationRepository.UpdateConfig(c, tx, t, id, name, value) == 0) return Results.NotFound();
         return null;

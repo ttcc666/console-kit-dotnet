@@ -134,7 +134,7 @@ internal static class RealtimeUseCases
             if (!Fresh(h)) return ApiContract.Error(428, "强制下线前需要近期的 MFA 验证。", code: "mfa_recent_required");
             var target = directory.ForSession(id).FirstOrDefault(x => x.Tenant == tenant && Now() - x.LastSeen <= PresencePolicy.OnlineWindowSeconds(store.Settings));
             if (target is null) return Results.NotFound();
-            if (target.User == a.User) return ApiContract.Error(400, "请在个人会话页注销自己的会话。");
+            if (target.User == a.User) return ApiContract.Error(400, "请在个人会话页注销自己的会话。", "realtime.cannot_revoke_own_session");
             // Tenant ownership never authorizes signing a platform or other tenant owner out globally.
             var elevated = IsActiveOwner(c, tx, target.User) ||
                          PlatformAdmin(c, tx, target.User);
@@ -199,14 +199,14 @@ internal static class RealtimeUseCases
     internal static async Task<IResult> Publish(Store store, HttpContext h, string tenant, AnnouncementInput input, IHubContext<AdminHub> hub, ILogger<AdminHub> log, SnowflakeId ids)
     {
         var payload = AnnouncementContent.Create(input.Title, input.Body);
-        if (payload is null) return ApiContract.Error(400, "标题 1–120 字符，正文 1–5,000 字符。");
+        if (payload is null) return ApiContract.Error(400, "标题 1–120 字符，正文 1–5,000 字符。", "realtime.invalid_announcement");
         string id = ids.NextString();
         using (var c = store.Open())
         {
             using var tx = c.BeginTransaction(); Lock(c, tx, "tenant:" + tenant);
             var a = Gate(c, tx, tenant, Uid(h), h);
             if (a is null) return Results.NotFound(); if (!a.Can("announcements", true)) return Results.StatusCode(403);
-            if (!AnnouncementPublishingEnabled(c, tx, tenant)) return ApiContract.Error(409, "当前租户已关闭发布公告。");
+            if (!AnnouncementPublishingEnabled(c, tx, tenant)) return ApiContract.Error(409, "当前租户已关闭发布公告。", "realtime.announcements_disabled");
             Orm(c, tx).Insertable(new AnnouncementRow { Tenant = tenant, Id = id, Title = payload.Title, Body = payload.Body, Author = a.User, At = Now() }).ExecuteCommand();
             Audit(c, tx, tenant, a.User, "announcement.published", id); tx.Commit();
         }
@@ -225,7 +225,7 @@ internal static class RealtimeUseCases
     {
         if (!ConsoleKit.Infrastructure.Foundation.SnowflakeId.IsEntityId(id)) return Results.NotFound();
         var payload = AnnouncementContent.Create(input.Title, input.Body);
-        if (payload is null) return ApiContract.Error(400, "标题 1–120 字符，正文 1–5,000 字符。");
+        if (payload is null) return ApiContract.Error(400, "标题 1–120 字符，正文 1–5,000 字符。", "realtime.invalid_announcement");
         using (var c = store.Open())
         {
             using var tx = c.BeginTransaction(); Lock(c, tx, "tenant:" + tenant);

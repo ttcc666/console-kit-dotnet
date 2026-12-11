@@ -31,7 +31,7 @@ static partial class WeChatIdentity
             var profile = Read(cfg, "Mini");
             if (profile is null) return Results.NotFound();
             if (!Code(input.Code) || input.Password is not null) return Invalid();
-            if (h.User.Identity?.IsAuthenticated == true) return ApiContract.Error(409, "请先退出当前会话再登录。");
+            if (h.User.Identity?.IsAuthenticated == true) return ApiContract.Error(409, "请先退出当前会话再登录。", "auth.sign_out_first");
             var openId = await Exchange(client, profile, input.Code!, h.RequestAborted);
             return openId is null ? Invalid() : await LoginBound(h, db, profile, openId);
         })
@@ -57,7 +57,7 @@ static partial class WeChatIdentity
         {
             var profile = Read(cfg, "OAuth");
             if (profile is null) return Results.NotFound();
-            if (h.User.Identity?.IsAuthenticated == true) return ApiContract.Error(409, "请先退出当前会话再登录。");
+            if (h.User.Identity?.IsAuthenticated == true) return ApiContract.Error(409, "请先退出当前会话再登录。", "auth.sign_out_first");
             return Results.Redirect(Start(h, data, profile, null));
         })
             .WithMetadata(IntegrationsSpecs.StartWeChatOAuth, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "anonymous")).RequireRateLimiting("credentials").WithTags("Integrations").WithSummary("Start state-protected WeChat OAuth browser sign-in.");

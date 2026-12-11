@@ -6,7 +6,8 @@ namespace ConsoleKit.Hosting;
 static class RequestJson
 {
     /// <summary>构建符合统一错误格式的 HTTP 400 响应。</summary>
-    public static IResult Bad(string text) => ApiContract.Error(400, text);
+    public static IResult Bad(string text, string? code = null, IDictionary<string, object?>? args = null)
+        => ApiContract.Error(400, text, code, args: args);
 
     /// <summary>读取 JSON 对象的指定属性；非对象或缺少该属性时返回未定义的 JsonElement。</summary>
     public static JsonElement At(JsonElement j, string key) => j.ValueKind == JsonValueKind.Object && j.TryGetProperty(key, out var v) ? v : default;

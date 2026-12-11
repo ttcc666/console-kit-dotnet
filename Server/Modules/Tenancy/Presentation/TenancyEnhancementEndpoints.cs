@@ -34,7 +34,7 @@ static class TenancyEnhancementEndpoints
         group.MapPost("/role-groups", (HttpContext h, string tenant, RoleGroupInput input) =>
         {
             var name = (input.Name ?? "").Trim();
-            if (name.Length is < 1 or > 80) return Bad("角色分组名称应为 1–80 个字符。");
+            if (name.Length is < 1 or > 80) return Bad("角色分组名称应为 1–80 个字符。", "tenancy.invalid_role_group_name");
             return WithWrite(h, tenant, (c, tx, a) =>
             {
                 var row = new RoleGroupRow { Tenant = tenant, Id = Key(), Name = name, SortOrder = input.SortOrder ?? 0 };
@@ -47,7 +47,7 @@ static class TenancyEnhancementEndpoints
         group.MapPut("/role-groups/{id}", (HttpContext h, string tenant, string id, RoleGroupInput input) =>
         {
             var name = (input.Name ?? "").Trim();
-            if (name.Length is < 1 or > 80) return Bad("角色分组名称应为 1–80 个字符。");
+            if (name.Length is < 1 or > 80) return Bad("角色分组名称应为 1–80 个字符。", "tenancy.invalid_role_group_name");
             return WithWrite(h, tenant, (c, tx, a) =>
             {
                 if (!TenancyEnhancementRepository.UpdateRoleGroup(c, tx, tenant, id, name, input.SortOrder ?? 0))
@@ -87,7 +87,7 @@ static class TenancyEnhancementEndpoints
         group.MapPost("/roles/{id}/members/batch-add", (HttpContext h, string tenant, string id, BatchUsersInput input) =>
         {
             var ids = (input.UserIds ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-            if (ids.Length == 0) return Bad("请至少选择一名成员。");
+            if (ids.Length == 0) return Bad("请至少选择一名成员。", "tenancy.select_at_least_one_member");
             return WithWrite(h, tenant, (c, tx, a) =>
             {
                 var count = TenancyEnhancementRepository.BatchAddRoleMembers(c, tx, tenant, id, ids);
@@ -99,7 +99,7 @@ static class TenancyEnhancementEndpoints
         group.MapPost("/roles/{id}/members/batch-remove", (HttpContext h, string tenant, string id, BatchUsersInput input) =>
         {
             var ids = (input.UserIds ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-            if (ids.Length == 0) return Bad("请至少选择一名成员。");
+            if (ids.Length == 0) return Bad("请至少选择一名成员。", "tenancy.select_at_least_one_member");
             return WithWrite(h, tenant, (c, tx, a) =>
             {
                 var count = TenancyEnhancementRepository.BatchRemoveRoleMembers(c, tx, tenant, id, ids);
@@ -131,7 +131,7 @@ static class TenancyEnhancementEndpoints
                 var depts = (input.DepartmentIds ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
                 var orm = Orm(c, tx);
                 foreach (var d in depts)
-                    if (!MembershipRepository.HasDepartment(orm, tenant, d)) return Bad("所选部门不属于当前租户。");
+                    if (!MembershipRepository.HasDepartment(orm, tenant, d)) return Bad("所选部门不属于当前租户。", "tenancy.department_not_in_tenant");
                 TenancyEnhancementRepository.SetMemberDepartments(c, tx, tenant, id, depts, input.PrimaryDepartmentId);
                 AuditContract.Track(c, tx, tenant, a.User, "member.departments_updated", id, null, new { departments = depts });
                 return Results.NoContent();
@@ -151,10 +151,10 @@ static class TenancyEnhancementEndpoints
         {
             var ids = (input.UserIds ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
             var target = (input.TargetDepartmentId ?? "").Trim();
-            if (ids.Length == 0 || target.Length == 0) return Bad("请选择待转移成员和目标部门。");
+            if (ids.Length == 0 || target.Length == 0) return Bad("请选择待转移成员和目标部门。", "tenancy.select_members_and_target_department");
             return WithWrite(h, tenant, (c, tx, a) =>
             {
-                if (!MembershipRepository.HasDepartment(Orm(c, tx), tenant, target)) return Bad("目标部门不属于当前租户。");
+                if (!MembershipRepository.HasDepartment(Orm(c, tx), tenant, target)) return Bad("目标部门不属于当前租户。", "tenancy.department_not_in_tenant");
                 var count = TenancyEnhancementRepository.TransferDepartment(c, tx, tenant, ids, target);
                 AuditContract.Track(c, tx, tenant, a.User, "member.department_transferred", target, null, new { count, userIds = ids });
                 return TypedResults.Ok(new CountResult(count));
@@ -191,8 +191,10 @@ static class TenancyEnhancementEndpoints
         // 管理员重置指定成员密码（需要租户所有者 + 近期 MFA）
         group.MapPost("/members/{id}/reset-password", (HttpContext h, string tenant, string id, AdminResetPasswordInput input) =>
         {
+            var min = PasswordMin(store.Settings);
+            var max = PasswordMax(store.Settings);
             if (!Password(input.NewPassword, store.Settings))
-                return Bad($"新密码长度须为 {PasswordMin(store.Settings)}–{PasswordMax(store.Settings)} 位。");
+                return Bad($"新密码长度须为 {min}–{max} 位。", "tenancy.invalid_new_password", new Dictionary<string, object?> { ["min"] = min, ["max"] = max });
             return WithWrite(h, tenant, (c, tx, a) =>
             {
                 var member = TenantAccessRepository.FindMember(Orm(c, tx), tenant, id);
@@ -218,7 +220,7 @@ static class TenancyEnhancementEndpoints
         {
             var name = (input.Name ?? "").Trim();
             var scope = (input.Scope ?? "members").Trim();
-            if (name.Length is < 1 or > 80) return Bad("查询方案名称应为 1–80 个字符。");
+            if (name.Length is < 1 or > 80) return Bad("查询方案名称应为 1–80 个字符。", "tenancy.invalid_saved_query_name");
             return WithWrite(h, tenant, (c, tx, a) =>
             {
                 var row = new SavedQueryRow { Tenant = tenant, User = a.User, Id = Key(), Scope = scope, Name = name, FiltersJson = input.FiltersJson ?? "{}", CreatedAt = Now() };
@@ -239,7 +241,7 @@ static class TenancyEnhancementEndpoints
             var actorId = Uid(h);
             var actorEmail = h.User.FindFirstValue(ClaimTypes.Email) ?? "";
             if (h.User.FindFirstValue("impersonated_by") is not null)
-                return ApiContract.Error(409, "已在代登状态中，请先退出当前代登会话。");
+                return ApiContract.Error(409, "已在代登状态中，请先退出当前代登会话。", "tenancy.already_impersonating");
             Account? target;
             using (var c = store.Open()) using (var tx = c.BeginTransaction())
             {
@@ -249,7 +251,7 @@ static class TenancyEnhancementEndpoints
                 if (!Fresh(h)) return RecentRequired();
                 var member = TenantAccessRepository.FindMember(Orm(c, tx), tenant, id);
                 if (member is null || member.Active == 0 || member.Owner == 1)
-                    return ApiContract.Error(400, "只能代登本租户已启用的非所有者成员。");
+                    return ApiContract.Error(400, "只能代登本租户已启用的非所有者成员。", "tenancy.cannot_impersonate_target");
                 target = By(c, tx, id);
                 if (target is null) return Results.NotFound();
                 AuditContract.Track(c, tx, tenant, actorId, "auth.impersonate_started", id, null, new { actor = actorEmail, target = target.Email });
@@ -263,7 +265,7 @@ static class TenancyEnhancementEndpoints
         app.MapPost("/api/impersonate/exit", async (HttpContext h) =>
         {
             var originalId = h.User.FindFirstValue("impersonated_by");
-            if (string.IsNullOrEmpty(originalId)) return ApiContract.Error(400, "当前未处于代登状态。");
+            if (string.IsNullOrEmpty(originalId)) return ApiContract.Error(400, "当前未处于代登状态。", "tenancy.not_impersonating");
             var currentId = Uid(h);
             Account? admin;
             using (var c = store.Open()) using (var tx = c.BeginTransaction())

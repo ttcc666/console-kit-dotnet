@@ -19,6 +19,7 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
 import { useSidebar } from './ui/sidebar'
+import type { WorkspaceValue } from '@/shared/workspace-context'
 
 /**
  * 用一组互斥按钮展示设置选项，当值偏离初始值时显示恢复按钮。
@@ -31,8 +32,9 @@ import { useSidebar } from './ui/sidebar'
  * @param props.change - 选择新值时调用的更新方法。
  * @returns 以 fieldset 为根的界面节点。
  */
-function Choices<T extends string>({ title, options, value, initial, change }: {
+function Choices<T extends string>({ title, options, value, initial, change, t }: {
   title: string
+  t: WorkspaceValue['t']
   options: ReadonlyArray<readonly [T, string, ReactNode]>
   value: T
   initial: T
@@ -44,7 +46,7 @@ function Choices<T extends string>({ title, options, value, initial, change }: {
         {title}
         {value !== initial && (
           <Button type="button" size="icon" variant="ghost" className="ms-1 size-6"
-            aria-label={'恢复默认' + title} onClick={() => change(initial)}><RotateCcw /></Button>
+            aria-label={t('shell.restore_default_prefix') + title} onClick={() => change(initial)}><RotateCcw /></Button>
         )}
       </legend>
       <div className="grid grid-cols-3 gap-3">
@@ -68,7 +70,7 @@ function Choices<T extends string>({ title, options, value, initial, change }: {
  * 显示主题、阅读方向和侧栏布局设置，并通过各自上下文写回选择。
  * @returns 以 Sheet 为根的界面节点。
  */
-export function ConfigDrawer() {
+export function ConfigDrawer({ t }: { t: WorkspaceValue['t'] }) {
   const { theme, defaultTheme, setTheme, resetTheme } = useTheme()
   const { variant, defaultVariant, setVariant, collapsible, defaultCollapsible, setCollapsible, resetLayout } = useLayout()
   const { open, setOpen } = useSidebar()
@@ -76,28 +78,28 @@ export function ConfigDrawer() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" size="icon" variant="ghost" className="rounded-full" aria-label="外观设置">
+        <Button type="button" size="icon" variant="ghost" className="rounded-full" aria-label={t('shell.appearance_settings')}>
           <Settings />
         </Button>
       </SheetTrigger>
       <SheetContent className="w-[min(100%,24rem)] gap-6">
         <SheetHeader className="pb-0 text-start">
-          <SheetTitle>外观设置</SheetTitle>
-          <SheetDescription>调整主题、侧栏和阅读方向。</SheetDescription>
+          <SheetTitle>{t('shell.appearance_settings')}</SheetTitle>
+          <SheetDescription>{t('shell.appearance_description')}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 space-y-6 overflow-y-auto px-4 py-2">
-          <Choices title="主题" value={theme} initial={defaultTheme} change={setTheme}
-            options={[[ 'system', '跟随系统', <IconThemeSystem /> ], [ 'light', '浅色', <IconThemeLight /> ], [ 'dark', '深色', <IconThemeDark /> ]]} />
-          <Choices title="侧栏样式" value={variant} initial={defaultVariant} change={setVariant}
-            options={[[ 'inset', '内嵌', <IconSidebarInset /> ], [ 'floating', '浮动', <IconSidebarFloating /> ], [ 'sidebar', '常规', <IconSidebarSidebar /> ]]} />
-          <Choices<'default' | 'icon' | 'offcanvas'> title="桌面布局" value={open || collapsible === 'none' ? 'default' : collapsible} initial="default"
+          <Choices t={t} title={t('shell.theme')} value={theme} initial={defaultTheme} change={setTheme}
+            options={[[ 'system', t('shell.theme_system'), <IconThemeSystem /> ], [ 'light', t('shell.theme_light'), <IconThemeLight /> ], [ 'dark', t('shell.theme_dark'), <IconThemeDark /> ]]} />
+          <Choices t={t} title={t('shell.sidebar_style')} value={variant} initial={defaultVariant} change={setVariant}
+            options={[[ 'inset', t('shell.sidebar_inset'), <IconSidebarInset /> ], [ 'floating', t('shell.sidebar_floating'), <IconSidebarFloating /> ], [ 'sidebar', t('shell.sidebar_standard'), <IconSidebarSidebar /> ]]} />
+          <Choices<'default' | 'icon' | 'offcanvas'> t={t} title={t('shell.desktop_layout')} value={open || collapsible === 'none' ? 'default' : collapsible} initial="default"
             change={v => { /* 应用选中的折叠模式，按模式同步侧栏开合。 */ setCollapsible(v === 'default' ? defaultCollapsible : v); setOpen(v === 'default') }}
-            options={[[ 'default', '默认', <IconLayoutDefault /> ], [ 'icon', '紧凑', <IconLayoutCompact /> ], [ 'offcanvas', '全宽', <IconLayoutFull /> ]]} />
-          <Choices title="阅读方向" value={dir} initial="ltr" change={setDir}
-            options={[[ 'ltr', '从左到右', <IconDir dir="ltr" /> ], [ 'rtl', '从右到左', <IconDir dir="rtl" /> ]]} />
+            options={[[ 'default', t('shell.layout_default'), <IconLayoutDefault /> ], [ 'icon', t('shell.layout_compact'), <IconLayoutCompact /> ], [ 'offcanvas', t('shell.layout_full'), <IconLayoutFull /> ]]} />
+          <Choices t={t} title={t('shell.reading_direction')} value={dir} initial="ltr" change={setDir}
+            options={[[ 'ltr', t('shell.direction_ltr'), <IconDir dir="ltr" /> ], [ 'rtl', t('shell.direction_rtl'), <IconDir dir="rtl" /> ]]} />
         </div>
         <SheetFooter>
-          <Button variant="destructive" onClick={() => { /* 分别恢复主题和布局，展开侧栏并恢复从左到右。 */ resetTheme(); resetLayout(); setOpen(true); setDir('ltr') }}>恢复全部默认</Button>
+          <Button variant="destructive" onClick={() => { /* 分别恢复主题和布局，展开侧栏并恢复从左到右。 */ resetTheme(); resetLayout(); setOpen(true); setDir('ltr') }}>{t('shell.restore_all_defaults')}</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

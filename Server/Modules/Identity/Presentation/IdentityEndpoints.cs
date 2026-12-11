@@ -86,7 +86,7 @@ static class IdentityEndpoints
         })
             .WithMetadata(IdentitySpecs.GetCurrentUser, new ConsoleKit.Tenancy.PermissionResourceMetadata("identity", "cookie", "@account")).RequireAuthorization();
         // 接收密码重置申请，避免通过公开结果暴露账号是否存在。
-        app.MapPost("/api/reset/request", async (ResetRequestInput input) =>
+        app.MapPost("/api/reset/request", async (HttpContext h, ResetRequestInput input) =>
         {
             var email = (input.Email ?? "").Trim();
             var host = configuration["Mail:Host"]; var from = configuration["Mail:From"]; var origin = configuration["Console:PublicUrl"];
@@ -105,7 +105,8 @@ static class IdentityEndpoints
                 {
                     using var smtp = new SmtpClient(host, configuration.RequireValue<int>("Mail:Port")) { EnableSsl = true, Timeout = 1000 * Math.Clamp(configuration.RequireValue<int>("Mail:TimeoutSeconds"), 1, 120) };
                     if (configuration["Mail:User"] is string user) smtp.Credentials = new NetworkCredential(user, configuration["Mail:Password"]);
-                    using var msg = new MailMessage(from!, a.Email, "Console Kit 密码重置", new Uri(root, "/auth/reset#token=" + token).AbsoluteUri);
+                    var subject = h.RequestServices.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<SharedResource>>()["auth.reset_email.subject"].Value;
+                    using var msg = new MailMessage(from!, a.Email, subject, new Uri(root, "/auth/reset#token=" + token).AbsoluteUri);
                     await smtp.SendMailAsync(msg).WaitAsync(TimeSpan.FromSeconds(Math.Clamp(configuration.RequireValue<int>("Mail:TimeoutSeconds"), 1, 120)));
                 }
                 catch (Exception) { app.Logger.LogWarning("Password reset delivery failed"); }
@@ -116,18 +117,21 @@ static class IdentityEndpoints
         // 消费仍有效的重置凭据并更新密码及账号版本。
         app.MapPost("/api/reset/confirm", async (HttpContext h, ResetConfirmInput input) =>
         {
-            if (!ValidToken(input.Token) || !Password(input.Password, store.Settings)) return Bad($"链接或密码无效。密码须为 {PasswordMin(store.Settings)}–{PasswordMax(store.Settings)} 位。");
+            var min = PasswordMin(store.Settings);
+            var max = PasswordMax(store.Settings);
+            if (!ValidToken(input.Token) || !Password(input.Password, store.Settings))
+                return Bad($"链接或密码无效。密码须为 {min}–{max} 位。", "identity.reset_invalid_token_or_password", new Dictionary<string, object?> { ["min"] = min, ["max"] = max });
             using var c = store.Open(); using var tx = c.BeginTransaction();
             var digest = Digest(input.Token!);
             Lock(c, tx, "consolekit-reset:" + digest);
             var sql = Orm(c, tx);
             long now = Now();
             var item = AccountRepository.ResetToken(sql, digest, now);
-            if (item?.UserId is not string uid) return Bad("重置链接失效。");
+            if (item?.UserId is not string uid) return Bad("重置链接失效。", "identity.reset_token_expired");
             Lock(c, tx, "consolekit-reset-account:" + uid);
             Lock(c, tx, "account:" + uid);
             now = Now();
-            if (!AccountRepository.ConsumeResetToken(sql, digest, now)) return Bad("重置链接失效。");
+            if (!AccountRepository.ConsumeResetToken(sql, digest, now)) return Bad("重置链接失效。", "identity.reset_token_expired");
             ReplacePassword(c, tx, uid, hasher.HashPassword(item.Email, input.Password!));
             SessionRepository.RevokeAll(c, tx, uid);
             AccountRepository.RemoveResetTokens(sql, uid);
@@ -152,10 +156,10 @@ static class IdentityEndpoints
             var uid = Uid(h);
             var displayName = (input.DisplayName ?? "").Trim();
             var avatarUrl = (input.AvatarUrl ?? "").Trim();
-            if (displayName.Length > 80) return Bad("昵称不能超过 80 个字符。");
-            if (avatarUrl.Length > 300) return Bad("头像地址不能超过 300 个字符。");
+            if (displayName.Length > 80) return Bad("昵称不能超过 80 个字符。", "identity.invalid_display_name");
+            if (avatarUrl.Length > 300) return Bad("头像地址不能超过 300 个字符。", "identity.invalid_avatar_length");
             if (avatarUrl.Length > 0 && !(avatarUrl.StartsWith("/") || avatarUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || avatarUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
-                return Bad("头像地址必须为站内路径或 HTTP(S) 链接。");
+                return Bad("头像地址必须为站内路径或 HTTP(S) 链接。", "identity.invalid_avatar_url");
             using var c = store.Open(); using var tx = c.BeginTransaction();
             Lock(c, tx, "account:" + uid);
             var acc = By(c, tx, uid); if (acc is null) return Results.Unauthorized();
@@ -177,15 +181,17 @@ static class IdentityEndpoints
         app.MapPost("/api/profile/password", async (HttpContext h, ChangePasswordInput input) =>
         {
             var uid = Uid(h);
+            var min = PasswordMin(store.Settings);
+            var max = PasswordMax(store.Settings);
             if (string.IsNullOrEmpty(input.CurrentPassword) || !Password(input.NewPassword, store.Settings))
-                return Bad($"新密码无效，长度须为 {PasswordMin(store.Settings)}–{PasswordMax(store.Settings)} 位。");
+                return Bad($"新密码无效，长度须为 {min}–{max} 位。", "identity.invalid_new_password", new Dictionary<string, object?> { ["min"] = min, ["max"] = max });
             Account? updated;
             using (var c = store.Open()) using (var tx = c.BeginTransaction())
             {
                 Lock(c, tx, "account:" + uid);
                 var acc = By(c, tx, uid); if (acc is null) return Results.Unauthorized();
                 if (hasher.VerifyHashedPassword(acc.Email, acc.Hash, input.CurrentPassword) == PasswordVerificationResult.Failed)
-                    return Bad("当前密码不正确。");
+                    return Bad("当前密码不正确。", "identity.current_password_incorrect");
                 ReplacePassword(c, tx, uid, hasher.HashPassword(acc.Email, input.NewPassword!));
                 SessionRepository.RevokeAll(c, tx, uid);
                 Audit(c, tx, null, uid, "profile.password_changed");
@@ -200,11 +206,11 @@ static class IdentityEndpoints
         app.MapPut("/api/profile/contact", async (HttpContext h, ContactUpdateInput input) =>
         {
             var uid = Uid(h);
-            if (string.IsNullOrEmpty(input.CurrentPassword)) return Bad("请输入当前密码以确认修改。");
+            if (string.IsNullOrEmpty(input.CurrentPassword)) return Bad("请输入当前密码以确认修改。", "identity.current_password_required");
             var phone = (input.Phone ?? "").Trim();
             var email = (input.Email ?? "").Trim();
-            if (phone.Length > 32 || (phone.Length > 0 && !Regex.IsMatch(phone, @"^[0-9+\-\s]{5,32}$"))) return Bad("手机号格式无效。");
-            if (email.Length > 0 && !Email(email)) return Bad("邮箱格式无效。");
+            if (phone.Length > 32 || (phone.Length > 0 && !Regex.IsMatch(phone, @"^[0-9+\-\s]{5,32}$"))) return Bad("手机号格式无效。", "identity.invalid_phone");
+            if (email.Length > 0 && !Email(email)) return Bad("邮箱格式无效。", "identity.invalid_email");
             Account? updated = null; bool emailChanged = false;
             string savedPhone = ""; string savedEmail = ""; string savedName = ""; string savedAvatar = "";
             using (var c = store.Open()) using (var tx = c.BeginTransaction())
@@ -212,10 +218,10 @@ static class IdentityEndpoints
                 Lock(c, tx, "account:" + uid);
                 var acc = By(c, tx, uid); if (acc is null) return Results.Unauthorized();
                 if (hasher.VerifyHashedPassword(acc.Email, acc.Hash, input.CurrentPassword) == PasswordVerificationResult.Failed)
-                    return Bad("当前密码不正确。");
+                    return Bad("当前密码不正确。", "identity.current_password_incorrect");
                 if (email.Length > 0 && !string.Equals(email, acc.Email, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!AccountRepository.ReplaceEmail(c, tx, uid, email)) return ApiContract.Error(409, "该邮箱已被其他账号使用。");
+                    if (!AccountRepository.ReplaceEmail(c, tx, uid, email)) return ApiContract.Error(409, "该邮箱已被其他账号使用。", "identity.email_in_use");
                     SessionRepository.RevokeAll(c, tx, uid);
                     emailChanged = true;
                     updated = By(c, tx, uid);

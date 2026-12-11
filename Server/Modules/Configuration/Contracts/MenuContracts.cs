@@ -17,11 +17,25 @@ public record MenuNodeContract(
     string? LabelKey = null,
     string? RoutePath = null,
     bool Enabled = true,
-    int Version = 1)
+    int Version = 1,
+    Dictionary<string, string>? Labels = null)
 {
     public string? ComponentKey => RouteKey;
     public string? ActionKey => Kind == "button" ? Permission : null;
     public string[]? RoleIds { get; init; }
+
+    public static bool LabelsEqual(IReadOnlyDictionary<string, string>? left, IReadOnlyDictionary<string, string>? right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        var a = left is { Count: > 0 } ? left : null;
+        var b = right is { Count: > 0 } ? right : null;
+        if (a is null || b is null) return a is null && b is null;
+        if (a.Count != b.Count) return false;
+        foreach (var (key, value) in a)
+            if (!b.TryGetValue(key, out var other) || !string.Equals(value, other, StringComparison.Ordinal))
+                return false;
+        return true;
+    }
 }
 
 internal sealed record TenantMenuBindingContract(string TemplateId, string LocalId);

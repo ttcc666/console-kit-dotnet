@@ -108,8 +108,20 @@ internal static partial class TenantNodeGrants
                 enabled &= ancestor.Enabled;
                 id = ancestor.ParentId;
             }
-            choices.Add(node.Id, new(node.Id, node.Kind == "button" ? menu.Label + " / " + node.Label : node.Label,
-                node.Kind, node.ParentId, page.Key, operations, enabled, menu.Permission));
+            choices.Add(node.Id, new(
+                node.Id,
+                node.Kind == "button" ? menu.Label + " / " + node.Label : node.Label,
+                node.Kind,
+                node.ParentId,
+                page.Key,
+                operations,
+                enabled,
+                menu.Permission,
+                node.LabelKey,
+                node.Labels,
+                node.Kind == "button" ? menu.Label : null,
+                node.Kind == "button" ? menu.LabelKey : null,
+                node.Kind == "button" ? menu.Labels : null));
         }
         return choices;
     }

@@ -22,6 +22,7 @@ import { queryParams } from '@/shared/api/contracts';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
 import { usePageActions } from '@/shared/page-actions';
+import { useWorkspace } from '@/shared/workspace-context';
 import {
   fetchLocaleOverrides,
   type LocaleOverrideItem,
@@ -35,6 +36,7 @@ type LocaleDraft = { locale?: string; key?: string; value?: string };
  * 管理租户界面翻译词条覆盖的查询、编辑和删除恢复。
  */
 export function LanguageOverrides({ base, changed }: { base: string; changed?: () => void }) {
+  const { t } = useWorkspace();
   const can = usePageActions();
   const tenant = tenantFromBase(base);
   const [locale, setLocale] = useState('zh-CN');
@@ -82,19 +84,19 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
 
   return (
     <Panel
-      title="界面翻译"
-      description="此租户成员均可看到已覆盖的界面文本，请勿填写密钥或其他敏感信息。"
+      title={t('configuration.locale.title')}
+      description={t('configuration.locale.description')}
       action={
         can('save') &&
         resource.data?.canWrite && (
           <Button type="button" onClick={() => edit({})}>
-            添加覆盖
+            {t('configuration.locale.addOverride')}
           </Button>
         )
       }
     >
       <Label>
-        翻译语言
+        {t('configuration.locale.translationLanguage')}
         <FieldSelect
           value={locale}
           onChange={(e) => {
@@ -103,20 +105,20 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
             setPage(1);
           }}
         >
-          <FieldOption value="zh-CN">简体中文</FieldOption>
+          <FieldOption value="zh-CN">{t('configuration.locale.chinese')}</FieldOption>
           <FieldOption value="en-US">English</FieldOption>
         </FieldSelect>
       </Label>
       {draft && (
         <AdminDialog
-          title={draft.key ? '编辑翻译覆盖' : '添加翻译覆盖'}
+          title={draft.key ? t('configuration.locale.editOverride') : t('configuration.locale.addOverride')}
           busy={busy}
           onClose={() => setDraft(null)}
         >
           <form onSubmit={save}>
             {error && <ErrorAlert>{error}</ErrorAlert>}
             <Label>
-              消息键
+              {t('configuration.locale.messageKey')}
               <Input
                 name="key"
                 required
@@ -129,16 +131,16 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
             </Label>
             <InputSuggestions id="known-message-keys" values={Object.keys(resource.data?.messages ?? {})} />
             <Label>
-              替换文本
+              {t('configuration.locale.replacementText')}
               <Textarea name="value" required maxLength={500} defaultValue={draft.value} />
             </Label>
-            <Button disabled={busy}>保存</Button>
+            <Button disabled={busy}>{t('configuration.common.save')}</Button>
           </form>
         </AdminDialog>
       )}
       {detail && (
         <AdminDialog
-          title="查看翻译覆盖"
+          title={t('configuration.locale.viewOverride')}
           busy={busy}
           onClose={() => {
             setDetail(null);
@@ -148,31 +150,31 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <Details
             items={[
-              ['语言', locale],
-              ['消息键', detail.key],
-              ['默认文本', resource.data?.messages?.[detail.key]],
-              ['替换文本', detail.value],
+              [t('configuration.common.language'), locale],
+              [t('configuration.locale.messageKey'), detail.key],
+              [t('configuration.locale.defaultText'), resource.data?.messages?.[detail.key]],
+              [t('configuration.locale.replacementText'), detail.value],
             ]}
           />
           {can('delete') && resource.data?.canWrite && (
-            <Disclosure className="mt-3" label="移除此覆盖">
+            <Disclosure className="mt-3" label={t('configuration.locale.removeOverride')}>
               <Button
                 type="button"
                 variant="destructive"
                 disabled={busy}
                 onClick={() => void applyChange(() => removeTenantLocaleOverride(base, locale, detail.key))}
               >
-                确认恢复默认文本
+                {t('configuration.locale.restoreDefault')}
               </Button>
             </Disclosure>
           )}
         </AdminDialog>
       )}
       <RecordsTable
-        toolbar={<PageSearch search={search} label="消息键或文本" />}
+        toolbar={<PageSearch search={search} label={t('configuration.locale.searchLabel')} />}
         resource={resource}
-        name="翻译覆盖"
-        headers={['消息键', '操作']}
+        name={t('configuration.locale.overrides')}
+        headers={[t('configuration.locale.messageKey'), t('configuration.common.actions')]}
         rows={resource.data?.items ?? []}
         render={(row) => [
           row.key,
@@ -183,10 +185,10 @@ export function LanguageOverrides({ base, changed }: { base: string; changed?: (
                 setDetail(row);
               }}
             >
-              查看
+              {t('configuration.common.view')}
             </DropdownMenuItem>
             {can('save') && resource.data?.canWrite && (
-              <DropdownMenuItem onSelect={() => edit(row)}>编辑</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => edit(row)}>{t('configuration.common.edit')}</DropdownMenuItem>
             )}
           </RowActions>,
         ]}

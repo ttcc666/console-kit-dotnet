@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createConsoleI18n } from './i18n';
+import { createConsoleI18n, detectLocale } from './i18n';
 import {
   getLocalization,
   getProfileLocale,
@@ -11,12 +11,18 @@ import {
 } from '@/generated/endpoints/configuration/configuration';
 import { operationPath, tenantFromBase } from '@/shared/api/operation';
 import { useGeneratedResource } from '@/shared/api/query';
+import { setApiLocale } from '@/shared/api/client';
 
 const settingsSchema = z.object({
   locale: z.string(),
+  isExplicit: z.boolean(),
   locales: z.array(z.object({ key: z.string(), label: z.string() })),
 });
-const messagesSchema = z.object({ messages: z.record(z.string(), z.string()) });
+const messagesSchema = z.object({
+  locale: z.string(),
+  locales: z.array(z.object({ key: z.string(), label: z.string() })).optional(),
+  messages: z.record(z.string(), z.string()),
+});
 
 /**
  * 合并账号语言偏好及当前租户字典，启用时同步 HTML 的 lang 属性。
@@ -44,23 +50,28 @@ export function useLocale({
     async (signal) => settingsSchema.parse(await getProfileLocale({ signal })),
     { staleTime: 60_000 },
   );
-  const activeLocale =
-    (choice && choice.account === account ? choice.locale : null) || profileLocale.data?.locale || 'zh-CN';
+  const preferredLocale =
+    (choice && choice.account === account ? choice.locale : null) ||
+    (profileLocale.data?.isExplicit ? profileLocale.data.locale : null);
+  const requestedLocale = preferredLocale || (base ? undefined : detectLocale());
   const tenant = base ? tenantFromBase(base) : null;
   const translations = useGeneratedResource(
     enabled
       ? tenant
-        ? operationPath('getTenantLocalization', { tenant }, { locale: activeLocale })
-        : operationPath('getLocalization', undefined, { locale: activeLocale })
+        ? operationPath('getTenantLocalization', { tenant }, { locale: requestedLocale })
+        : operationPath('getLocalization', undefined, { locale: requestedLocale })
       : null,
     async (signal) =>
       messagesSchema.parse(
         await (tenant
-          ? getTenantLocalization(tenant, { locale: activeLocale }, { signal })
-          : getLocalization({ locale: activeLocale }, { signal })),
+          ? getTenantLocalization(tenant, requestedLocale ? { locale: requestedLocale } : undefined, {
+              signal,
+            })
+          : getLocalization({ locale: requestedLocale }, { signal })),
       ),
     { revision, staleTime: 60_000 },
   );
+  const activeLocale = preferredLocale || translations.data?.locale || detectLocale();
   const messages = translations.data?.messages;
   const instance = useMemo(
     () => createConsoleI18n(activeLocale, messages),
@@ -70,14 +81,16 @@ export function useLocale({
   // The same locale may receive a new tenant dictionary; use the current
   // instance, not a fixed translator cached for the previous dictionary.
   /**
-   * 在当前租户的 console 命名空间查找翻译，缺少词条时使用调用方文案。
+   * 在当前租户的 console 命名空间查找翻译；缺失词条时直接返回键名。
    * @param key - 要查询的翻译键。
-   * @param fallback - 当前词条缺失时使用的文案。
    * @returns 当前语言下的显示文本。
    */
-  const t = (key: string, fallback: string) => scopedI18n.t(key, { ns: 'console', defaultValue: fallback });
+  const t = (key: string, args?: Record<string, unknown>) => scopedI18n.t(key, { ns: 'console', ...args });
   useEffect(() => {
-    if (enabled) document.documentElement.lang = activeLocale;
+    if (enabled) {
+      document.documentElement.lang = activeLocale;
+      setApiLocale(activeLocale);
+    }
   }, [enabled, activeLocale]);
   /**
    * 保存个人语言偏好，成功后更新本地选择并重新读取服务端设置。
@@ -89,5 +102,28 @@ export function useLocale({
     setChoice({ account, locale });
     profileLocale.reload();
   }
-  return { activeLocale, profileLocale, t, change };
+  const supportedLocales = profileLocale.data?.locales ?? translations.data?.locales ?? [];
+  return { activeLocale, supportedLocales, profileLocale, t, change };
+}
+
+export function menuNodeLabel(
+  node: { label: string; labelKey?: string | null; labels?: Record<string, string> | null },
+  activeLocale: string,
+  t: (key: string) => string,
+) {
+  const custom = node.labels?.[activeLocale];
+  if (custom) return custom;
+  return node.labelKey ? t(node.labelKey) : node.label;
+}
+
+export function pageRouteLabel(key: string, t: (key: string) => string) {
+  return t(`nav.${key === 'overview' ? 'dashboard' : key}`);
+}
+
+export function pageActionLabel(
+  routeKey: string | null | undefined,
+  actionKey: string,
+  t: (key: string) => string,
+) {
+  return routeKey ? t(`pageAction.${routeKey}.${actionKey}`) : actionKey;
 }

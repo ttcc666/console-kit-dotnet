@@ -11,7 +11,7 @@ internal static partial class TenantNodeGrants
         var db = Orm(c, tx);
         var changed = db.Queryable<TnRoleMenuNode>().Where(n => n.Tenant == tenant && n.Role == role)
             .Select(n => n.NodeId).ToList().ToHashSet(StringComparer.Ordinal);
-        if (ids.Any(id => !choices.ContainsKey(id) && !changed.Contains(id))) return ApiContract.Error(400, "菜单或按钮不属于本租户的可授予范围。");
+        if (ids.Any(id => !choices.ContainsKey(id) && !changed.Contains(id))) return ApiContract.Error(400, "菜单或按钮不属于本租户的可授予范围。", "tenancy.node_not_grantable_in_tenant");
         var selected = ids.ToHashSet(StringComparer.Ordinal);
         foreach (var node in choices.Values.Where(n => n.Kind == "button" && selected.Contains(n.Id))) selected.Add(node.ParentId!);
         changed.SymmetricExceptWith(selected);
@@ -26,9 +26,9 @@ internal static partial class TenantNodeGrants
     {
         var db = Orm(c, tx);
         if (!TenantAccessRepository.ActiveMemberships(db, tenant).Any(m => m.User == actor && m.Owner == 1)) return Results.StatusCode(403);
-        if (MembershipRepository.CountRoles(db, tenant, roleIds) != roleIds.Length) return ApiContract.Error(400, "角色无效或不属于当前租户。");
+        if (MembershipRepository.CountRoles(db, tenant, roleIds) != roleIds.Length) return ApiContract.Error(400, "角色无效或不属于当前租户。", "tenancy.role_not_in_tenant");
         var choices = Choices(c, tx, tenant);
-        if (!choices.TryGetValue(nodeId, out var node) && roleIds.Length > 0) return ApiContract.Error(400, "该节点不可授予角色。");
+        if (!choices.TryGetValue(nodeId, out var node) && roleIds.Length > 0) return ApiContract.Error(400, "该节点不可授予角色。", "tenancy.node_does_not_support_grants");
         var previous = RoleIds(c, tx, tenant, nodeId);
         foreach (var role in previous.Union(roleIds).Where(r => previous.Contains(r) != roleIds.Contains(r)))
         {

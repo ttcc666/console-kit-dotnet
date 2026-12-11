@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target":"ES2022","lib":["ES2022","DOM","DOM.Iterable"],
     "module":"ESNext","moduleResolution":"Bundler","jsx":"react-jsx",
-    "noEmit":true,"isolatedModules":true,"skipLibCheck":true,
+    "noEmit":true,"isolatedModules":true,"skipLibCheck":true,"resolveJsonModule":true,
     "esModuleInterop":true,"forceConsistentCasingInFileNames":true,
     "strict":true,"noImplicitAny":true,"useUnknownInCatchVariables":true,"baseUrl":".","paths":{"@/*":["src/*"]},
     "types":["vite/client"]

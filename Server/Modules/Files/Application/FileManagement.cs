@@ -15,7 +15,7 @@ static class FileManagement {
     static string Uid(HttpContext h)=>h.User.FindFirstValue(ClaimTypes.NameIdentifier)??"";
     /// <summary>构造存储服务不可用的响应。</summary>
     /// <returns>HTTP 503。</returns>
-    static IResult Failure()=>ApiContract.Error(503,"文件存储暂时不可用。");
+    static IResult Failure()=>ApiContract.Error(503,"文件存储暂时不可用。","files.storage_unavailable");
     /// <summary>按成员文件数据范围分页，并使用相同可见范围计算用量。</summary>
     /// <param name="h">承载本次请求、响应和已认证主体的 HTTP 上下文。</param>
     /// <param name="t">操作所属租户的标识，也是读取和写入时的数据隔离键。</param>
@@ -58,10 +58,10 @@ static class FileManagement {
         if(form is null)return UploadForm.Invalid(providers.MaxFileBytes);
         var file=form.Files[0];
         var name=FileRules.Name(file.FileName);
-        if(name is null)return ApiContract.Error(400,"文件名无效或超过 150 字符。");
+        if(name is null)return ApiContract.Error(400,"文件名无效或超过 150 字符。","files.invalid_filename");
         var selected=form["provider"].ToString();
         if(selected.Length==0)selected=providers.Default;
-        if(providers.Get(selected) is not { } adapter)return ApiContract.Error(400,"不支持所选存储提供商。");
+        if(providers.Get(selected) is not { } adapter)return ApiContract.Error(400,"不支持所选存储提供商。","files.unsupported_storage_provider");
         var asset=new FileAsset(t,Key(),selected,name,file.Length,Now(),uid,"uploading");
         using(var c=db.Open())using(var tx=c.BeginTransaction()){
             Lock(c,tx,"tenant:"+t);
@@ -70,7 +70,7 @@ static class FileManagement {
             var scope=ResolveDataScope(c,tx,a,"files",true);
             if(!scope.ForRow(t,uid,scope.ActorDepartment))return Results.StatusCode(403);
             if(Usage(c,tx,t)>providers.QuotaBytes-asset.Size)
-                return ApiContract.Error(413,"文件将超过该租户的存储配额。");
+                return ApiContract.Error(413,"文件将超过该租户的存储配额。","files.storage_quota_exceeded");
             FileAssetRepository.Insert(c,tx,asset);
             tx.Commit();
         }

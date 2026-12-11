@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { HubConnection } from '@microsoft/signalr';
 import { Badge } from '@/components/ui/badge';
 import { esc } from '@/shared/admin';
+import { useTranslator } from '@/shared/workspace-context';
 
 type HubState = 'idle' | 'connecting' | 'connected' | 'offline';
 
@@ -107,11 +108,12 @@ export function useConsoleHub({
  * @returns 状态徽标或 null。
  */
 export function LiveState({ state }: { state: HubState }) {
+  const t = useTranslator();
   if (state === 'idle') return null;
   const message: Record<Exclude<HubState, 'idle'>, string> = {
-    connected: '实时已连接',
-    connecting: '实时连接中',
-    offline: '实时离线',
+    connected: t('realtime.state.connected'),
+    connecting: t('realtime.state.connecting'),
+    offline: t('realtime.state.offline'),
   };
   return (
     <Badge variant="outline" className="hidden shrink-0 gap-1.5 sm:inline-flex" role="status">

@@ -11,6 +11,7 @@ import { NavGroup } from './nav-group'
 import { TeamSwitcher } from './team-switcher'
 import { type NavGroup as NavigationGroup, type Team } from './types'
 import type { ReactNode } from 'react'
+import type { WorkspaceValue } from '@/shared/workspace-context'
 
 export type AppSidebarProps = {
   teams: Team[]
@@ -19,6 +20,7 @@ export type AppSidebarProps = {
   groups: NavigationGroup[]
   active: string
   footer: ReactNode
+  t: WorkspaceValue['t']
 }
 
 /**
@@ -32,12 +34,12 @@ export type AppSidebarProps = {
  * @param props.footer - 放入侧栏底部的内容。
  * @returns 以 Sidebar 为根的界面节点。
  */
-export function AppSidebar({ teams, teamId, chooseTeam, groups, active, footer }: AppSidebarProps) {
+export function AppSidebar({ teams, teamId, chooseTeam, groups, active, footer, t }: AppSidebarProps) {
   const { collapsible, variant } = useLayout()
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
-        <TeamSwitcher teams={teams} activeId={teamId} onSelect={chooseTeam} />
+        <TeamSwitcher teams={teams} activeId={teamId} onSelect={chooseTeam} t={t} />
       </SidebarHeader>
       <SidebarContent>
         {groups.map((props) => (

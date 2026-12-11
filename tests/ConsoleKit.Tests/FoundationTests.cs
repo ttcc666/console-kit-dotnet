@@ -1,4 +1,6 @@
 using ConsoleKit.Infrastructure.Foundation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using System.Collections.Concurrent;
 using Xunit;
 
@@ -71,6 +73,60 @@ public sealed class FoundationTests
         Assert.False(directory.Enter(new(leaving, "t", "u", "other", "u@test", 0, () => { })));
         Assert.Empty(directory.ForSession("other"));
         Assert.Equal(2, directory.ForTenant("t").Length);
+    }
+
+    [Fact]
+    public void SharedResourceAndLocalizedExportsSupportZhCnAndEnUs()
+    {
+        Assert.True(SharedResource.IsSupported("zh-CN"));
+        Assert.True(SharedResource.IsSupported("en-US"));
+        Assert.False(SharedResource.IsSupported("fr-FR"));
+        Assert.Equal(SharedResource.SupportedLocales.Select(x => x.Key), SharedResource.SupportedCultures.Select(x => x.Name));
+        Assert.True(ConsoleKit.Configuration.MenuNodeContract.LabelsEqual(
+            new Dictionary<string, string> { ["zh-CN"] = "财务", ["en-US"] = "Finance" },
+            new Dictionary<string, string> { ["en-US"] = "Finance", ["zh-CN"] = "财务" }));
+        Assert.True(ConsoleKit.Configuration.MenuNodeContract.LabelsEqual(new Dictionary<string, string>(), null));
+        Assert.False(ConsoleKit.Configuration.MenuNodeContract.LabelsEqual(
+            new Dictionary<string, string> { ["en-US"] = "Finance" },
+            new Dictionary<string, string> { ["en-US"] = "Billing" }));
+        Assert.Equal("当前租户：启用成员 3 位，角色 2 个，启用任务 1 个。", SharedResource.Get("zh-CN", "jobs.summary.body", 3, 2, 1));
+        Assert.Equal("Current tenant: 3 active members, 2 roles, 1 enabled jobs.", SharedResource.Get("en-US", "jobs.summary.body", 3, 2, 1));
+        Assert.Equal("数据应包含 1–50 行。", SharedResource.Get("zh-CN", "transfer.error.row_range", 50));
+        Assert.Equal("The file must contain 1–50 data rows.", SharedResource.Get("en-US", "transfer.error.row_range", 50));
+
+        string[] zhHeaders = [
+            SharedResource.Get("zh-CN", "transfer.dictionary.group"),
+            SharedResource.Get("zh-CN", "transfer.dictionary.key"),
+            SharedResource.Get("zh-CN", "transfer.dictionary.label"),
+            SharedResource.Get("zh-CN", "transfer.dictionary.active")];
+        string[] enHeaders = [
+            SharedResource.Get("en-US", "transfer.dictionary.group"),
+            SharedResource.Get("en-US", "transfer.dictionary.key"),
+            SharedResource.Get("en-US", "transfer.dictionary.label"),
+            SharedResource.Get("en-US", "transfer.dictionary.active")];
+
+        var zhCsv = ConsoleKit.Files.TransferFileCodec.Csv(zhHeaders, [["status", "open", "启用", "true"]]);
+        using var zhStream = new MemoryStream(zhCsv);
+        var parsed = ConsoleKit.Files.TransferFileCodec.ReadCsv(zhStream, ["Group", "Key", "Label", "Active"], [zhHeaders, enHeaders]).ToList();
+        Assert.Single(parsed);
+        Assert.Equal(["status", "open", "启用", "true"], parsed[0].Cells);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization();
+        using var provider = services.BuildServiceProvider();
+        var localizer = provider.GetRequiredService<IStringLocalizer<SharedResource>>();
+        var originalCulture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            var csv = System.Text.Encoding.UTF8.GetString(ConsoleKit.Operations.FieldAudit.Csv([], localizer)).TrimStart('\uFEFF');
+            Assert.StartsWith("\"ID\",\"UTC Time\",\"Module\",\"Action\",\"Outcome\",\"Actor\",\"Target\",\"Changes\"", csv);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = originalCulture;
+        }
     }
 
     sealed class FixedClock : TimeProvider

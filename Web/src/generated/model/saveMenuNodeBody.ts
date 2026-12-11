@@ -1,6 +1,7 @@
 /**
  * Generated from ASP.NET Core OpenAPI by Orval. Do not edit.
  */
+import type { SaveMenuNodeBodyLabels } from './saveMenuNodeBodyLabels';
 import type { SaveMenuNodeBodyNewActionsItem } from './saveMenuNodeBodyNewActionsItem';
 
 export type SaveMenuNodeBody = {
@@ -16,6 +17,8 @@ export type SaveMenuNodeBody = {
   icon?: string | null;
   kind: string;
   label: string;
+  /** @nullable */
+  labels?: SaveMenuNodeBodyLabels;
   /** @nullable */
   newActions?: SaveMenuNodeBodyNewActionsItem[] | null;
   /** @nullable */

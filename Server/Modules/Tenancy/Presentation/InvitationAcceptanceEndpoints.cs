@@ -29,7 +29,7 @@ static class InvitationAcceptanceEndpoints
         // 验证一次性凭据并接受成员邀请，在数据库变更提交后建立相应会话。
         app.MapPost("/api/invite/accept", async (HttpContext h, InviteAcceptInput input) =>
         {
-            if (!ValidToken(input.Token)) return Bad("邀请无效。");
+            if (!ValidToken(input.Token)) return Bad("邀请无效。", "tenancy.invitation_invalid");
             string tenant;
             Account? a;
             bool signed = h.User.Identity?.IsAuthenticated == true;
@@ -39,17 +39,20 @@ static class InvitationAcceptanceEndpoints
                 var digest = Digest(input.Token!);
                 Lock(c, tx, "consolekit-invite:" + digest);
                 var item = InvitationRepository.Current(db, digest, Now());
-                if (item?.Tenant is null) return Bad("邀请已过期或已使用。");
+                if (item?.Tenant is null) return Bad("邀请已过期或已使用。", "tenancy.invitation_expired_or_used");
                 var email = item.Email; tenant = item.Tenant;
                 Lock(c, tx, "tenant:" + tenant);
-                if (InvitationRepository.Current(db, digest, Now()) is null) return Bad("邀请已失效或租户暂停。");
-                if (!TenantLifecycle.AllowsAccess(c, tx, tenant)) return Bad("租户已到期或不可用。");
+                if (InvitationRepository.Current(db, digest, Now()) is null) return Bad("邀请已失效或租户暂停。", "tenancy.invitation_unavailable");
+                if (!TenantLifecycle.AllowsAccess(c, tx, tenant)) return Bad("租户已到期或不可用。", "tenancy.tenant_unavailable");
                 Lock(c, tx, "consolekit-account-email:" + email);
                 a = By(c, tx, email, true);
-                if (a is not null && (!signed || Uid(h) != a.Id)) return ApiContract.Error(409, "请先登录受邀邮箱对应的账号，再接受邀请。");
+                if (a is not null && (!signed || Uid(h) != a.Id)) return ApiContract.Error(409, "请先登录受邀邮箱对应的账号，再接受邀请。", "tenancy.invitation_login_required");
                 if (a is null)
                 {
-                    if (signed || !Password(input.Password, store.Settings)) return Bad($"请退出其他账号，并设置 {PasswordMin(store.Settings)}–{PasswordMax(store.Settings)} 位密码。");
+                    var min = PasswordMin(store.Settings);
+                    var max = PasswordMax(store.Settings);
+                    if (signed || !Password(input.Password, store.Settings))
+                        return Bad($"请退出其他账号，并设置 {min}–{max} 位密码。", "tenancy.invitation_password_required", new Dictionary<string, object?> { ["min"] = min, ["max"] = max });
                     a = new(Key(), email, hasher.HashPassword(email, input.Password!), 0);
                     CreateAccount(c, tx, a);
                 }

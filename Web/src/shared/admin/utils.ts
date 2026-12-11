@@ -15,7 +15,10 @@ export function asArray<T = unknown>(value: unknown): T[] {
  * @param value - Unix 秒、毫秒值或可解析的时间字符串。
  * @returns 本地时间文本，无可显示时间时返回占位符。
  */
-export function timestamp(value: number | string | null | undefined) {
+export function timestamp(
+  value: number | string | null | undefined,
+  locale = document.documentElement.lang || 'zh-CN',
+) {
   if (value === null || value === undefined || value === '') return '—';
   const n =
     typeof value === 'number'
@@ -24,5 +27,7 @@ export function timestamp(value: number | string | null | undefined) {
         ? Number(value)
         : NaN;
   const time = Number.isFinite(n) ? new Date(n < 100000000000 ? n * 1000 : n) : new Date(value);
-  return Number.isNaN(time.valueOf()) ? '—' : time.toLocaleString();
+  return Number.isNaN(time.valueOf())
+    ? '—'
+    : new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(time);
 }

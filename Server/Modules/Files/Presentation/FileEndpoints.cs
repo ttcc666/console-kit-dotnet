@@ -7,7 +7,8 @@ static class FileEndpoints {
     /// <param name="store">提供应用数据库连接、事务相关配置和持久化服务。</param>
     public static void Map(WebApplication app,Store store){
         var providers=new StorageProviders(app.Configuration,app.Environment,app.Services.GetServices<IFileStorageProvider>());
-        var pdf=new DictionaryPdf(app.Configuration,app.Services.GetRequiredService<ILogger<DictionaryPdf>>());
+        var pdf=new DictionaryPdf(app.Configuration,app.Services.GetRequiredService<ILogger<DictionaryPdf>>(),
+            app.Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<ConsoleKit.Infrastructure.Foundation.SharedResource>>());
         var group=app.MapGroup("/api/t/{tenant}").RequireAuthorization();
         // GET /files：列出文件并汇总可见用量。
         // 处理器输入：h — 承载本次请求、响应和已认证主体的 HTTP 上下文；tenant — 操作所属租户的标识，也是读取和写入时的数据隔离键；query — 页码、每页条数、搜索词及适用的时间区间。

@@ -20,7 +20,8 @@ static partial class InvitationManagement
         app.MapPost("/api/t/{tenant}/invite", (HttpContext h, string tenant, InviteBody data) => WithWrite(h, tenant, (c, tx, a) =>
         {
             var address = (data.Email ?? "").Trim().ToLowerInvariant();
-            if (address is not { Length: > 3 and <= 254 } || !MailAddress.TryCreate(address, out var mail) || mail.Address != address) return Bad("邮箱格式无效。");
+            if (address is not { Length: > 3 and <= 254 } || !MailAddress.TryCreate(address, out var mail) || mail.Address != address)
+                return Bad("邮箱格式无效。", "tenancy.invalid_email");
             var existing = By(c, tx, address, true);
             if ((existing is null || !TenantAccessRepository.HasMember(c, tx, tenant, existing.Id))
                 && TenantLifecycle.CheckNewMembership(c, tx, tenant) is { } denied) return denied;
