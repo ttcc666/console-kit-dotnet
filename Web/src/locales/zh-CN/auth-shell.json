@@ -1,9 +1,15 @@
 {
   "auth.login.description": "输入邮箱和密码，进入管理控制台。",
-  "auth.forgot_password": "忘记密码",
+  "auth.email_placeholder": "name@example.com",
+  "auth.show_password": "显示密码",
+  "auth.hide_password": "隐藏密码",
+  "auth.or_continue_with": "或通过以下方式登录",
+  "auth.forgot_password": "忘记密码？",
   "auth.sso": "使用单点登录",
   "auth.wechat_login": "微信登录",
   "auth.reset_password": "重置密码",
+  "auth.reset_password.description": "输入账号邮箱，我们将发送密码重置说明。",
+  "auth.reset_password.confirm_description": "设置新的登录密码以完成重置。",
   "auth.new_password": "新密码",
   "auth.continue": "继续",
   "auth.back": "返回",
@@ -199,5 +205,6 @@
   "action.cancel": "取消",
   "auth.validation.email_invalid": "请输入有效的邮箱。",
   "auth.validation.password_required": "请输入密码。",
-  "auth.validation.password_max": "密码长度不能超过 20 位。"
+  "auth.validation.password_max": "密码长度不能超过 20 位。",
+  "auth.validation.password_range": "密码长度须为 {{min}}–{{max}} 位。"
 }

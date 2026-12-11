@@ -66,6 +66,20 @@ export function createLoginSchema(t: Translator = (key) => key) {
       .max(20, t('auth.validation.password_max')),
   });
 }
+export function createResetRequestSchema(t: Translator = (key) => key) {
+  return z.object({
+    email: z.email(t('auth.validation.email_invalid')),
+  });
+}
+export function createResetPasswordSchema(t: Translator = (key) => key, min = 8, max = 20) {
+  return z.object({
+    password: z
+      .string()
+      .min(1, t('auth.validation.password_required'))
+      .min(min, t('auth.validation.password_range', { min, max }))
+      .max(max, t('auth.validation.password_range', { min, max })),
+  });
+}
 export const loginSchema = createLoginSchema();
 const joinedSchema = z.object({ tenant: z.string() });
 export const profileSchema = z.object({

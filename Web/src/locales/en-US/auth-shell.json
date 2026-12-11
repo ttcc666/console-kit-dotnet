@@ -1,9 +1,15 @@
 {
-  "auth.login.description": "Enter your email and password to access the admin console.",
+  "auth.login.description": "Enter your email and password below to log into your account.",
+  "auth.email_placeholder": "name@example.com",
+  "auth.show_password": "Show password",
+  "auth.hide_password": "Hide password",
+  "auth.or_continue_with": "Or continue with",
   "auth.forgot_password": "Forgot password?",
   "auth.sso": "Sign in with SSO",
   "auth.wechat_login": "Sign in with WeChat",
   "auth.reset_password": "Reset password",
+  "auth.reset_password.description": "Enter your email address and we will send you reset instructions.",
+  "auth.reset_password.confirm_description": "Set a new password to complete the reset.",
   "auth.new_password": "New password",
   "auth.continue": "Continue",
   "auth.back": "Back",
@@ -199,5 +205,6 @@
   "action.cancel": "Cancel",
   "auth.validation.email_invalid": "Enter a valid email address.",
   "auth.validation.password_required": "Enter your password.",
-  "auth.validation.password_max": "Password cannot exceed 20 characters."
+  "auth.validation.password_max": "Password cannot exceed 20 characters.",
+  "auth.validation.password_range": "Password must be {{min}}–{{max}} characters."
 }

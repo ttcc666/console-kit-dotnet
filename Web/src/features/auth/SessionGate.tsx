@@ -108,19 +108,17 @@ export function SessionGate({
   }
   /**
    * 有重置令牌时提交新密码，否则按表单邮箱发起重置请求。
-   * @param e - 当前表单的提交事件，通过 currentTarget 读取字段。
+   * @param data - 经表单校验后的邮箱或新密码输入。
    */
-  function doReset(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
-    action(async () => {
+  function doReset(data: { email?: string; password?: string }) {
+    return action(async () => {
       if (resetToken) {
-        await api.resetConfirm(resetToken, String(data.password ?? ''));
+        await api.resetConfirm(resetToken, data.password ?? '');
         clearTokens();
         await session.start();
         session.setInfo(t('auth.password_reset.completed'));
       } else {
-        await api.resetRequest(String(data.email ?? ''));
+        await api.resetRequest(data.email ?? '');
         setReset(false);
         session.setInfo(t('auth.password_reset.requested'));
       }
@@ -198,7 +196,7 @@ export function SessionGate({
   return (
     <TranslatorProvider value={t}>
       <AuthLayout t={t}>
-        <div className="absolute end-4 top-4 flex items-center gap-2">
+        <div className="absolute end-4 top-4 z-20 flex items-center gap-2">
           <ThemeSwitch t={t} />
           {me && (
             <Button
